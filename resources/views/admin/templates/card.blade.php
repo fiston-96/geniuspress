@@ -39,11 +39,16 @@
         @endif
         <div class="mt-auto flex gap-2 pt-2">
             <a href="{{ $t['demo'] }}" target="_blank" rel="noopener" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-50">{{ __('Aperçu') }}</a>
-            <details class="relative flex-1">
-                <summary class="cursor-pointer list-none rounded-lg bg-brand-600 px-3 py-1.5 text-center text-sm font-semibold text-white hover:bg-brand-500">{{ __('Installer…') }}</summary>
-                <form method="post" action="{{ route('admin.templates.install', $t['id']) }}" class="absolute right-0 z-10 mt-2 w-80 space-y-3 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-xl"
-                    onsubmit="return confirm(@js(__('Installer ce modèle ? Selon vos choix, les pages de même adresse et la page d’accueil seront remplacées.')))">
+            <button type="button" onclick="this.nextElementSibling.showModal()" class="flex-1 rounded-lg bg-brand-600 px-3 py-1.5 text-center text-sm font-semibold text-white hover:bg-brand-700">{{ __('Installer…') }}</button>
+            {{-- Fenêtre (et non menu déroulant) : la carte a overflow-hidden, un menu y serait coupé. --}}
+            <dialog class="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl border border-line p-0 text-sm backdrop:bg-night/40" aria-label="{{ __('Installer :name', ['name' => $t['name'][$lang] ?? $t['id']]) }}">
+                <form method="post" action="{{ route('admin.templates.install', $t['id']) }}" class="space-y-3 bg-white p-5"
+                    onsubmit="if (! confirm(@js(__('Installer ce modèle ? Selon vos choix, les pages de même adresse et la page d’accueil seront remplacées.')))) return false; const b = this.querySelector('[data-submit]'); b.disabled = true; b.textContent = @js(__('Installation en cours… (jusqu’à une minute)')); return true;">
                     @csrf
+                    <div class="flex items-start justify-between gap-3">
+                        <p class="text-base font-bold text-night">{{ __('Installer :name', ['name' => $t['name'][$lang] ?? $t['id']]) }}</p>
+                        <button type="button" onclick="this.closest('dialog').close()" class="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-paper" title="{{ __('Fermer') }}" aria-label="{{ __('Fermer') }}"><x-icon name="x" class="h-4 w-4" /></button>
+                    </div>
                     <fieldset>
                         <legend class="font-medium text-slate-700">{{ __('Langues') }}</legend>
                         @foreach ($available as $code)
@@ -62,9 +67,9 @@
                             @if (! $hasProfile)<span class="block text-xs text-slate-500">{{ __('Remplissez d’abord le questionnaire ci-dessus.') }}</span>@endif
                         </span>
                     </label>
-                    <button class="w-full rounded-lg bg-brand-600 px-3 py-2 font-semibold text-white hover:bg-brand-500">{{ __('Installer ce modèle') }}</button>
+                    <button data-submit class="w-full rounded-lg bg-brand-600 px-3 py-2 font-semibold text-white hover:bg-brand-700 disabled:opacity-70">{{ __('Installer ce modèle') }}</button>
                 </form>
-            </details>
+            </dialog>
         </div>
     </div>
 </article>

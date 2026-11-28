@@ -21,7 +21,7 @@
     $groups = [
         ['' , [['admin.dashboard', __('Tableau de bord'), 'layout-dashboard']]],
         [__('Contenu'), array_values(array_filter([
-            ['admin.pages.index', __('Pages'), 'files'],
+            $user->canEditSite() ? ['admin.pages.index', __('Pages'), 'files'] : null,
             ['admin.posts.index', __('Articles'), 'newspaper', 'admin.posts.*|admin.terms.*'],
             ['admin.media.index', __('Médias'), 'image'],
             $isAdmin ? ['admin.messages.index', __('Messages'), 'inbox', null, $unreadMessages] : null,
@@ -39,6 +39,7 @@
         $groups[] = [__('Système'), [
             ['admin.plugins.index', __('Plugins'), 'puzzle'],
             ['admin.transfer.index', __('Sauvegarde'), 'hard-drive-download'],
+            ['admin.users.index', __('Utilisateurs'), 'users'],
             ['admin.settings.edit', __('Réglages'), 'settings'],
         ]];
     }
@@ -109,7 +110,7 @@
             <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gold-light text-xs font-bold text-night">{{ $initials ?: '?' }}</span>
             <span class="min-w-0 flex-1">
                 <span class="block truncate text-sm font-medium text-white">{{ $user->name }}</span>
-                <span class="block text-xs text-slate-400">{{ $isAdmin ? __('Administrateur') : __('Éditeur') }}</span>
+                <span class="block text-xs text-slate-400">{{ \App\Models\User::roleLabels()[$user->role] ?? $user->role }}</span>
             </span>
         </a>
     </div>
@@ -133,7 +134,7 @@
                     </summary>
                     <div class="absolute right-0 top-11 z-40 w-60 rounded-xl border border-line bg-white p-1.5 shadow-lg shadow-night/5">
                         @foreach (array_filter([
-                            ['admin.pages.create', __('Page'), 'files', __('Conçue dans le builder')],
+                            $user->canEditSite() ? ['admin.pages.create', __('Page'), 'files', __('Conçue dans le builder')] : null,
                             ['admin.posts.create', __('Article'), 'newspaper', __('Pour le blog')],
                             ['admin.media.index', __('Média'), 'image', __('Image, document ou vidéo')],
                             $isAdmin ? ['admin.templates.index', __('Site à partir d’un modèle'), 'layout-template', __('Plus de 100 modèles')] : null,

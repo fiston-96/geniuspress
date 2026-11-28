@@ -13,6 +13,7 @@ import { locale, t } from './i18n';
 import { IconButton, PathIcon, UiIcon } from './ui';
 import Blocks, { saveAsBlock } from './Blocks';
 import { convertToGlobal } from './globals';
+import { SectionsPanel } from './SectionLibrary';
 
 const TABS = [
     { id: 'content', label: t('Contenu'), icon: 'pencil' },
@@ -58,7 +59,7 @@ export default function Panel({ boot }) {
                 ))}
             </div>
             <div className="flex-1 overflow-y-auto">
-                {panel === 'elements' && <Elements />}
+                {panel === 'elements' && <ElementsHub locale={boot.page.locale} />}
                 {panel === 'settings' && selected && <Settings key={selected} id={selected} boot={boot} />}
                 {panel === 'navigator' && <Navigator />}
                 {panel === 'blocks' && <Blocks />}
@@ -66,6 +67,30 @@ export default function Panel({ boot }) {
                 {panel === 'history' && <History urls={urls} />}
             </div>
         </aside>
+    );
+}
+
+/**
+ * Onglet Éléments : trois sous-onglets nommés, pour que tout soit visible d'un coup d'œil :
+ * Widgets (palette), Sections (bibliothèque prête à l'emploi), Mes blocs (blocs enregistrés).
+ */
+function ElementsHub({ locale }) {
+    const view = useStore((s) => s.elementsView ?? 'widgets');
+    const views = [['widgets', t('Widgets'), 'square-plus'], ['sections', t('Sections'), 'layout-template'], ['blocks', t('Mes blocs'), 'library-big']];
+    return (
+        <div>
+            <div className="sticky top-0 z-10 flex gap-1 border-b border-slate-200 bg-white p-2" role="tablist" aria-label={t('Éléments')}>
+                {views.map(([id, label, icon]) => (
+                    <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setState({ elementsView: id })}
+                        className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-semibold transition ${view === id ? 'bg-brand-50 text-brand-700' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'}`}>
+                        <UiIcon name={icon} className="h-3.5 w-3.5" />{label}
+                    </button>
+                ))}
+            </div>
+            {view === 'widgets' && <Elements />}
+            {view === 'sections' && <SectionsPanel locale={locale} />}
+            {view === 'blocks' && <Blocks />}
+        </div>
     );
 }
 

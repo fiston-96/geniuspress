@@ -41,35 +41,37 @@
                 </section>
             @endif
 
-            {{-- Clés de licence des sites GeniusPress. --}}
+            {{-- Sites GeniusPress reliés au compte (bouton « Connecter mon compte GeniusPress », ou clé collée à la main). --}}
             <section class="rounded-2xl border border-line bg-white p-6">
-                <h2 class="flex items-center gap-2 font-semibold"><x-icon name="key-round" class="h-5 w-5 text-brand-600" />{{ __('Clés de licence') }}</h2>
-                <p class="mt-1 text-sm text-slate-500">{{ __('Une clé par site GeniusPress (installé chez vous, sur votre serveur ou hébergé chez nous) : l’assistant IA utilise vos crédits et vos modèles achetés s’installent directement.') }}</p>
+                <h2 class="flex items-center gap-2 font-semibold"><x-icon name="link" class="h-5 w-5 text-brand-600" />{{ __('Sites connectés') }}</h2>
+                <p class="mt-1 text-sm text-slate-500">{{ __('Dans l’administration de n’importe quel site GeniusPress (sur votre ordinateur, chez un hébergeur ou chez nous), ouvrez Réglages puis « Connecter mon compte GeniusPress » : l’assistant IA utilise vos crédits et vos modèles achetés s’installent directement. Autant de sites que vous voulez.') }}</p>
                 <div class="mt-4 divide-y divide-line">
-                    @forelse ($licenses as $license)
+                    @forelse ($licenses->sortByDesc(fn ($l) => $l->isActive()) as $license)
                         <div class="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-                            <div>
+                            <div class="min-w-0">
                                 <span class="font-medium">{{ $license->name }}</span>
-                                <code class="ml-2 text-xs text-slate-500">{{ $license->displayKey() }}</code>
                                 @if (! $license->isActive())<span class="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{{ Labels::status($license->status) }}</span>@endif
-                                @if ($license->last_used_at)<span class="ml-2 text-xs text-slate-500">{{ __('utilisée :when', ['when' => $license->last_used_at->diffForHumans()]) }}</span>@endif
+                                <p class="truncate text-xs text-slate-500">{{ $license->site_url ?: $license->displayKey() }}@if ($license->last_used_at) · {{ __('utilisée :when', ['when' => $license->last_used_at->diffForHumans()]) }}@endif</p>
                             </div>
                             @if ($license->isActive())
-                                <form method="POST" action="{{ route('platform.customer.licenses.destroy', $license) }}" onsubmit="return confirm(@js(__('Révoquer cette clé ? Le site qui l’utilise perdra l’accès à l’IA.')))">@csrf @method('DELETE')
-                                    <button class="text-xs text-slate-500 hover:text-red-600">{{ __('Révoquer') }}</button>
+                                <form method="POST" action="{{ route('platform.customer.licenses.destroy', $license) }}" onsubmit="return confirm(@js(__('Déconnecter ce site ? Il perdra l’accès à l’IA jusqu’à sa prochaine connexion.')))">@csrf @method('DELETE')
+                                    <button class="grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-700" title="{{ __('Déconnecter ce site') }}" aria-label="{{ __('Déconnecter ce site') }}"><x-icon name="unlink" class="h-4 w-4" /></button>
                                 </form>
                             @endif
                         </div>
                     @empty
-                        <p class="py-2 text-sm text-slate-500">{{ __('Aucune clé pour l’instant.') }}</p>
+                        <p class="py-2 text-sm text-slate-500">{{ __('Aucun site connecté pour l’instant.') }}</p>
                     @endforelse
                 </div>
-                <form method="POST" action="{{ route('platform.customer.licenses.store') }}" class="mt-4 flex flex-wrap gap-2">
-                    @csrf
-                    <input name="name" required maxlength="120" placeholder="{{ __('Nom du site') }}" aria-label="{{ __('Nom du site') }}" class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                    <input name="site_url" type="url" maxlength="255" placeholder="https://…" aria-label="{{ __('Adresse du site') }}" class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                    <button class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500">{{ __('Créer une clé') }}</button>
-                </form>
+                <details class="mt-4 text-sm">
+                    <summary class="cursor-pointer text-slate-600 hover:text-night">{{ __('Serveur sans navigateur ? Créer une clé de licence à coller') }}</summary>
+                    <form method="POST" action="{{ route('platform.customer.licenses.store') }}" class="mt-3 flex flex-wrap gap-2">
+                        @csrf
+                        <input name="name" required maxlength="120" placeholder="{{ __('Nom du site') }}" aria-label="{{ __('Nom du site') }}" class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        <input name="site_url" type="url" maxlength="255" placeholder="https://…" aria-label="{{ __('Adresse du site') }}" class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        <button class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500">{{ __('Créer une clé') }}</button>
+                    </form>
+                </details>
             </section>
         </div>
 

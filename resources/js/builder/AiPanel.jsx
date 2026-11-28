@@ -46,16 +46,20 @@ function Generate({ boot }) {
     const [mode, setMode] = useState(getState().content.elements.length ? 'append' : 'replace');
     const [busy, setBusy] = useState(false);
     const [meta, setMeta] = useState(null);
+    // Explication de l'IA quand elle n'a pu faire qu'une partie de la demande (hors du cadre de GeniusPress).
+    const [notice, setNotice] = useState(null);
 
     const run = async () => {
         setBusy(true);
         setMeta(null);
+        setNotice(null);
         try {
             const r = await api(boot.urls.aiGenerate, { method: 'POST', body: { brief } });
             const current = getState().content;
             const elements = mode === 'replace' ? r.content.elements : [...current.elements, ...r.content.elements];
             commit({ ...current, elements }, { selected: null });
             setMeta({ meta_title: r.meta_title, meta_description: r.meta_description });
+            setNotice(r.notice || null);
             toast(t('Page générée : :count sections. Ctrl+Z pour annuler.', { count: r.content.elements.length }), 'success');
         } catch (e) {
             toast(e.message, 'error');
@@ -79,6 +83,11 @@ function Generate({ boot }) {
             <button className={`${primary} mt-3 w-full`} disabled={busy || brief.trim().length < 10} onClick={run}>
                 {busy ? <Spinner label={t('Construction de la page… (30 à 90 s)')} /> : 'Générer'}
             </button>
+            {notice && (
+                <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-900" role="status">
+                    <strong className="block font-semibold">{t('Ce que l’IA n’a pas pu faire')}</strong>{notice}
+                </p>
+            )}
             {meta && (meta.meta_title || meta.meta_description) && <MetaSuggestion boot={boot} meta={meta} onDone={() => setMeta(null)} />}
         </section>
     );

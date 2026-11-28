@@ -47,9 +47,22 @@ class PlatformHostingAccounts implements HostingAccounts
         return null;
     }
 
-    /** Durée de l'offre d'essai de la plateforme ; quotas de config/hosting.php, sauf ceux précisés dans l'offre. */
+    public function paidSites(Authenticatable $user): ?int
+    {
+        $limits = $user instanceof Customer ? PlanLimits::forCustomer($user) : null;
+
+        return $limits === null ? null : (int) ($limits['sites'] ?? 0);
+    }
+
+    /**
+     * Offre payée en cours du client (limites de la console), sinon l'essai : durée de l'offre
+     * d'essai de la plateforme, quotas de config/hosting.php sauf ceux précisés dans l'offre.
+     */
     public function trialPlan(Authenticatable $user): HostingPlan
     {
+        if ($user instanceof Customer && ($paid = PlanLimits::hostingPlan($user))) {
+            return $paid;
+        }
         if (config('hosting.unlimited')) {
             return HostingPlan::free();
         }

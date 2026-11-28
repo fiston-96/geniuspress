@@ -48,7 +48,8 @@ final class Backups
             'date' => \Illuminate\Support\Carbon::createFromTimestamp(filemtime($f)),
             'kind' => preg_match('/-(auto|manuelle|avant-restauration)\.zip$/', $f, $m) ? $m[1] : 'manuelle',
         ], $files);
-        usort($list, fn ($a, $b) => $b['date'] <=> $a['date']);
+        // Même seconde : la copie « avant restauration » est forcément la plus récente.
+        usort($list, fn ($a, $b) => [$b['date'], $b['kind'] === 'avant-restauration'] <=> [$a['date'], $a['kind'] === 'avant-restauration']);
 
         return $list;
     }

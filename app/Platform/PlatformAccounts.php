@@ -143,6 +143,11 @@ class PlatformAccounts
             });
         }
 
+        // Hébergement payé : les sites du client prennent les limites et la durée de l'offre.
+        if ($plan->kind === 'hosting' && $subscription) {
+            PlanLimits::sync($customer);
+        }
+
         if ($plan->ai_credits > 0) {
             $kind = $plan->kind === 'ai_credits' ? 'purchase' : 'grant';
             $this->credits->credit($customer, $plan->ai_credits, $kind, $plan->label(), $order?->number);

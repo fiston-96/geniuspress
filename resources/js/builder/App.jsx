@@ -86,7 +86,7 @@ export default function App({ boot }) {
         const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable;
         if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); save(); return; }
         // Ctrl+K : recherche de widgets (le panneau s'ouvre sur les éléments, le champ prend le focus).
-        if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); setState({ panel: 'elements', panelOpen: true, searchFocus: Date.now() }); return; }
+        if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); setState({ panel: 'elements', panelOpen: true, elementsView: 'widgets', searchFocus: Date.now() }); return; }
         if (typing) return;
         const key = e.key.toLowerCase();
         const selected = getState().selected;

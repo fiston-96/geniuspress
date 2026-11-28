@@ -182,15 +182,45 @@
             </div>
         </section>
 
-        <section class="space-y-4 rounded-xl border border-slate-200 bg-white p-6">
+        <section id="ia" class="scroll-mt-20 space-y-4 rounded-xl border border-slate-200 bg-white p-6">
             <div class="flex items-center justify-between gap-3">
                 <h2 class="font-semibold">{{ __('Assistant IA') }}</h2>
                 @if ($aiConfigured)
                     <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">{{ __('Activé') }}</span>
                 @else
-                    <span class="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">{{ __('Clé API manquante') }}</span>
+                    <span class="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">{{ $platformConnect ? __('Compte non connecté') : __('Clé API manquante') }}</span>
                 @endif
             </div>
+
+            {{-- Compte GeniusPress : un clic, connexion par e-mail ou Google ; l'IA consomme les crédits du compte. --}}
+            @if ($platformConnect)
+                @error('platform')<p class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{{ $message }}</p>@enderror
+                @if (! empty($settings['gp_license_key']))
+                    <div class="flex flex-wrap items-center gap-4 rounded-xl border border-line bg-cream p-4">
+                        <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-night text-gold-light"><x-icon name="shield-check" class="h-5 w-5" /></span>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm font-semibold text-night">{{ __('Connecté au compte GeniusPress') }}</p>
+                            <p class="truncate text-sm text-slate-600">{{ $settings['gp_account_email'] ?? $platformAccount['customer']['email'] ?? $platformAccount['customer']['name'] ?? __('Clé de licence :hint', ['hint' => $settings['gp_license_key_hint'] ?? '']) }}</p>
+                            @if ($platformAccount)
+                                <p class="mt-0.5 text-xs text-slate-500">{{ __('Crédits IA : :balance', ['balance' => \App\Platform\Money::micros((int) ($platformAccount['ai']['balance'] ?? 0))]) }}@if (! empty($platformAccount['plan']['name'])) · {{ $platformAccount['plan']['name'] }}@endif</p>
+                            @else
+                                <p class="mt-0.5 text-xs text-amber-700">{{ __('Plateforme injoignable pour le moment : le solde s’affichera plus tard.') }}</p>
+                            @endif
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <a href="{{ $platformAccount['account_url'] ?? rtrim(config('geniuspress.license.platform_url'), '/').'/compte' }}" target="_blank" rel="noopener" class="grid h-9 w-9 place-items-center rounded-lg text-slate-600 hover:bg-white hover:text-night" title="{{ __('Recharger mes crédits') }}" aria-label="{{ __('Recharger mes crédits') }}"><x-icon name="external-link" class="h-4 w-4" /></a>
+                            <button form="gp-disconnect" class="grid h-9 w-9 place-items-center rounded-lg text-slate-600 hover:bg-white hover:text-red-700" title="{{ __('Déconnecter ce site') }}" aria-label="{{ __('Déconnecter ce site') }}" onclick="return confirm(@js(__('Déconnecter ce site du compte GeniusPress ? L’assistant IA s’arrêtera jusqu’à la prochaine connexion.')))"><x-icon name="unlink" class="h-4 w-4" /></button>
+                        </div>
+                    </div>
+                @else
+                    <div class="rounded-xl border border-line bg-cream p-5">
+                        <p class="text-sm font-semibold text-night">{{ __('Connectez votre compte GeniusPress') }}</p>
+                        <p class="mt-1 text-sm text-slate-600">{{ __('Aucune clé à copier : connectez-vous avec votre adresse e-mail (ou Google). L’assistant IA utilise les crédits de votre compte, sur autant de sites que vous voulez, même installés sur votre ordinateur.') }}</p>
+                        <button form="gp-connect" class="mt-4 inline-flex items-center gap-2 rounded-lg bg-night px-4 py-2.5 text-sm font-semibold text-white hover:bg-night-soft"><x-icon name="link" class="h-4 w-4" />{{ __('Connecter mon compte GeniusPress') }}</button>
+                        <p class="mt-2 text-xs text-slate-500">{{ __('Pas encore de compte ? Il se crée en une minute à l’étape suivante.') }}</p>
+                    </div>
+                @endif
+            @endif
             <div>
                 <label for="organization_description" class="mb-1.5 block text-sm font-medium text-slate-700">{{ __('Présentez votre organisation') }}</label>
                 <textarea id="organization_description" name="organization_description" rows="5" maxlength="3000"
@@ -198,19 +228,22 @@
                     class="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">{{ old('organization_description', $settings['organization_description'] ?? '') }}</textarea>
                 <p class="mt-1 text-xs text-slate-500">{{ __('L’assistant s’en sert pour toutes ses rédactions : mission, lieu, public, ton, services. Plus c’est précis, meilleurs sont les résultats.') }}</p>
             </div>
+            <details class="group rounded-lg border border-slate-100 px-4 py-3" @if ($errors->hasAny(['anthropic_api_key', 'gp_license_key']) || (! $platformConnect)) open @endif>
+            <summary class="cursor-pointer text-sm font-medium text-slate-700">{{ $platformConnect ? __('Options avancées : votre propre clé Anthropic, ou une clé de licence') : __('Clé API') }}</summary>
+            <div class="mt-4 space-y-4">
             <div>
                 <label for="anthropic_api_key" class="mb-1.5 block text-sm font-medium text-slate-700">{{ __('Clé API Anthropic (Claude)') }}</label>
                 <div class="relative"><input id="anthropic_api_key" name="anthropic_api_key" type="password" autocomplete="off"
                     placeholder="{{ ! empty($settings['anthropic_api_key_hint']) && ! empty($settings['anthropic_api_key']) ? __('Clé enregistrée :hint — laissez vide pour la garder', ['hint' => $settings['anthropic_api_key_hint']]) : 'sk-ant-…' }}"
                     class="block w-full rounded-lg border border-slate-300 px-3 py-2 pr-11 text-sm"><x-password-toggle /></div>
-                <p class="mt-1 text-xs text-slate-500">{{ __('Créez une clé sur console.anthropic.com. Elle est chiffrée et n’est jamais affichée.') }}</p>
+                <p class="mt-1 text-xs text-slate-500">{{ __('Créez une clé sur console.anthropic.com. Elle est chiffrée et n’est jamais affichée.') }}@if ($platformConnect) {{ __('Si le site est connecté à un compte GeniusPress, c’est le compte qui est utilisé.') }}@endif</p>
                 @error('anthropic_api_key')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
                 @if (! empty($settings['anthropic_api_key']))
                     <label class="mt-2 flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" name="remove_api_key" value="1" class="rounded border-slate-300"> {{ __('Supprimer la clé enregistrée') }}</label>
                 @endif
             </div>
             <div class="border-t border-slate-100 pt-4">
-                <label for="gp_license_key" class="mb-1.5 block text-sm font-medium text-slate-700">{{ __('Ou : clé de licence GeniusPress') }}</label>
+                <label for="gp_license_key" class="mb-1.5 block text-sm font-medium text-slate-700">{{ __('Clé de licence GeniusPress (serveur sans accès au navigateur)') }}</label>
                 <div class="relative"><input id="gp_license_key" name="gp_license_key" type="password" autocomplete="off"
                     placeholder="{{ ! empty($settings['gp_license_key_hint']) && ! empty($settings['gp_license_key']) ? __('Clé enregistrée :hint — laissez vide pour la garder', ['hint' => $settings['gp_license_key_hint']]) : 'gpl_…' }}"
                     class="block w-full rounded-lg border border-slate-300 px-3 py-2 pr-11 text-sm"><x-password-toggle /></div>
@@ -221,6 +254,8 @@
                     <label class="mt-2 flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" name="remove_license_key" value="1" class="rounded border-slate-300"> {{ __('Supprimer la clé de licence') }}</label>
                 @endif
             </div>
+            </div>
+            </details>
             <p class="text-xs text-slate-500">{{ __('Ce mois-ci : :requests demandes · :tokens jetons utilisés.', ['requests' => number_format($aiUsage->requests ?? 0, 0, ',', ' '), 'tokens' => number_format(($aiUsage->input_tokens ?? 0) + ($aiUsage->output_tokens ?? 0), 0, ',', ' ')]) }}</p>
         </section>
 
@@ -229,4 +264,8 @@
         @endif
         <button class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-500">{{ __('Enregistrer les réglages') }}</button>
     </form>
+    @if ($platformConnect)
+        <form id="gp-connect" method="POST" action="{{ route('admin.platform.connect') }}" class="hidden">@csrf</form>
+        <form id="gp-disconnect" method="POST" action="{{ route('admin.platform.disconnect') }}" class="hidden">@csrf</form>
+    @endif
 @endsection

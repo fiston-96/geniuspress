@@ -9,7 +9,8 @@ use Illuminate\Http\Request;
 /** Clés de licence des sites du client (IA par la plateforme, modèles achetés). */
 class LicenseController extends CustomerController
 {
-    public const MAX_ACTIVE = 20;
+    /** Garde-fou contre les abus : un compte relie autant de sites qu'il veut, dans cette limite. */
+    public const MAX_ACTIVE = 200;
 
     public function store(Request $request, LicenseKeys $keys)
     {

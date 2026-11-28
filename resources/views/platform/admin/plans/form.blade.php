@@ -59,6 +59,21 @@
             </div>
             <label class="mt-3 flex items-center gap-2 text-sm"><input type="hidden" name="needs_domain" value="0"><input type="checkbox" name="needs_domain" value="1" @checked(old('needs_domain', $plan->needs_domain))> {{ __('Le client indique un nom de domaine (toujours pour l’hébergement web)') }}</label>
         </fieldset>
+        {{-- Limites des sites hébergés (offres d'hébergement GeniusPress) : vide = illimité. --}}
+        @php($limits = \App\Platform\PlanLimits::of($plan))
+        <fieldset class="rounded-xl border border-slate-200 bg-white p-4">
+            <legend class="px-1 text-sm font-semibold text-slate-700">{{ __('Limites (offres d’hébergement)') }}</legend>
+            <p class="text-xs text-slate-500">{{ __('Appliquées aux sites hébergés du client dès le paiement, et à chaque renouvellement. Laissez vide pour « illimité ». Les sites en essai gardent les limites de l’essai.') }}</p>
+            <div class="mt-3 grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                @foreach (\App\Platform\PlanLimits::NUMERIC as $key)
+                    <label class="block text-sm">
+                        <span class="mb-1 block font-medium text-slate-700">{{ \App\Platform\PlanLimits::labels()[$key] }}</span>
+                        <input type="number" min="0" max="1000000" name="limits[{{ $key }}]" value="{{ old('limits.'.$key, $limits[$key]) }}" placeholder="{{ __('Illimité') }}" class="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    </label>
+                @endforeach
+            </div>
+            <label class="mt-3 flex items-center gap-2 text-sm"><input type="hidden" name="limits[custom_domain]" value="0"><input type="checkbox" name="limits[custom_domain]" value="1" @checked(old('limits.custom_domain', $limits['custom_domain']))> {{ __('Domaine personnalisé compris') }}</label>
+        </fieldset>
         <div class="grid gap-4 md:grid-cols-2">
             <div>
                 <label for="features" class="mb-1.5 block text-sm font-medium text-slate-700">{{ __('Points forts (un par ligne, français)') }}</label>

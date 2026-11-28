@@ -17,9 +17,13 @@
                 <h1 class="mt-2 text-3xl font-bold tracking-tight text-night sm:text-[2.6rem] sm:leading-tight">{{ $greeting }}</h1>
                 <p class="mt-3 text-[15px] leading-relaxed text-slate-600">{{ __('Voici l’état de votre site.') }} {{ trans_choice('{0} Aucune page publiée pour l’instant.|{1} 1 page publiée,|[2,*] :count pages publiées,', $stats['published']) }} {{ $stats['published'] ? trans_choice('{0} aucun brouillon.|{1} 1 brouillon en cours.|[2,*] :count brouillons en cours.', $stats['drafts']) : '' }}</p>
                 <div class="mt-6 flex flex-wrap gap-2">
+                    @if (auth()->user()->canEditSite())
                     <a href="{{ $home ? route('admin.pages.builder', $home) : route('admin.pages.create') }}" class="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700">
                         <x-icon name="wand-sparkles" class="h-4 w-4" />{{ $home ? __('Personnaliser l’accueil') : __('+ Nouvelle page') }}
                     </a>
+                    @else
+                    <a href="{{ route('admin.posts.create') }}" class="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700"><x-icon name="pen-line" class="h-4 w-4" />{{ __('Nouvel article') }}</a>
+                    @endif
                     <a href="{{ url('/') }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-lg border border-night/15 px-4 py-2.5 text-sm font-semibold text-night transition hover:border-night/30 hover:bg-cream">
                         <x-icon name="eye" class="h-4 w-4" />{{ __('Voir le site') }}
                     </a>
@@ -30,12 +34,12 @@
 
         {{-- Chiffres, séparés par des filets --}}
         <dl class="grid grid-cols-2 border-t border-line lg:grid-cols-4">
-            @foreach (array_filter([
-                [__('Pages'), $stats['pages'], route('admin.pages.index'), trans_choice('{0} aucune publiée|{1} 1 publiée|[2,*] :count publiées', $stats['published'])],
+            @foreach (array_values(array_filter([
+                ! auth()->user()->canEditSite() ? null : [__('Pages'), $stats['pages'], route('admin.pages.index'), trans_choice('{0} aucune publiée|{1} 1 publiée|[2,*] :count publiées', $stats['published'])],
                 [__('Articles'), $stats['posts'], route('admin.posts.index'), __('Blog et actualités')],
                 [__('Médias'), $stats['media'], route('admin.media.index'), __('Images, vidéos, documents')],
                 $stats['messages'] !== null ? [__('Messages non lus'), $stats['messages'], route('admin.messages.index'), trans_choice('{0} aucun abonné à la newsletter|{1} 1 abonné à la newsletter|[2,*] :count abonnés à la newsletter', $stats['subscribers'] ?? 0)] : null,
-            ]) as $i => [$label, $value, $href, $hint])
+            ])) as $i => [$label, $value, $href, $hint])
                 <a href="{{ $href }}" @class(['group border-line px-6 py-5 transition hover:bg-cream sm:px-8', 'border-l' => $i % 2 === 1, 'lg:border-l' => $i > 0, 'border-t lg:border-t-0' => $i >= 2])>
                     <dt class="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">{{ $label }}</dt>
                     <dd class="mt-1 text-4xl font-bold tabular-nums tracking-tight text-night">{{ $value }}</dd>
@@ -84,7 +88,7 @@
             <section class="rounded-2xl border border-line bg-white">
                 <div class="flex items-center justify-between border-b border-line px-6 py-4">
                     <h2 class="text-lg font-bold tracking-tight text-night">{{ __('Modifiées récemment') }}</h2>
-                    <a href="{{ route('admin.pages.index') }}" class="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:text-brand-600">{{ __('Toutes les pages') }}<x-icon name="arrow-right" class="h-4 w-4" /></a>
+                    <a href="{{ auth()->user()->canEditSite() ? route('admin.pages.index') : route('admin.posts.index') }}" class="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:text-brand-600">{{ auth()->user()->canEditSite() ? __('Toutes les pages') : __('Tous mes articles') }}<x-icon name="arrow-right" class="h-4 w-4" /></a>
                 </div>
                 <ul class="divide-y divide-line">
                     @forelse ($recent as $item)
@@ -116,7 +120,7 @@
                 <h2 class="border-b border-line px-5 py-4 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">{{ __('Actions rapides') }}</h2>
                 <div class="p-2">
                     @foreach (array_filter([
-                        [route('admin.pages.create'), __('Nouvelle page'), 'files'],
+                        auth()->user()->canEditSite() ? [route('admin.pages.create'), __('Nouvelle page'), 'files'] : null,
                         [route('admin.posts.create'), __('Nouvel article'), 'pen-line'],
                         [route('admin.media.index'), __('Ajouter des médias'), 'image'],
                         auth()->user()->isAdmin() ? [route('admin.templates.index'), __('Choisir un modèle'), 'layout-template'] : null,

@@ -18,14 +18,35 @@ class GoogleOAuth
 
     public static function configured(): bool
     {
-        return filled(config('services.google.client_id')) && filled(config('services.google.client_secret'));
+        return filled(self::clientId()) && filled(self::clientSecret());
+    }
+
+    /** Identifiant du client OAuth : saisi dans la console (plateforme), sinon GOOGLE_CLIENT_ID. */
+    public static function clientId(): ?string
+    {
+        return rescue(fn () => \App\Models\Setting::read('platform_google_client_id'), null, false) ?: config('services.google.client_id');
+    }
+
+    /** Secret du client OAuth (chiffré dans les réglages privés), sinon GOOGLE_CLIENT_SECRET. */
+    public static function clientSecret(): ?string
+    {
+        $stored = rescue(fn () => \App\Models\Setting::read('platform_google_client_secret'), null, false);
+        if ($stored) {
+            try {
+                return \Illuminate\Support\Facades\Crypt::decryptString($stored);
+            } catch (\Throwable) {
+                // Secret illisible (APP_KEY changée) : la variable d'environnement prend le relais.
+            }
+        }
+
+        return config('services.google.client_secret');
     }
 
     /** Adresse de la page de choix du compte Google. */
     public function authorizeUrl(string $redirectUri, string $state): string
     {
         return self::AUTHORIZE.'?'.http_build_query([
-            'client_id' => config('services.google.client_id'),
+            'client_id' => self::clientId(),
             'redirect_uri' => $redirectUri,
             'response_type' => 'code',
             'scope' => 'openid email profile',
@@ -44,8 +65,8 @@ class GoogleOAuth
     {
         $token = Http::asForm()->timeout(15)->post(self::TOKEN, [
             'code' => $code,
-            'client_id' => config('services.google.client_id'),
-            'client_secret' => config('services.google.client_secret'),
+            'client_id' => self::clientId(),
+            'client_secret' => self::clientSecret(),
             'redirect_uri' => $redirectUri,
             'grant_type' => 'authorization_code',
         ]);

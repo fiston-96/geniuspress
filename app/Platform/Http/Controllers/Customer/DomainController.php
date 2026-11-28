@@ -106,6 +106,10 @@ class DomainController extends CustomerController
         if (! $site || ! $site->isLive() || $domain->status !== 'active' || ! $this->canConnect($domains)) {
             return back()->withErrors(['domain' => __('Ce domaine ne peut pas être branché sur ce site pour le moment.')]);
         }
+        // Offre payée sans domaine personnalisé (réglage de la console) : il faut une offre qui le comprend.
+        if (($limits = \App\Platform\PlanLimits::forCustomer($customer)) !== null && ! $limits['custom_domain']) {
+            return back()->withErrors(['domain' => __('Votre offre ne comprend pas de domaine personnalisé. Choisissez une offre supérieure pour brancher ce domaine.')]);
+        }
 
         try {
             $previous = $domain->site_slug ? $trials->siteOf($customer, $domain->site_slug) : null;

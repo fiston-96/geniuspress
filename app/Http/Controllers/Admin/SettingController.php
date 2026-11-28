@@ -25,6 +25,9 @@ class SettingController extends Controller
             'availableLocales' => self::AVAILABLE_LOCALES,
             'fonts' => self::FONTS,
             'aiConfigured' => app(\App\Ai\LlmGateway::class)->isConfigured(),
+            // Compte GeniusPress relié (nom, solde) ; jamais sur la plateforme elle-même.
+            'platformConnect' => ! config('geniuspress.platform.enabled'),
+            'platformAccount' => config('geniuspress.platform.enabled') ? null : PlatformConnectController::account(),
             'aiUsage' => AiRequest::query()->where('created_at', '>=', now()->startOfMonth())
                 ->selectRaw('count(*) as requests, coalesce(sum(input_tokens),0) as input_tokens, coalesce(sum(output_tokens),0) as output_tokens')->first(),
         ]);
@@ -83,6 +86,12 @@ class SettingController extends Controller
         } elseif ($license) {
             $data['gp_license_key'] = Crypt::encryptString($license);
             $data['gp_license_key_hint'] = '…'.substr($license, -4);
+        }
+        if ($request->boolean('remove_license_key') || $license) {
+            // Clé collée à la main : le compte relié est relu sur la plateforme.
+            $data['gp_account_email'] = null;
+            $data['gp_account_name'] = null;
+            \Illuminate\Support\Facades\Cache::forget(PlatformConnectController::ACCOUNT_CACHE);
         }
 
         // La langue par défaut est toujours la première de la liste.

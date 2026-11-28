@@ -17,7 +17,13 @@ interface HostingAccounts
     /** Raison (affichable, en français) pour laquelle ce compte n'a pas droit à un essai, ou null. */
     public function trialRefusal(Authenticatable $user): ?string;
 
-    /** Offre d'essai de ce compte : durée et quotas. */
+    /**
+     * Sites permis par l'offre payée en cours de ce compte : null s'il n'en a pas (règles de l'essai),
+     * 0 pour « sans limite », sinon le nombre de sites.
+     */
+    public function paidSites(Authenticatable $user): ?int;
+
+    /** Offre des nouveaux sites de ce compte (essai, ou offre payée en cours) : durée et quotas. */
     public function trialPlan(Authenticatable $user): Plan;
 
     /** Propriétaire à recréer comme administrateur du site, ou null si le compte n'existe plus. */

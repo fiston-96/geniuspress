@@ -41,6 +41,7 @@
                     <ul class="mt-3 flex-1 space-y-1 text-sm text-slate-600">
                         @if ($plan->ai_credits > 0)<li>✓ {{ __(':amount de crédits IA', ['amount' => Money::micros($plan->ai_credits)]) }}</li>@endif
                         @if ($plan->trial_days > 0)<li>✓ {{ __(':days jours d’essai gratuit', ['days' => $plan->trial_days]) }}</li>@endif
+                        @if ($plan->kind === 'hosting')<li>✓ {{ \App\Platform\PlanLimits::summary($plan) }}</li>@endif
                         @foreach ($plan->featureList() as $feature)<li>✓ {{ $feature }}</li>@endforeach
                     </ul>
                     <form method="POST" action="{{ route('platform.customer.plans.buy', $plan) }}" class="mt-4 space-y-2">@csrf

@@ -4,6 +4,7 @@ namespace App\Ai;
 
 use App\Builder\ContentMigrator;
 use App\Builder\ContentSanitizer;
+use App\Builder\DesignTokens;
 use App\Builder\Renderer;
 use App\Builder\Schema;
 use App\Builder\WidgetRegistry;
@@ -33,7 +34,7 @@ class Assistant
         'friendly' => 'Rewrite in a warm, simple and friendly tone suitable for the general public.',
     ];
 
-    public function __construct(private LlmGateway $llm, private ContentSanitizer $sanitizer, private WidgetRegistry $widgets) {}
+    public function __construct(private LlmGateway $llm, private ContentSanitizer $sanitizer, private WidgetRegistry $widgets, private Capabilities $capabilities) {}
 
     public function isConfigured(): bool
     {
@@ -42,10 +43,15 @@ class Assistant
 
     // ─── Génération de page ──────────────────────────────────────────────
 
-    /** @return array{content: array, meta_title: ?string, meta_description: ?string} */
+    /**
+     * Le résultat n'est pas enregistré : le builder l'ajoute au brouillon. « notice » explique,
+     * dans la langue de l'interface, ce que l'IA a fait à la place d'une demande hors cadre.
+     *
+     * @return array{content: array, meta_title: ?string, meta_description: ?string, notice: ?string}
+     */
     public function generatePage(Page $page, string $brief): array
     {
-        $system = $this->baseSystem($page->locale).<<<'TXT'
+        $system = $this->baseSystem($page->locale, 'generate_page').<<<'TXT'
 
         You design web pages for the GeniusPress page builder. A page is a list of sections; each section has 1 to 4 columns; each column holds widgets.
 
@@ -54,15 +60,12 @@ class Assistant
         - Exactly one h1 per page, in the first section. Use h2 for section titles and h3 for card titles.
         - Use multi-column sections for cards (2–4 columns), each column with a heading + text (+ optional button).
         - Alternate section backgrounds for rhythm (white, a very light tint, and one or two dark or brand-coloured sections with light text_color). Ensure strong text/background contrast (WCAG AA).
-        - Use the site palette given below for buttons and accents. Colours are 6-digit hex codes.
+        - Use the global colours ("global:primary", "global:secondary", "global:accent"…) for buttons, accents and brand-coloured sections; other colours are hex codes.
         - Set the section "anchor" setting for sections that buttons link to (for example "contact").
-        - Never invent precise facts (figures, names, addresses, phone numbers, emails, dates, testimonials attributed to real people). Use clearly marked placeholders in square brackets, e.g. "[nombre de bénéficiaires]" or "[adresse e-mail]".
         - Set every setting you do not need to null. Prefer sensible defaults over over-styling.
 
         Also return an SEO meta title (max 60 characters) and meta description (120–160 characters) for the page.
         TXT;
-        $system .= "\n\nAvailable widgets:\n".$this->widgetGuide();
-
         $content = [['type' => 'text', 'text' => "Page title: {$page->title}\n\nBrief from the user:\n".Str::limit($brief, 4000)]];
 
         $result = $this->call('generate_page', $page, $system, $content, [
@@ -71,15 +74,24 @@ class Assistant
                 'meta_title' => ['type' => 'string'],
                 'meta_description' => ['type' => 'string'],
                 'sections' => ['type' => 'array', 'items' => $this->sectionSchema()],
+                'notice' => ['type' => 'string'],
             ],
-            'required' => ['meta_title', 'meta_description', 'sections'],
+            'required' => ['meta_title', 'meta_description', 'sections', 'notice'],
             'additionalProperties' => false,
         ], 'medium', 32000);
 
+        $notice = $this->notice($result);
+        $content = $this->sanitizer->sanitize(['sections' => $this->withIds($this->onlyKnown((array) ($result['sections'] ?? [])))]);
+        // Demande hors cadre sans rien d'utilisable : on explique plutôt que de vider la page.
+        if ($content['elements'] === [] && $notice !== null) {
+            throw new AiException(__('Cette demande dépasse ce que GeniusPress sait faire.').' '.$notice);
+        }
+
         return [
-            'content' => $this->sanitizer->sanitize(['sections' => $this->withIds($result['sections'] ?? [])]),
+            'content' => $content,
             'meta_title' => Str::limit((string) ($result['meta_title'] ?? ''), 190, '') ?: null,
             'meta_description' => Str::limit((string) ($result['meta_description'] ?? ''), 320, '') ?: null,
+            'notice' => $notice,
         ];
     }
 
@@ -94,7 +106,7 @@ class Assistant
             ? 'Return simple HTML using only <p>, <strong>, <em>, <ul>, <ol>, <li> and <a href>. No headings, no inline styles.'
             : 'Return plain text only, on a single line, without quotes or markdown. Keep it short (a heading or button label).';
 
-        $system = $this->baseSystem($locale)."\n\nYou are an expert copywriter for websites of businesses and NGOs. {$formatRule} Never invent precise facts (figures, names, contacts, dates); use placeholders in square brackets instead.";
+        $system = $this->baseSystem($locale, 'text')."\n\nYou are an expert copywriter for websites of businesses and NGOs. {$formatRule}";
 
         $user = "Task: {$task}\n";
         if ($instructions !== '') {
@@ -107,12 +119,16 @@ class Assistant
 
         $result = $this->call('text_'.$action, $page, $system, [['type' => 'text', 'text' => $user]], [
             'type' => 'object',
-            'properties' => ['text' => ['type' => 'string']],
-            'required' => ['text'],
+            'properties' => ['text' => ['type' => 'string'], 'notice' => ['type' => 'string']],
+            'required' => ['text', 'notice'],
             'additionalProperties' => false,
         ], 'low', 8000);
 
         $text = trim((string) ($result['text'] ?? ''));
+        // Demande hors cadre (créer une image, consulter un site…) : explication plutôt qu'un texte vide.
+        if (trim(strip_tags($text)) === '' && ($notice = $this->notice($result)) !== null) {
+            throw new AiException(__('Cette demande dépasse ce que GeniusPress sait faire.').' '.$notice);
+        }
 
         return $format === 'html'
             ? $this->sanitizer->cleanHtml($text)
@@ -136,7 +152,7 @@ class Assistant
         }
 
         $target = $this->localeName($targetLocale);
-        $system = $this->baseSystem($targetLocale)."\n\nYou are a professional translator for websites. Translate every item into {$target}. Keep HTML tags and attributes exactly as they are and translate only the visible text. Keep placeholders in square brackets, URLs, e-mail addresses and proper names unchanged. Adapt idioms naturally rather than word for word. Return every key exactly once.";
+        $system = $this->baseSystem($targetLocale, 'translate')."\n\nYou are a professional translator for websites. Translate every item into {$target}. Keep HTML tags and attributes exactly as they are and translate only the visible text. Keep placeholders in square brackets, URLs, e-mail addresses and proper names unchanged. Adapt idioms naturally rather than word for word. Return every key exactly once.";
 
         $items = [];
         foreach ($strings as $key => $text) {
@@ -229,7 +245,8 @@ class Assistant
 
         $system = "You help organisations choose a website template in GeniusPress, a website builder used by businesses and NGOs, especially in Africa.\n"
             ."Pick the sector that best matches the organisation, then the 3 best templates for it (prefer that sector; vary the visual styles). "
-            ."For each, give one short sentence in {$ui} explaining why it suits this organisation (style, tone, pages). Do not invent facts about the organisation.";
+            ."For each, give one short sentence in {$ui} explaining why it suits this organisation (style, tone, pages). Do not invent facts about the organisation.\n\n"
+            .$this->capabilities->describe('recommend_templates', app()->getLocale());
         $result = $this->call('recommend_templates', null, $system, [[
             'type' => 'text',
             'text' => "Organisation profile:\n".self::profileText($profile)."\n\nTemplates (id | sector | name | description | style | tags):\n".$list,
@@ -280,8 +297,7 @@ class Assistant
             $strings['__footer_text'] = $navigation['locales'][$page->locale]['footer_text'];
         }
 
-        $system = $this->baseSystem($page->locale)."\n\n".SectorKnowledge::for($profile['sector'] ?? null)
-            ."\n\nOrganisation profile (given by the site owner — the only source of facts):\n".self::profileText($profile)
+        $system = $this->baseSystem($page->locale, 'fill_page', $profile)."\n\n".SectorKnowledge::for($profile['sector'] ?? null)
             ."\n\nYou receive the texts of one page of a ready-made website template. Rewrite every item so the page fits this organisation, in {$this->localeName($page->locale)}. "
             .'Keep each item’s purpose and approximate length, keep HTML tags and their structure, keep text in square brackets as placeholders unless the profile gives the real value. '
             .'Items ending in “.number” are key figures: return digits only, or 0 if the profile does not give the figure. Items ending in “.price” are prices: return the profile’s price or [à compléter]. '
@@ -348,11 +364,12 @@ class Assistant
         $outline = $this->outline($content);
         $images = $this->imagesForVision($content);
 
-        $system = $this->baseSystem($page->locale).<<<'TXT'
+        $system = $this->baseSystem($page->locale, 'audit').<<<'TXT'
 
         You audit web pages for SEO and accessibility (WCAG 2.2 AA) for non-technical users of businesses and NGOs.
         - Give a score from 0 to 100 and a two-sentence summary.
         - List concrete issues, most important first (max 12). Each fix must be an action the user can do in a visual page builder, in plain language, no code.
+        - Fixes may only use the builder's existing widgets and settings listed above; "global:…" colours are the site colours listed above.
         - Check: one h1, logical heading order, meta title (≤ 60 characters) and description (120–160), clear calls to action, link texts, images without alt text, colour contrast between text_color/color and background colours, text length and readability, missing contact information, placeholders left in square brackets.
         - Propose an improved meta title and meta description.
         - For each image provided, propose a concise, descriptive alt text (max 125 characters) in the page language, keyed by its widget id.
@@ -419,7 +436,7 @@ class Assistant
     private function call(string $action, ?Page $page, string $system, array $content, array $schema, string $effort, int $maxTokens): array
     {
         if (! $this->llm->isConfigured()) {
-            throw new AiException(__('L’assistant IA n’est pas configuré : ajoutez une clé API Anthropic dans Réglages.'));
+            throw new AiException((config('geniuspress.platform.enabled') ? __('L’assistant IA n’est pas configuré : ajoutez une clé API Anthropic dans Réglages.') : __('L’assistant IA n’est pas activé : dans Réglages, cliquez sur « Connecter mon compte GeniusPress ».')));
         }
 
         $started = microtime(true);
@@ -445,18 +462,74 @@ class Assistant
         }
     }
 
-    private function baseSystem(string $locale): string
+    /**
+     * Consignes communes : identité du site, langue du contenu, puis le cadre de la tâche
+     * (forces et limites, voir Capabilities).
+     */
+    private function baseSystem(string $locale, string $task, ?array $profile = null): string
     {
         $s = Setting::allValues();
-        $org = trim((string) ($s['organization_description'] ?? ''));
         $lang = $this->localeName($locale);
 
         return "You are the AI assistant of GeniusPress, a website builder used by businesses and NGOs, especially in Africa.\n"
             ."Always write the website content in {$lang} ({$locale}).\n"
             ."Website name: {$s['site_name']}\n"
             .(! empty($s['site_tagline']) ? "Tagline: {$s['site_tagline']}\n" : '')
-            .($org !== '' ? "About the organisation (provided by the site owner):\n".Str::limit($org, 3000)."\n" : '')
-            ."Brand palette: primary {$s['primary_color']}, secondary {$s['secondary_color']}, accent {$s['accent_color']}.";
+            ."\n".$this->capabilities->describe($task, $locale, $profile);
+    }
+
+    /** Explication d'une demande hors cadre, ou null (texte simple, court). */
+    private function notice(array $result): ?string
+    {
+        $notice = Str::limit(trim(strip_tags((string) ($result['notice'] ?? ''))), 400);
+
+        return $notice !== '' ? $notice : null;
+    }
+
+    /**
+     * Ne garde que les widgets que l'IA a le droit de placer et les couleurs globales qui
+     * existent : un type inventé serait sinon conservé comme widget « orphelin » par le
+     * ContentSanitizer, et une couleur globale inconnue ne s'afficherait pas.
+     */
+    private function onlyKnown(array $sections): array
+    {
+        $allowed = $this->capabilities->aiWidgets();
+        $colors = array_map(fn ($c) => 'global:'.$c['id'], DesignTokens::colors(Setting::allValues()));
+        $clean = function (mixed $settings) use ($colors): array {
+            $settings = is_array($settings) ? $settings : [];
+            array_walk_recursive($settings, function (&$v) use ($colors) {
+                if (is_string($v) && str_starts_with(strtolower(trim($v)), 'global:') && ! in_array(strtolower(trim($v)), $colors, true)) {
+                    $v = null;
+                }
+            });
+
+            return $settings;
+        };
+
+        $out = [];
+        foreach ($sections as $section) {
+            if (! is_array($section)) {
+                continue;
+            }
+            $columns = [];
+            foreach ((array) ($section['columns'] ?? []) as $column) {
+                if (! is_array($column)) {
+                    continue;
+                }
+                $widgets = [];
+                foreach ((array) ($column['widgets'] ?? []) as $w) {
+                    if (is_array($w) && is_string($w['type'] ?? null) && isset($allowed[$w['type']])) {
+                        $widgets[] = ['type' => $w['type'], 'settings' => $clean($w['settings'] ?? [])];
+                    }
+                }
+                $columns[] = ['settings' => $clean($column['settings'] ?? []), 'widgets' => $widgets];
+            }
+            if (array_filter($columns, fn ($c) => $c['widgets'] !== []) !== []) {
+                $out[] = ['settings' => $clean($section['settings'] ?? []), 'columns' => $columns];
+            }
+        }
+
+        return $out;
     }
 
     private function localeName(string $locale): string
@@ -472,17 +545,7 @@ class Assistant
     /** Widgets proposés à l'IA : ceux du cœur et des plugins qui fournissent un conseil d'utilisation. */
     private function aiWidgets(): array
     {
-        return array_filter($this->widgets->all(), fn ($w) => $w->aiHint() !== null);
-    }
-
-    private function widgetGuide(): string
-    {
-        $lines = [];
-        foreach ($this->aiWidgets() as $type => $w) {
-            $lines[] = "- {$type}: ".$w->aiHint();
-        }
-
-        return implode("\n", $lines);
+        return $this->capabilities->aiWidgets();
     }
 
     /** Schéma JSON d'une section générée par l'IA, dérivé des règles de validation. */

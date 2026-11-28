@@ -69,6 +69,11 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
 
                 Route::post('/licences', [Customer\LicenseController::class, 'store'])->middleware('throttle:10,1')->name('licenses.store');
                 Route::delete('/licences/{license}', [Customer\LicenseController::class, 'destroy'])->name('licenses.destroy');
+
+                // « Connecter mon compte GeniusPress » depuis l'administration d'un site.
+                Route::get('/connecter-un-site', [Customer\ConnectSiteController::class, 'show'])->name('connect');
+                Route::post('/connecter-un-site', [Customer\ConnectSiteController::class, 'approve'])->middleware('throttle:20,1')->name('connect.approve');
+                Route::post('/connecter-un-site/refuser', [Customer\ConnectSiteController::class, 'deny'])->name('connect.deny');
             });
 
             // Prestataire de test : simulation du paiement (jamais en production sauf GP_PLATFORM_SANDBOX=true).
@@ -131,6 +136,11 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
         Route::post('/orders/{order}/deliver', [Admin\OrderController::class, 'deliver'])->name('orders.deliver');
 
         Route::get('/domains', [Admin\OrderController::class, 'domains'])->name('domains.index');
+
+        // Intégrations : état de chaque service, clés IA (Anthropic) et Google, e-mail d'essai.
+        Route::get('/integrations', [Console\IntegrationController::class, 'index'])->name('integrations.index');
+        Route::put('/integrations', [Console\IntegrationController::class, 'settings'])->name('integrations.settings');
+        Route::post('/integrations/email-essai', [Console\IntegrationController::class, 'mailTest'])->middleware('throttle:5,1')->name('integrations.mail');
 
         // Paiements : prestataire actif, clés Monerails, essai de connexion.
         Route::get('/paiements', [Console\PaymentController::class, 'index'])->name('payments.index');

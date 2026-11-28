@@ -24,6 +24,8 @@ class PostController extends Controller
     public function index(Request $request)
     {
         $posts = Post::query()->withoutContent()
+            // Un auteur ne voit que ses propres articles.
+            ->when($request->user()->isAuthor(), fn ($q) => $q->where('author_id', $request->user()->id))
             ->when($request->string('q')->toString(), fn ($q, $term) => $q->where('title', 'like', "%{$term}%"))
             ->when($request->string('status')->toString(), fn ($q, $s) => match ($s) {
                 'scheduled' => $q->where('status', Post::STATUS_PUBLISHED)->where('published_at', '>', now()),
@@ -40,6 +42,8 @@ class PostController extends Controller
             'categories' => Term::query()->where('taxonomy', Term::CATEGORY)->orderBy('locale')->orderBy('name')->get(),
             'blog' => (array) Setting::read('blog'),
             'locales' => $this->locales(),
+            // Page des articles conçue dans le builder (gabarit « Archive » actif), pour les administrateurs.
+            'archiveLayout' => $request->user()->isAdmin() ? \App\Models\Layout::query()->withoutContent()->where('type', 'archive')->where('status', \App\Models\Layout::STATUS_PUBLISHED)->orderByDesc('priority')->first() : null,
         ]);
     }
 
@@ -84,11 +88,13 @@ class PostController extends Controller
 
     public function edit(Post $post)
     {
+        \Illuminate\Support\Facades\Gate::authorize('edit-post', $post);
         return $this->form($post->load('terms'));
     }
 
     public function update(Request $request, Post $post)
     {
+        \Illuminate\Support\Facades\Gate::authorize('edit-post', $post);
         $data = $this->validated($request, $post);
         $post->fill($data['post']);
         if ($post->status === Post::STATUS_PUBLISHED && ! $post->published_at) {
@@ -103,6 +109,7 @@ class PostController extends Controller
 
     public function destroy(Post $post)
     {
+        \Illuminate\Support\Facades\Gate::authorize('edit-post', $post);
         $post->delete();
 
         return redirect()->route('admin.posts.index')->with('status', __('Article mis à la corbeille.'));
@@ -110,6 +117,7 @@ class PostController extends Controller
 
     public function builder(Post $post)
     {
+        \Illuminate\Support\Facades\Gate::authorize('edit-post', $post);
         return view('admin.builder', ['boot' => BuilderBoot::make('post',
             $post->only(['id', 'title', 'slug', 'locale', 'status']) + [
                 'content' => app(ContentSanitizer::class)->sanitize($post->editableContent()),
@@ -131,6 +139,7 @@ class PostController extends Controller
 
     public function saveContent(Request $request, Post $post, DocumentSaver $saver)
     {
+        \Illuminate\Support\Facades\Gate::authorize('edit-post', $post);
         $request->validate(['content' => ['required', 'array'], 'publish' => ['sometimes', 'boolean']]);
         $result = $saver->save($post, $request->input('content'), $request->boolean('publish'), $request->user());
         Hooks::dispatch('post.saved', $post);
@@ -144,6 +153,7 @@ class PostController extends Controller
     /** Aperçu exact de l'article en cours d'édition, avec les gabarits du thème. */
     public function preview(Request $request, Post $post, SiteResponder $responder)
     {
+        \Illuminate\Support\Facades\Gate::authorize('edit-post', $post);
         $content = $request->input('content');
         $content = is_string($content) ? json_decode($content, true) : $content;
         abort_unless(is_array($content), 422, __('Contenu invalide.'));
@@ -155,6 +165,7 @@ class PostController extends Controller
 
     public function restoreRevision(Post $post, ContentRevision $revision, DocumentSaver $saver)
     {
+        \Illuminate\Support\Facades\Gate::authorize('edit-post', $post);
         return response()->json($saver->restore($post, $revision));
     }
 

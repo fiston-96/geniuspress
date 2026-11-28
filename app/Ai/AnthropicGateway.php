@@ -21,9 +21,11 @@ class AnthropicGateway implements LlmGateway
 
     public function json(string $system, array $content, array $schema, string $effort = 'medium', int $maxTokens = 16000): array
     {
-        $key = $this->apiKey() ?? throw new AiException(__('L’assistant IA n’est pas configuré : ajoutez une clé API Anthropic dans Réglages.'));
+        $key = $this->apiKey() ?? throw new AiException((config('geniuspress.platform.enabled') ? __('L’assistant IA n’est pas configuré : ajoutez une clé API Anthropic dans Réglages.') : __('L’assistant IA n’est pas activé : dans Réglages, cliquez sur « Connecter mon compte GeniusPress ».')));
         $model = config('geniuspress.ai.model');
-        $client = new Client(apiKey: $key, baseUrl: config('geniuspress.ai.base_url'));
+        $curl = \App\Support\TrustedCertificates::curlOptions();
+        $client = new Client(apiKey: $key, baseUrl: config('geniuspress.ai.base_url'),
+            requestOptions: $curl ? ['transporter' => new \GuzzleHttp\Client(['curl' => $curl])] : null);
 
         try {
             $message = $client->beta->messages->create(

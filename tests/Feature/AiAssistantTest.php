@@ -166,7 +166,7 @@ class AiAssistantTest extends TestCase
         $page = $this->page();
         $this->fake(configured: false);
         $this->actingAs($this->admin)->postJson("/admin/ai/pages/{$page->id}/generate", ['brief' => 'Une page de test'])
-            ->assertUnprocessable()->assertJsonPath('message', fn ($m) => str_contains($m, 'clé API'));
+            ->assertUnprocessable()->assertJsonPath('message', fn ($m) => str_contains($m, 'Connecter mon compte GeniusPress'));
     }
 
     public function test_refusals_are_reported_in_french_and_logged(): void

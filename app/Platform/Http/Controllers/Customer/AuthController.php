@@ -44,7 +44,7 @@ class AuthController extends Controller
             app(\App\Newsletter\Newsletter::class)->subscribe($customer->email, $customer->name, $customer->locale, __('Inscription à la plateforme'), false, $request->ip());
         }
 
-        return redirect()->route('platform.customer.dashboard')->with('status', __('Bienvenue :name ! Votre compte est créé.', ['name' => $customer->name]));
+        return redirect()->to($this->intended($request))->with('status', __('Bienvenue :name ! Votre compte est créé.', ['name' => $customer->name]));
     }
 
     public function showLogin()
@@ -64,11 +64,16 @@ class AuthController extends Controller
         }
         $request->session()->regenerate();
 
-        // Adresse demandée avant la connexion, seulement si elle est dans l'espace client.
+        return redirect()->to($this->intended($request));
+    }
+
+    /** Adresse demandée avant la connexion (ex. « Connecter un site »), seulement si elle est dans l'espace client. */
+    private function intended(Request $request): string
+    {
         $intended = (string) $request->session()->pull('url.intended', '');
         $path = (string) parse_url($intended, PHP_URL_PATH);
 
-        return redirect()->to($path === '/compte' || str_starts_with($path, '/compte/') ? $intended : route('platform.customer.dashboard'));
+        return $path === '/compte' || str_starts_with($path, '/compte/') ? $intended : route('platform.customer.dashboard');
     }
 
     public function logout(Request $request)

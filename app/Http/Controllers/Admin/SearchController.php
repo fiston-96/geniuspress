@@ -19,8 +19,8 @@ class SearchController extends Controller
         $results = [];
         if (mb_strlen($q) >= 2) {
             $results = [
-                'pages' => Page::query()->withoutContent()->where(fn ($w) => $w->where('title', 'like', $like)->orWhere('slug', 'like', $like))->latest('updated_at')->limit(10)->get(),
-                'posts' => Post::query()->withoutContent()->where(fn ($w) => $w->where('title', 'like', $like)->orWhere('slug', 'like', $like))->latest('updated_at')->limit(10)->get(),
+                'pages' => ! $request->user()->canEditSite() ? collect() : Page::query()->withoutContent()->where(fn ($w) => $w->where('title', 'like', $like)->orWhere('slug', 'like', $like))->latest('updated_at')->limit(10)->get(),
+                'posts' => Post::query()->withoutContent()->when($request->user()->isAuthor(), fn ($q) => $q->where('author_id', $request->user()->id))->where(fn ($w) => $w->where('title', 'like', $like)->orWhere('slug', 'like', $like))->latest('updated_at')->limit(10)->get(),
                 'media' => Media::query()->where(fn ($w) => $w->where('original_name', 'like', $like)->orWhere('alt', 'like', $like))->latest()->limit(12)->get(),
                 'layouts' => $request->user()->isAdmin() ? Layout::query()->withoutContent()->where('name', 'like', $like)->orderBy('name')->limit(10)->get() : collect(),
             ];

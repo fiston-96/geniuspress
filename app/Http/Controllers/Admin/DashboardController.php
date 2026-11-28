@@ -19,13 +19,15 @@ class DashboardController extends Controller
     public function __invoke()
     {
         $isAdmin = auth()->user()->isAdmin();
+        // Un auteur ne voit que ses propres articles (pas les pages).
+        $author = auth()->user()->isAuthor();
         $home = Page::query()->withoutContent()->where('is_home', true)->orderByDesc('status')->first();
 
         // Contenus récents : pages et articles mêlés, du plus récent au plus ancien.
-        $recent = Page::query()->withoutContent()->latest('updated_at')->limit(6)->get()->map(fn (Page $p) => [
+        $recent = Page::query()->withoutContent()->when($author, fn ($q) => $q->whereRaw('1 = 0'))->latest('updated_at')->limit(6)->get()->map(fn (Page $p) => [
             'title' => $p->title, 'kind' => __('Page'), 'icon' => 'files', 'published' => $p->isPublished(), 'updated_at' => $p->updated_at,
             'builder' => route('admin.pages.builder', $p), 'url' => $p->url(),
-        ])->concat(Post::query()->withoutContent()->latest('updated_at')->limit(6)->get()->map(fn (Post $p) => [
+        ])->concat(Post::query()->withoutContent()->when($author, fn ($q) => $q->where('author_id', auth()->id()))->latest('updated_at')->limit(6)->get()->map(fn (Post $p) => [
             'title' => $p->title, 'kind' => __('Article'), 'icon' => 'newspaper', 'published' => $p->isPublished(), 'updated_at' => $p->updated_at,
             'builder' => route('admin.posts.builder', $p), 'url' => $p->isPublished() ? $p->url() : null,
         ]))->sortByDesc('updated_at')->take(7)->values();

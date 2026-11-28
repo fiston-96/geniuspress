@@ -16,6 +16,7 @@ use App\Site\Popups;
 use App\Site\SiteContext;
 use App\Site\SiteResponder;
 use App\Site\ThemeLayouts;
+use App\Templates\ThemeLibrary;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -26,7 +27,40 @@ class LayoutController extends Controller
     {
         $layouts = Layout::query()->withoutContent()->orderByDesc('status')->orderByDesc('priority')->orderBy('name')->get()->groupBy('type');
 
-        return view('admin.layouts.index', ['layouts' => $layouts, 'types' => Layout::typeLabels(), 'locales' => $this->locales()]);
+        return view('admin.layouts.index', ['layouts' => $layouts, 'types' => Layout::typeLabels(), 'locales' => $this->locales(),
+            'library' => collect(ThemeLibrary::all($this->libraryLang()))->groupBy('type')]);
+    }
+
+    /** Aperçu d'un modèle de la bibliothèque du thème, sur le site (accueil, dernier article, blog…). */
+    public function libraryPreview(string $template, SiteResponder $responder, ThemeLayouts $layouts)
+    {
+        $item = ThemeLibrary::find($template, $this->libraryLang()) ?? abort(404);
+        $layout = new Layout(['type' => $item['type'], 'name' => $item['name'], 'status' => Layout::STATUS_PUBLISHED]);
+
+        return $this->render($layout, $item['content'], $responder, $layouts);
+    }
+
+    /**
+     * Ajoute un modèle de la bibliothèque aux gabarits du site : actif partout, prioritaire sur
+     * les gabarits du même type (qui restent, désactivables), puis ouvert dans le builder.
+     */
+    public function libraryInstall(string $template, ContentSanitizer $sanitizer)
+    {
+        $item = ThemeLibrary::find($template, $this->libraryLang()) ?? abort(404);
+        $priority = (int) Layout::query()->where('type', $item['type'])->max('priority');
+        $layout = Layout::create([
+            'type' => $item['type'], 'name' => $item['name'], 'status' => Layout::STATUS_PUBLISHED,
+            'priority' => min(99, $priority + 1), 'conditions' => [['mode' => 'include', 'target' => 'all']],
+            'content' => $sanitizer->sanitize($item['content']),
+        ]);
+
+        return redirect()->route('admin.layouts.builder', $layout)->with('status', __('Modèle ajouté à votre thème : modifiez-le librement.'));
+    }
+
+    /** Langue des textes des modèles : celle du site (anglais si c'est sa langue principale). */
+    private function libraryLang(): string
+    {
+        return ($this->locales()[0] ?? 'fr') === 'en' ? 'en' : 'fr';
     }
 
     public function store(Request $request)
@@ -125,6 +159,13 @@ class LayoutController extends Controller
         $content = $request->input('content');
         $content = is_string($content) ? json_decode($content, true) : $content;
         abort_unless(is_array($content), 422, __('Contenu invalide.'));
+
+        return $this->render($layout, $content, $responder, $layouts);
+    }
+
+    /** Page du site affichée avec ce gabarit (contenu non enregistré), dans un contexte qui lui correspond. */
+    private function render(Layout $layout, array $content, SiteResponder $responder, ThemeLayouts $layouts)
+    {
         $layout->content = $content;
         $layouts->force($layout);
 

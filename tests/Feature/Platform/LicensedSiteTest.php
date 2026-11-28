@@ -51,7 +51,9 @@ class LicensedSiteTest extends PlatformTestCase
         $this->assertSame(self::KEY, Crypt::decryptString($stored));
         $this->assertArrayNotHasKey('gp_license_key', Setting::publicValues());
         $this->assertInstanceOf(PlatformAiGateway::class, app(LlmGateway::class));
-        $this->get(route('admin.settings.edit'))->assertOk()->assertDontSee(self::KEY)->assertSee('…KLMN');
+        // Le compte relié est lu sur la plateforme (jamais d'appel réel dans les tests).
+        Http::fake(['plateforme.test/*' => Http::response(['customer' => ['name' => 'Amani', 'email' => 'amani@test.local'], 'ai' => ['balance' => 2500000], 'plan' => null, 'account_url' => 'https://plateforme.test/compte'])]);
+        $this->get(route('admin.settings.edit'))->assertOk()->assertDontSee(self::KEY)->assertSee('Connecté au compte GeniusPress')->assertSee('amani@test.local');
 
         $this->put(route('admin.settings.update'), $form + ['remove_license_key' => '1']);
         $this->assertNull(Setting::read('gp_license_key'));

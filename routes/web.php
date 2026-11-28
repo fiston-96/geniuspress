@@ -70,16 +70,20 @@ Route::prefix('admin')->name('admin.')->middleware('auth')->group(function () {
     Route::put('/account', [\App\Http\Controllers\Admin\AccountController::class, 'update'])->middleware('throttle:6,1')->name('account.update');
     Route::put('/account/password', [\App\Http\Controllers\Admin\AccountController::class, 'password'])->middleware('throttle:6,1')->name('account.password');
 
-    Route::get('/pages', [PageController::class, 'index'])->name('pages.index');
-    Route::get('/pages/create', [PageController::class, 'create'])->name('pages.create');
-    Route::post('/pages', [PageController::class, 'store'])->name('pages.store');
-    Route::get('/pages/{page}/edit', [PageController::class, 'edit'])->name('pages.edit');
-    Route::get('/pages/{page}/builder', [PageController::class, 'builder'])->name('pages.builder');
-    Route::put('/pages/{page}', [PageController::class, 'update'])->name('pages.update');
-    Route::put('/pages/{page}/content', [PageController::class, 'saveContent'])->name('pages.content');
-    Route::post('/pages/{page}/preview', [PageController::class, 'preview'])->name('pages.preview');
-    Route::post('/pages/{page}/revisions/{revision}/restore', [PageController::class, 'restoreRevision'])->name('pages.revisions.restore');
-    Route::delete('/pages/{page}', [PageController::class, 'destroy'])->name('pages.destroy');
+    // Pages : administrateurs et éditeurs (les auteurs n'écrivent que des articles).
+    Route::middleware('can:pages')->group(function () {
+        Route::get('/pages', [PageController::class, 'index'])->name('pages.index');
+        Route::get('/pages/create', [PageController::class, 'create'])->name('pages.create');
+        Route::post('/pages', [PageController::class, 'store'])->name('pages.store');
+        Route::get('/pages/{page}/edit', [PageController::class, 'edit'])->name('pages.edit');
+        Route::get('/pages/{page}/builder', [PageController::class, 'builder'])->name('pages.builder');
+        Route::put('/pages/{page}', [PageController::class, 'update'])->name('pages.update');
+        Route::put('/pages/{page}/content', [PageController::class, 'saveContent'])->name('pages.content');
+        Route::post('/pages/{page}/preview', [PageController::class, 'preview'])->name('pages.preview');
+        Route::post('/pages/{page}/revisions/{revision}/restore', [PageController::class, 'restoreRevision'])->name('pages.revisions.restore');
+        Route::delete('/pages/{page}', [PageController::class, 'destroy'])->name('pages.destroy');
+
+    });
 
     // Builder : « Mes blocs », éléments réutilisables sur toutes les pages.
     Route::get('/builder/blocks', [\App\Http\Controllers\Admin\BuilderBlockController::class, 'index'])->name('builder.blocks.index');
@@ -105,19 +109,19 @@ Route::prefix('admin')->name('admin.')->middleware('auth')->group(function () {
     Route::post('/posts/{post}/preview', [PostController::class, 'preview'])->name('posts.preview');
     Route::post('/posts/{post}/revisions/{revision}/restore', [PostController::class, 'restoreRevision'])->name('posts.revisions.restore');
     Route::delete('/posts/{post}', [PostController::class, 'destroy'])->name('posts.destroy');
-    Route::get('/terms', [TermController::class, 'index'])->name('terms.index');
-    Route::post('/terms', [TermController::class, 'store'])->name('terms.store');
-    Route::put('/terms/{term}', [TermController::class, 'update'])->name('terms.update');
-    Route::delete('/terms/{term}', [TermController::class, 'destroy'])->name('terms.destroy');
+    Route::get('/terms', [TermController::class, 'index'])->middleware('can:pages')->name('terms.index');
+    Route::post('/terms', [TermController::class, 'store'])->middleware('can:pages')->name('terms.store');
+    Route::put('/terms/{term}', [TermController::class, 'update'])->middleware('can:pages')->name('terms.update');
+    Route::delete('/terms/{term}', [TermController::class, 'destroy'])->middleware('can:pages')->name('terms.destroy');
 
     // Assistant IA
     Route::get('/ai/status', [AiController::class, 'status'])->name('ai.status');
-    Route::put('/pages/{page}/meta', [AiController::class, 'applyMeta'])->name('pages.meta');
+    Route::put('/pages/{page}/meta', [AiController::class, 'applyMeta'])->middleware('can:pages')->name('pages.meta');
     Route::middleware('throttle:ai')->group(function () {
         Route::post('/ai/text', [AiController::class, 'text'])->name('ai.text');
-        Route::post('/ai/pages/{page}/generate', [AiController::class, 'generate'])->name('ai.generate');
-        Route::post('/ai/pages/{page}/translate', [AiController::class, 'translate'])->name('ai.translate');
-        Route::post('/ai/pages/{page}/audit', [AiController::class, 'audit'])->name('ai.audit');
+        Route::post('/ai/pages/{page}/generate', [AiController::class, 'generate'])->middleware('can:pages')->name('ai.generate');
+        Route::post('/ai/pages/{page}/translate', [AiController::class, 'translate'])->middleware('can:pages')->name('ai.translate');
+        Route::post('/ai/pages/{page}/audit', [AiController::class, 'audit'])->middleware('can:pages')->name('ai.audit');
         Route::post('/ai/pages/{page}/fill', [AiController::class, 'fill'])->middleware('can:admin')->name('ai.fill');
     });
 
@@ -129,6 +133,20 @@ Route::prefix('admin')->name('admin.')->middleware('auth')->group(function () {
     Route::middleware('can:admin')->group(function () {
         Route::get('/settings', [SettingController::class, 'edit'])->name('settings.edit');
         Route::put('/settings', [SettingController::class, 'update'])->name('settings.update');
+
+        // Compte GeniusPress : le site se relie au compte client (crédits IA, modèles achetés).
+        Route::post('/geniuspress/connecter', [\App\Http\Controllers\Admin\PlatformConnectController::class, 'connect'])->name('platform.connect');
+        Route::get('/geniuspress/retour', [\App\Http\Controllers\Admin\PlatformConnectController::class, 'callback'])->name('platform.callback');
+        Route::post('/geniuspress/deconnecter', [\App\Http\Controllers\Admin\PlatformConnectController::class, 'disconnect'])->name('platform.disconnect');
+
+        // Utilisateurs de l'administration : rôles, invitations, suppression protégée.
+        Route::get('/users', [\App\Http\Controllers\Admin\UserController::class, 'index'])->name('users.index');
+        Route::get('/users/create', [\App\Http\Controllers\Admin\UserController::class, 'create'])->name('users.create');
+        Route::post('/users', [\App\Http\Controllers\Admin\UserController::class, 'store'])->middleware('throttle:20,1')->name('users.store');
+        Route::get('/users/{user}/edit', [\App\Http\Controllers\Admin\UserController::class, 'edit'])->name('users.edit');
+        Route::put('/users/{user}', [\App\Http\Controllers\Admin\UserController::class, 'update'])->name('users.update');
+        Route::post('/users/{user}/link', [\App\Http\Controllers\Admin\UserController::class, 'sendLink'])->middleware('throttle:10,1')->name('users.link');
+        Route::delete('/users/{user}', [\App\Http\Controllers\Admin\UserController::class, 'destroy'])->name('users.destroy');
 
         Route::get('/templates', [TemplateController::class, 'index'])->name('templates.index');
         Route::post('/templates/recommend', [TemplateController::class, 'recommend'])->middleware('throttle:ai')->name('templates.recommend');
@@ -159,6 +177,9 @@ Route::prefix('admin')->name('admin.')->middleware('auth')->group(function () {
         // Constructeur de thème
         Route::get('/layouts', [LayoutController::class, 'index'])->name('layouts.index');
         Route::post('/layouts', [LayoutController::class, 'store'])->name('layouts.store');
+        // Modèles de thème prêts à l'emploi (en-têtes, pieds de page, articles, blog, recherche, 404).
+        Route::get('/layouts/modeles/{template}/apercu', [LayoutController::class, 'libraryPreview'])->where('template', '[a-z0-9-]{2,60}')->name('layouts.library.preview');
+        Route::post('/layouts/modeles/{template}', [LayoutController::class, 'libraryInstall'])->where('template', '[a-z0-9-]{2,60}')->name('layouts.library.install');
         Route::get('/layouts/{layout}/edit', [LayoutController::class, 'edit'])->name('layouts.edit');
         Route::get('/layouts/{layout}/builder', [LayoutController::class, 'builder'])->name('layouts.builder');
         Route::put('/layouts/{layout}', [LayoutController::class, 'update'])->name('layouts.update');

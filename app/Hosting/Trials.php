@@ -46,6 +46,14 @@ class Trials
     /** Raison pour laquelle ce compte ne peut pas créer de site maintenant, ou null. */
     public function refusal(Authenticatable $user): ?string
     {
+        // Offre payée en cours : autant de sites que l'offre le permet (0 = sans limite).
+        if (($paid = $this->accounts->paidSites($user)) !== null) {
+            if ($paid > 0 && $this->sitesFor($user)->whereNotIn('status', [Site::STATUS_DELETED])->count() >= $paid) {
+                return trans_choice('{1} Votre offre comprend 1 site.|[2,*] Votre offre comprend :count sites.', $paid);
+            }
+
+            return $this->capacityRefusal();
+        }
         if ($reason = $this->accounts->trialRefusal($user)) {
             return $reason;
         }

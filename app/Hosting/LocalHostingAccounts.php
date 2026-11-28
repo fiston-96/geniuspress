@@ -22,6 +22,11 @@ class LocalHostingAccounts implements HostingAccounts
         return null;
     }
 
+    public function paidSites(Authenticatable $user): ?int
+    {
+        return null;
+    }
+
     public function trialPlan(Authenticatable $user): Plan
     {
         return Plan::forNewSite();

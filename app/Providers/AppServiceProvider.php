@@ -127,12 +127,27 @@ class AppServiceProvider extends ServiceProvider
             }
         });
 
+        // Windows sans fichier de certificats (WAMP, XAMPP…) : magasin de certificats du système.
+        if ($curl = \App\Support\TrustedCertificates::curlOptions()) {
+            \Illuminate\Support\Facades\Http::globalOptions(['curl' => $curl]);
+        }
+
         // Avant l'installation : .env, clé de chiffrement et sessions en fichiers.
         if (! $this->app->runningUnitTests()) {
             $this->app->make(InstallState::class)->prepare();
         }
 
         Gate::define('admin', fn (User $user) => $user->isAdmin());
+        // Pages, catégories, gabarits d'articles des autres : administrateurs et éditeurs (pas les auteurs).
+        Gate::define('pages', fn (User $user) => $user->canEditSite());
+        // Un auteur ne modifie que ses propres articles.
+        Gate::define('edit-post', fn (User $user, \App\Models\Post $post) => $user->canEditSite() || $post->author_id === $user->id);
+        // Dernière connexion (liste des utilisateurs).
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, function ($event) {
+            if ($event->user instanceof User) {
+                $event->user->forceFill(['last_login_at' => now()])->saveQuietly();
+            }
+        });
 
         RateLimiter::for('login', function (Request $request) {
             return Limit::perMinute(5)->by(strtolower((string) $request->input('email')).'|'.$request->ip());

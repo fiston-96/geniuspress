@@ -9,6 +9,21 @@
         </div>
     </div>
 
+    {{-- Page qui liste les articles (blog) : conçue dans le builder comme les autres pages. --}}
+    @can('admin')
+        <div class="mt-6 flex flex-wrap items-center gap-4 rounded-2xl border border-line bg-white p-4">
+            <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-night text-gold-light"><x-icon name="layout-template" class="h-5 w-5" /></span>
+            <div class="min-w-0 flex-1">
+                <p class="text-sm font-semibold text-night">{{ __('Page des articles') }}</p>
+                <p class="text-xs text-slate-500">{{ $archiveLayout ? __('Conçue dans le builder : « :name ».', ['name' => $archiveLayout->name]) : __('Affichage par défaut. Choisissez un modèle, puis modifiez-la dans le builder comme une page.') }}</p>
+            </div>
+            @if ($archiveLayout)
+                <a href="{{ route('admin.layouts.builder', $archiveLayout) }}" class="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"><x-icon name="pencil" class="h-4 w-4" />{{ __('Modifier dans le builder') }}</a>
+            @endif
+            <a href="{{ route('admin.layouts.index') }}#modeles-archive" class="inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2 text-sm font-medium text-night hover:bg-paper"><x-icon name="layout-template" class="h-4 w-4" />{{ __('Choisir un modèle') }}</a>
+        </div>
+    @endcan
+
     <form class="mt-6 flex flex-wrap gap-2">
         <input name="q" value="{{ request('q') }}" placeholder="{{ __('Rechercher un article…') }}" class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
         <select name="status" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" onchange="this.form.submit()">

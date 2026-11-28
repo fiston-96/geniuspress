@@ -5,6 +5,7 @@ namespace App\Platform\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Platform\Models\Plan;
 use App\Platform\Money;
+use App\Platform\PlanLimits;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -67,6 +68,9 @@ class PlanController extends Controller
             'cost' => ['nullable', 'string', 'regex:/^\d{1,9}([.,]\d{1,2})?$/'],
             'cost_currency' => ['nullable', Rule::in(Money::CURRENCIES)],
             'needs_domain' => ['sometimes', 'boolean'],
+            // Limites des sites hébergés (offres d'hébergement) : vide = illimité.
+            'limits' => ['nullable', 'array'],
+            'limits.*' => ['nullable', 'integer', 'min:0', 'max:1000000'],
         ]);
         $supplied = in_array($data['kind'], Plan::SUPPLIER_KINDS, true);
         if ($supplied && empty($data['provider'])) {
@@ -93,11 +97,14 @@ class PlanController extends Controller
             'period' => $data['period'],
             'trial_days' => $data['kind'] === 'hosting' ? (int) ($data['trial_days'] ?? 0) : 0,
             'ai_credits' => ($data['ai_credits'] ?? '') === '' ? 0 : Money::usdToMicros($data['ai_credits']),
-            // Points forts par langue ; les limites d'hébergement éventuelles (pages, posts…) sont gardées.
+            // Points forts par langue, puis les limites : celles du formulaire pour une offre d'hébergement,
+            // sinon celles déjà enregistrées (pages, posts… d'une offre d'essai réglée à la main).
             'features' => array_filter([
                 'fr' => $this->lines($data['features'] ?? ''),
                 'en' => $this->lines($data['features_en'] ?? ''),
-            ]) + array_filter((array) $plan?->features, fn ($v, $k) => is_string($k) && ! in_array($k, ['fr', 'en'], true), ARRAY_FILTER_USE_BOTH),
+            ]) + ($data['kind'] === 'hosting' && $request->has('limits')
+                ? PlanLimits::fromInput((array) ($data['limits'] ?? []))
+                : array_filter((array) $plan?->features, fn ($v, $k) => is_string($k) && ! in_array($k, ['fr', 'en'], true), ARRAY_FILTER_USE_BOTH)),
             'sort' => (int) ($data['sort'] ?? 0),
             'active' => $request->boolean('active'),
             'provider' => $supplied ? $data['provider'] : null,

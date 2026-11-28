@@ -24,7 +24,7 @@ class CustomerSpaceTest extends PlatformTestCase
         $this->assertStringContainsString('aria-current="page"', $html);
 
         $this->get(route('platform.customer.account'))->assertOk()
-            ->assertSee('Votre pays : Sénégal')->assertSee('Clés de licence')->assertSee('Awa Diallo');
+            ->assertSee('Votre pays : Sénégal')->assertSee('Sites connectés')->assertSee('Awa Diallo');
 
         $this->get(route('platform.customer.orders'))->assertOk()->assertSee($mine->number)
             ->assertDontSee(Order::query()->where('customer_id', $other->id)->value('number'));

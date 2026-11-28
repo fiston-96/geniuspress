@@ -21,7 +21,7 @@ class AccountController extends Controller
         $subscription = $accounts->activeSubscription($customer);
 
         return response()->json([
-            'customer' => ['name' => $customer->name],
+            'customer' => ['name' => $customer->name, 'email' => $customer->email],
             'license' => ['name' => $request->attributes->get('platform_license')->name],
             'plan' => $subscription ? [
                 'slug' => $subscription->plan->slug,
