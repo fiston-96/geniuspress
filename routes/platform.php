@@ -6,7 +6,9 @@ use App\Http\Controllers\NotificationController;
 use App\Platform\Http\Controllers\Admin;
 use App\Platform\Http\Controllers\Console;
 use App\Platform\Http\Controllers\Customer;
+use App\Platform\ConsoleHost;
 use App\Platform\Http\Middleware\EnsurePlatformEnabled;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -84,7 +86,11 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
 
     // ─── Administration de l'exploitant ──────────────────────────────────
     // ─── Console d'exploitation (module séparé du CMS, comptes « operator ») ───
-    Route::prefix('console')->name('console.')->middleware('guest:operator')->group(function () {
+    // Sous /console, ou à la racine de son sous-domaine (GP_CONSOLE_DOMAIN, voir App\Platform\ConsoleHost).
+    $consoleDomain = ConsoleHost::domain();
+    $console = fn () => $consoleDomain !== null ? Route::domain($consoleDomain) : Route::prefix('console');
+
+    $console()->name('console.')->middleware('guest:operator')->group(function () {
         Route::get('/connexion', [Console\AuthController::class, 'show'])->name('login');
         Route::post('/connexion', [Console\AuthController::class, 'login'])->middleware('throttle:platform-auth');
         Route::get('/mot-de-passe-oublie', [PasswordResetController::class, 'request'])->defaults('audience', 'operator')->name('password.request');
@@ -93,7 +99,7 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
         Route::post('/nouveau-mot-de-passe', [PasswordResetController::class, 'update'])->defaults('audience', 'operator')->middleware('throttle:6,1')->name('password.update');
     });
 
-    Route::prefix('console')->name('console.')->middleware('auth:operator')->group(function () {
+    $console()->name('console.')->middleware('auth:operator')->group(function () {
         Route::post('/deconnexion', [Console\AuthController::class, 'logout'])->name('logout');
         Route::get('/notifications', [NotificationController::class, 'index'])->defaults('audience', 'operator')->name('notifications.index');
         Route::post('/notifications/tout-lire', [NotificationController::class, 'readAll'])->defaults('audience', 'operator')->name('notifications.read');
@@ -165,4 +171,18 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
         Route::post('/fournisseurs/services/{service}/echec', [Console\SupplierController::class, 'fail'])->name('suppliers.services.fail');
         Route::get('/usage', [Admin\UsageController::class, 'index'])->name('usage.index');
     });
+
+    if ($consoleDomain !== null) {
+        // Anciennes adresses geniuspress.site/console/… : redirection permanente vers le sous-domaine
+        // (chemin et paramètres gardés). Rien d'autre n'y répond : la console n'est plus sur le domaine principal.
+        Route::any('/console/{path?}', function (Request $request, ?string $path = null) {
+            abort_unless($request->isMethod('GET') || $request->isMethod('HEAD'), 404);
+            $query = $request->getQueryString();
+
+            return redirect()->away(rtrim(route('console.dashboard'), '/').'/'.ltrim((string) $path, '/').($query ? '?'.$query : ''), 301);
+        })->where('path', '.*');
+
+        // Le sous-domaine ne sert que la console : ni pages publiques, ni /admin, ni /compte.
+        Route::domain($consoleDomain)->any('/{any?}', fn () => abort(404))->where('any', '.*');
+    }
 });

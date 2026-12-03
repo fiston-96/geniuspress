@@ -15,16 +15,19 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [\App\Http\Middleware\SetLocale::class, \App\Http\Middleware\EnsureInstalled::class, \App\Platform\Http\Middleware\CaptureReferral::class,
             // Tâches planifiées sans cron (hébergement mutualisé) : lancées après l'envoi des pages.
             \App\Http\Middleware\RunScheduleOnVisit::class]);
+        // Console sur son sous-domaine (GP_CONSOLE_DOMAIN) : cookie de session à elle, avant la session.
+        $middleware->web(prepend: [\App\Platform\Http\Middleware\ConsoleSession::class]);
         // L'espace client de la plateforme commerciale (/compte) a sa propre connexion.
-        // Trois espaces, trois connexions : CMS (/admin), espace client (/compte), console d'exploitation (/console).
+        // Trois espaces, trois connexions : CMS (/admin), espace client (/compte), console d'exploitation
+        // (/console, ou la racine de son sous-domaine : voir App\Platform\ConsoleHost).
         $middleware->redirectGuestsTo(fn (Request $request) => match (true) {
             ! config('geniuspress.platform.enabled') => route('login'),
-            $request->is('console', 'console/*') => route('console.login'),
+            \App\Platform\ConsoleHost::matches($request) => route('console.login'),
             $request->is('compte', 'compte/*', 'essayer', 'essayer/*') => route('platform.login'),
             default => route('login'),
         });
         $middleware->redirectUsersTo(fn (Request $request) => match (true) {
-            $request->is('console', 'console/*') => route('console.dashboard'),
+            \App\Platform\ConsoleHost::matches($request) => route('console.dashboard'),
             $request->is('compte', 'compte/*') => route('platform.customer.dashboard'),
             default => route('admin.dashboard'),
         });

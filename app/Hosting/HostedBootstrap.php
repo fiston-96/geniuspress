@@ -62,7 +62,7 @@ final class HostedBootstrap
             $slug = strtolower($cliSite);
         } else {
             $host = self::normalizeHost((string) $host);
-            if ($host === null) {
+            if ($host === null || $host === self::consoleHost()) {
                 return null;
             }
             $index = $root.DIRECTORY_SEPARATOR.'hosts'.DIRECTORY_SEPARATOR.$host;
@@ -77,6 +77,18 @@ final class HostedBootstrap
         }
 
         return $slug;
+    }
+
+    /**
+     * Sous-domaine de la console d'exploitation, s'il est connu avant le .env (variable du serveur,
+     * ex. « fastcgi_param GP_CONSOLE_DOMAIN … » dans nginx) : jamais pris pour un site hébergé.
+     * Garde-fou en plus : « console » est un identifiant réservé et addHost refuse cette adresse.
+     */
+    private static function consoleHost(): ?string
+    {
+        $domain = getenv('GP_CONSOLE_DOMAIN');
+
+        return is_string($domain) && $domain !== '' ? self::normalizeHost($domain) : null;
     }
 
     public static function siteDir(string $root, string $slug): string

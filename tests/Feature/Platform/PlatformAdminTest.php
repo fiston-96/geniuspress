@@ -59,6 +59,17 @@ class PlatformAdminTest extends PlatformTestCase
         $this->get('/console')->assertNotFound();
     }
 
+    public function test_without_console_domain_the_console_stays_under_console(): void
+    {
+        // Sans GP_CONSOLE_DOMAIN : console sous /console, sans redirection ni cookie à part.
+        $this->assertNull(\App\Platform\ConsoleHost::domain());
+        $this->assertSame(url('/console/connexion'), route('console.login'));
+        $this->assertSame(url('/console'), route('console.dashboard'));
+        $response = $this->get('/console/connexion')->assertOk();
+        $this->assertNotNull(collect($response->headers->getCookies())->firstWhere(fn ($c) => $c->getName() === config('session.cookie')));
+        $this->get('/console/customers')->assertRedirect(route('console.login'));
+    }
+
     public function test_every_page_renders(): void
     {
         [$customer, $key] = $this->licensed(balance: 1_000_000);

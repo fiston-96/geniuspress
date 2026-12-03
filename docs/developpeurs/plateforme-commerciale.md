@@ -131,6 +131,7 @@ Côté facturation, `activatePlan($customer, $plan)` (appelé à la livraison d'
 
 ```
 GP_PLATFORM=true                 # active la plateforme sur ce serveur
+GP_CONSOLE_DOMAIN=               # facultatif : console.geniuspress.site (console à la racine du sous-domaine, section 12)
 GP_PLATFORM_CURRENCY=USD         # devise par défaut des offres
 GP_PAYMENT_GATEWAY=sandbox       # prestataire par défaut : sandbox | monerails (la console → Paiements l'emporte)
 GP_MONERAILS_KEY=…               # facultatif : de préférence dans la console (Paiements), chiffrée
@@ -238,7 +239,115 @@ retrait envoyé (`Notice::sms()`, canal `SmsChannel`, ajouté en dernier : une e
   jamais le texte.
 - Tests : `tests/Feature/Platform/MessagingTest.php` (Http::fake, aucun vrai SMS).
 
-## 12. Reste à faire
+## 12. Console d'exploitation sur son sous-domaine
+
+Par défaut, la console est servie sous `/console` sur le domaine principal. Avec `GP_CONSOLE_DOMAIN`,
+elle est servie **à la racine de son propre sous-domaine** (ex. `https://console.geniuspress.site/`,
+`/connexion`, `/customers`…). Code : `App\Platform\ConsoleHost`, `routes/platform.php`
+(`Route::domain(...)`), middleware `ConsoleSession`. Tests : `tests/Feature/Platform/ConsoleDomainTest.php`.
+
+- **Mêmes noms de routes** (`console.*`) : `route('console.login')` donne l'adresse du sous-domaine, y
+  compris dans les e-mails (mot de passe oublié des exploitants, notifications) envoyés en ligne de commande.
+- **Anciennes adresses** : `geniuspress.site/console/…` redirige en **301** vers le sous-domaine (chemin et
+  paramètres gardés, en GET). Toute autre méthode (POST, PUT…) répond 404 : la console ne répond plus
+  sur le domaine principal.
+- **Le sous-domaine ne sert que la console** : `/admin`, `/compte`, pages publiques → 404.
+- **Session à part** : sur le sous-domaine, le cookie de session s'appelle `{SESSION_COOKIE}_console` et
+  n'a pas d'attribut `Domain` (limité à ce seul hôte), même si `SESSION_DOMAIN` est mal réglé. Aucun cookie
+  partagé avec `/compte`, `/admin` ni les sites hébergés : un exploitant se connecte une fois sur la console.
+- **Jamais un site hébergé** : « console » est un identifiant réservé (`Trials::RESERVED`) ; un client ne
+  peut pas rattacher cette adresse à son site (`LocalSiteProvisioner::addHost`) ; la page « Site
+  introuvable » des adresses `*.{GP_HOSTING_DOMAIN}` ne s'applique pas à la console ; et si
+  `GP_CONSOLE_DOMAIN` est aussi passé par nginx (`fastcgi_param`), `HostedBootstrap` ignore cette adresse
+  avant même de lire le `.env`.
+
+### Mise en place sur le serveur (avec l'exploitant, rien d'automatique)
+
+1. **DNS** : un enregistrement `A` (et `AAAA` si IPv6) `console` vers l'IP du VPS. Avec l'enregistrement
+   générique `A *` des sites hébergés, le nom résout déjà : l'enregistrement explicite reste conseillé
+   (il survit à un changement du générique). Vérifier : `dig +short console.geniuspress.site`.
+2. **Nginx** : un bloc à part, `/etc/nginx/sites-available/geniuspress-console` (lien dans
+   `sites-enabled/`). Un `server_name` exact l'emporte sur le générique `*.geniuspress.site` des sites
+   hébergés. Même dossier `public/` et même pool PHP-FPM que le bloc de `geniuspress.site` :
+
+   ```nginx
+   server {
+       listen 80;
+       listen [::]:80;
+       server_name console.geniuspress.site;
+
+       location ^~ /.well-known/acme-challenge/ {
+           root /var/www/geniuspress/public;
+           default_type text/plain;
+           try_files $uri =404;
+       }
+       location / { return 301 https://$host$request_uri; }
+   }
+
+   server {
+       listen 443 ssl http2;
+       listen [::]:443 ssl http2;
+       server_name console.geniuspress.site;
+
+       ssl_certificate     /etc/letsencrypt/live/console.geniuspress.site/fullchain.pem;
+       ssl_certificate_key /etc/letsencrypt/live/console.geniuspress.site/privkey.pem;
+
+       root /var/www/geniuspress/public;
+       index index.php;
+       client_max_body_size 20m;
+       charset utf-8;
+
+       add_header X-Content-Type-Options nosniff always;
+       add_header Referrer-Policy strict-origin-when-cross-origin always;
+       add_header X-Frame-Options DENY always;
+       add_header Strict-Transport-Security "max-age=31536000" always;
+       # Facultatif : console réservée à quelques adresses IP.
+       # allow 203.0.113.10; deny all;
+
+       location / {
+           try_files $uri $uri/ /index.php?$query_string;
+       }
+
+       location ~ ^/index\.php(/|$) {
+           include snippets/fastcgi-php.conf;
+           fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+           fastcgi_param DOCUMENT_ROOT $realpath_root;
+           # Connu de HostedBootstrap avant le .env : cette adresse n'est jamais un site hébergé.
+           fastcgi_param GP_CONSOLE_DOMAIN console.geniuspress.site;
+           fastcgi_pass unix:/run/php/php8.3-fpm.sock;   # le socket du pool de geniuspress.site
+           fastcgi_read_timeout 120;
+       }
+
+       location ~ \.php$ { return 404; }
+       location ~ /\.(?!well-known) { deny all; }
+   }
+   ```
+
+   Pour obtenir le premier certificat, activer d'abord le seul bloc `listen 80` (le bloc 443 ne démarre pas
+   sans certificat), `nginx -t && systemctl reload nginx`, puis passer à l'étape 3 et ajouter le bloc 443.
+3. **Certificat HTTPS** (root) :
+   `certbot certonly --webroot -w /var/www/geniuspress/public -d console.geniuspress.site -m <adresse> --agree-tos`
+   puis `nginx -t && systemctl reload nginx`. Le renouvellement est celui de certbot (timer systemd) ; ajouter
+   `--deploy-hook "systemctl reload nginx"` si aucun crochet ne recharge déjà nginx. Le script
+   `certificats-essais.sh` n'est pas concerné (il ne traite que l'index `storage/hosting/hosts/`).
+4. **`.env` de la plateforme** :
+
+   ```
+   GP_CONSOLE_DOMAIN=console.geniuspress.site
+   SESSION_DOMAIN=                  # vide (null) : cookies limités à chaque hôte, jamais « .geniuspress.site »
+   SESSION_SECURE_COOKIE=true
+   ```
+
+   puis `php artisan optimize:clear` (ou `config:cache` **et** `route:cache` si le déploiement met en cache :
+   le domaine est inscrit dans les routes en cache).
+5. **Vérifier** : `curl -I https://geniuspress.site/console/customers` → `301` vers
+   `https://console.geniuspress.site/customers` ; `https://console.geniuspress.site/` → page de connexion ;
+   `https://console.geniuspress.site/admin` → 404 ; `/compte` et `/admin` toujours sur `geniuspress.site`.
+
+**Retour en arrière** : retirer `GP_CONSOLE_DOMAIN` du `.env` (et la ligne `fastcgi_param`), vider les caches :
+la console revient sous `/console`. Les exploitants devront se reconnecter dans les deux sens (sessions séparées).
+
+## 13. Reste à faire
 
 - `npm run build` au déploiement : les vues de la plateforme utilisent quelques classes Tailwind nouvelles.
 

@@ -22,7 +22,8 @@ class RejectUnknownSiteHost
             $host = HostedBootstrap::normalizeHost($request->getHost());
             $domain = strtolower((string) config('hosting.domain'));
             $platform = parse_url((string) config('app.url'), PHP_URL_HOST);
-            if ($host && $domain !== '' && str_ends_with($host, '.'.$domain) && $host !== $platform) {
+            // La console d'exploitation sur son sous-domaine (GP_CONSOLE_DOMAIN) n'est pas un site hébergé.
+            if ($host && $domain !== '' && str_ends_with($host, '.'.$domain) && $host !== $platform && $host !== \App\Platform\ConsoleHost::domain()) {
                 return response()->view('hosting.unknown', [], 404);
             }
         }

@@ -58,6 +58,10 @@ return [
     'platform' => [
         // Active la plateforme (comptes clients, offres, relais IA) sur ce serveur. Désactivée par défaut.
         'enabled' => (bool) env('GP_PLATFORM', false),
+        // Sous-domaine de la console d'exploitation (ex. console.geniuspress.site), servie à sa racine
+        // avec sa propre session ; les anciennes adresses /console/… y redirigent (301).
+        // Vide : console sous /console sur le domaine principal. Après un changement : php artisan route:cache.
+        'console_domain' => env('GP_CONSOLE_DOMAIN'),
         // Devise par défaut des offres.
         'currency' => env('GP_PLATFORM_CURRENCY', 'USD'),
         // Prestataire de paiement et registraire de domaines (« sandbox » : tests, aucun appel réel).

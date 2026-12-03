@@ -263,7 +263,8 @@ class LocalSiteProvisioner implements SiteProvisioner
     {
         $this->assertLive($site);
         $host = HostedBootstrap::normalizeHost($host) ?? throw new HostingException(__('Adresse de site invalide.'));
-        if ($host === $site->host || str_ends_with($host, '.'.config('hosting.domain'))) {
+        // Ni une adresse de la plateforme ({site}.{domaine}), ni le sous-domaine de la console d'exploitation.
+        if ($host === $site->host || str_ends_with($host, '.'.config('hosting.domain')) || $host === \App\Platform\ConsoleHost::domain()) {
             throw new HostingException(__('Cette adresse est réservée aux sites de la plateforme.'));
         }
         $file = config('hosting.path').DIRECTORY_SEPARATOR.'hosts'.DIRECTORY_SEPARATOR.$host;
