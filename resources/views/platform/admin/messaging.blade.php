@@ -30,7 +30,7 @@
 
         <section class="rounded-xl border border-slate-200 bg-white p-6">
             <h2 class="font-semibold">{{ __('Pays couverts') }}</h2>
-            <p class="mt-1 text-sm text-slate-500">{{ __('Africa’s Talking ne couvre pas encore la RD Congo ni l’Afrique centrale : ces clients gardent la cloche et l’e-mail, en attendant un second prestataire.') }}</p>
+            <p class="mt-1 text-sm text-slate-500">{{ __('Pays où Africa’s Talking livre les SMS. Les clients des autres pays gardent la cloche et l’e-mail.') }}</p>
             <p class="mt-3 text-sm text-slate-700">{{ implode(' · ', $countries) }}</p>
             <h3 class="mt-5 text-sm font-semibold">{{ __('Ce mois-ci') }}</h3>
             <p class="mt-1 text-sm text-slate-700">{{ __(':sent envoyés · :failed en échec · :skipped hors couverture', ['sent' => $month['sent'] ?? 0, 'failed' => $month['failed'] ?? 0, 'skipped' => $month['skipped'] ?? 0]) }}</p>

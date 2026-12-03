@@ -195,11 +195,12 @@
             {{-- Compte GeniusPress : un clic, connexion par e-mail ou Google ; l'IA consomme les crédits du compte. --}}
             @if ($platformConnect)
                 @error('platform')<p class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{{ $message }}</p>@enderror
-                @if (! empty($settings['gp_license_key']))
+                @if (! empty($settings['gp_license_key']) || $platformIncluded)
                     <div class="flex flex-wrap items-center gap-4 rounded-xl border border-line bg-cream p-4">
                         <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-night text-gold-light"><x-icon name="shield-check" class="h-5 w-5" /></span>
                         <div class="min-w-0 flex-1">
-                            <p class="text-sm font-semibold text-night">{{ __('Connecté au compte GeniusPress') }}</p>
+                            <p class="text-sm font-semibold text-night">{{ $platformIncluded ? __('Assistant IA inclus avec votre site GeniusPress') : __('Connecté au compte GeniusPress') }}</p>
+                            @if ($platformIncluded)<p class="text-xs text-slate-500">{{ __('Chaque demande utilise les crédits IA de votre compte GeniusPress.') }}</p>@endif
                             <p class="truncate text-sm text-slate-600">{{ $settings['gp_account_email'] ?? $platformAccount['customer']['email'] ?? $platformAccount['customer']['name'] ?? __('Clé de licence :hint', ['hint' => $settings['gp_license_key_hint'] ?? '']) }}</p>
                             @if ($platformAccount)
                                 <p class="mt-0.5 text-xs text-slate-500">{{ __('Crédits IA : :balance', ['balance' => \App\Platform\Money::micros((int) ($platformAccount['ai']['balance'] ?? 0))]) }}@if (! empty($platformAccount['plan']['name'])) · {{ $platformAccount['plan']['name'] }}@endif</p>
@@ -209,7 +210,7 @@
                         </div>
                         <div class="flex items-center gap-1">
                             <a href="{{ $platformAccount['account_url'] ?? rtrim(config('geniuspress.license.platform_url'), '/').'/compte' }}" target="_blank" rel="noopener" class="grid h-9 w-9 place-items-center rounded-lg text-slate-600 hover:bg-white hover:text-night" title="{{ __('Recharger mes crédits') }}" aria-label="{{ __('Recharger mes crédits') }}"><x-icon name="external-link" class="h-4 w-4" /></a>
-                            <button form="gp-disconnect" class="grid h-9 w-9 place-items-center rounded-lg text-slate-600 hover:bg-white hover:text-red-700" title="{{ __('Déconnecter ce site') }}" aria-label="{{ __('Déconnecter ce site') }}" onclick="return confirm(@js(__('Déconnecter ce site du compte GeniusPress ? L’assistant IA s’arrêtera jusqu’à la prochaine connexion.')))"><x-icon name="unlink" class="h-4 w-4" /></button>
+                            @unless ($platformIncluded)<button form="gp-disconnect" class="grid h-9 w-9 place-items-center rounded-lg text-slate-600 hover:bg-white hover:text-red-700" title="{{ __('Déconnecter ce site') }}" aria-label="{{ __('Déconnecter ce site') }}" onclick="return confirm(@js(__('Déconnecter ce site du compte GeniusPress ? L’assistant IA s’arrêtera jusqu’à la prochaine connexion.')))"><x-icon name="unlink" class="h-4 w-4" /></button>@endunless
                         </div>
                     </div>
                 @else

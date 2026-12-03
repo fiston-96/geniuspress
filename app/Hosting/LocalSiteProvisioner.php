@@ -150,6 +150,8 @@ class LocalSiteProvisioner implements SiteProvisioner
         if ($site->status === Site::STATUS_DELETED) {
             return;
         }
+        // Avant de perdre l'adresse du site : sa licence IA ne sert plus.
+        rescue(fn () => $this->accounts->releaseAiLicense($site), report: true);
         if ($site->slug) {
             $this->removeFiles($site);
         }
@@ -221,9 +223,8 @@ class LocalSiteProvisioner implements SiteProvisioner
             'CACHE_STORE' => 'database',
             'QUEUE_CONNECTION' => 'sync',
             'FILESYSTEM_DISK' => 'public',
-        ] + $this->mailEnv($site) + [
-            // IA : clé et modèle de la plateforme, dans la limite des quotas du site.
-            'ANTHROPIC_API_KEY' => (string) config('hosting.ai_key'),
+        ] + $this->mailEnv($site) + $this->aiEnv($site) + [
+            // IA : modèle de la plateforme (clé ou licence : voir aiEnv), dans la limite des quotas du site.
             'GP_AI_MODEL' => (string) config('geniuspress.ai.model'),
             // Modèles : le catalogue de la plateforme.
             'GP_CATALOG_URL' => (string) config('geniuspress.catalog.url'),
@@ -233,6 +234,38 @@ class LocalSiteProvisioner implements SiteProvisioner
             'GP_CATALOG_DEMO_URL' => (string) config('geniuspress.catalog.demo_url'),
         ]);
         @chmod($env->path(), 0600);
+    }
+
+    /**
+     * IA du site : licence du compte client (relais de la plateforme, crédits du client), sinon la
+     * clé Anthropic du serveur (GP_HOSTING_AI_KEY), dans la limite des quotas du site.
+     */
+    private function aiEnv(Site $site): array
+    {
+        $license = $this->accounts->aiLicense($site);
+
+        return $license
+            ? ['ANTHROPIC_API_KEY' => '', 'GP_LICENSE_KEY' => $license, 'GP_PLATFORM_URL' => rtrim((string) config('app.url'), '/')]
+            : ['ANTHROPIC_API_KEY' => (string) config('hosting.ai_key')];
+    }
+
+    public function connectAi(Site $site): bool
+    {
+        $this->assertLive($site);
+        $env = new EnvironmentFile($site->directory().DIRECTORY_SEPARATOR.'.env');
+        if (! $env->exists() || filled($env->get('GP_LICENSE_KEY'))) {
+            return false;
+        }
+        $values = $this->aiEnv($site);
+        if (! isset($values['GP_LICENSE_KEY'])) {
+            return false;
+        }
+        $env->set($values);
+        @chmod($env->path(), 0600);
+        // Le site relit sa configuration (cache éventuel).
+        rescue(fn () => $this->runner->run($site->slug, ['config:clear']), report: false);
+
+        return true;
     }
 
     /**

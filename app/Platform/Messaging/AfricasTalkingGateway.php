@@ -11,7 +11,7 @@ use Throwable;
 
 /**
  * Africa's Talking (https://developers.africastalking.com/docs/sms) : SMS dans une vingtaine de
- * pays (pas la RD Congo ni l'Afrique centrale). En-tête « apiKey » ; nom d'utilisateur de
+ * pays, dont la RD Congo (marchés « internationaux » de la page Bulk SMS). En-tête « apiKey » ; nom d'utilisateur de
  * l'application et identifiant d'expéditeur (sender ID) enregistré chez Africa's Talking.
  *
  * Production : POST /version1/messaging/bulk (JSON). Bac à sable (username « sandbox ») :
@@ -20,11 +20,12 @@ use Throwable;
  */
 class AfricasTalkingGateway implements SmsGateway
 {
-    /** Indicatifs des pays couverts par les SMS d'Africa's Talking (page Tarifs, novembre 2026). */
+    /** Indicatifs des pays couverts par les SMS d'Africa's Talking (pages Tarifs et Bulk SMS, décembre 2026). */
     public const COUNTRY_CODES = [
-        '229' => 'BJ', '226' => 'BF', '225' => 'CI', '20' => 'EG', '268' => 'SZ', '233' => 'GH', '254' => 'KE',
-        '266' => 'LS', '265' => 'MW', '223' => 'ML', '264' => 'NA', '227' => 'NE', '234' => 'NG', '250' => 'RW',
-        '221' => 'SN', '27' => 'ZA', '255' => 'TZ', '228' => 'TG', '256' => 'UG', '260' => 'ZM',
+        '229' => 'BJ', '267' => 'BW', '257' => 'BI', '226' => 'BF', '237' => 'CM', '225' => 'CI', '243' => 'CD',
+        '20' => 'EG', '268' => 'SZ', '233' => 'GH', '254' => 'KE', '266' => 'LS', '265' => 'MW', '223' => 'ML',
+        '264' => 'NA', '227' => 'NE', '234' => 'NG', '250' => 'RW', '221' => 'SN', '27' => 'ZA', '255' => 'TZ',
+        '228' => 'TG', '256' => 'UG', '260' => 'ZM',
     ];
 
     /** Codes d'état d'un destinataire accepté : traité, envoyé, en file. */

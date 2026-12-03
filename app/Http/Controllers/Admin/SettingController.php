@@ -27,6 +27,8 @@ class SettingController extends Controller
             'aiConfigured' => app(\App\Ai\LlmGateway::class)->isConfigured(),
             // Compte GeniusPress relié (nom, solde) ; jamais sur la plateforme elle-même.
             'platformConnect' => ! config('geniuspress.platform.enabled'),
+            // Site hébergé par GeniusPress : licence posée à sa création (GP_LICENSE_KEY), IA incluse sur les crédits du client.
+            'platformIncluded' => ! config('geniuspress.platform.enabled') && filled(config('geniuspress.license.key')),
             'platformAccount' => config('geniuspress.platform.enabled') ? null : PlatformConnectController::account(),
             'aiUsage' => AiRequest::query()->where('created_at', '>=', now()->startOfMonth())
                 ->selectRaw('count(*) as requests, coalesce(sum(input_tokens),0) as input_tokens, coalesce(sum(output_tokens),0) as output_tokens')->first(),

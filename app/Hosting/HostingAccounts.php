@@ -29,6 +29,15 @@ interface HostingAccounts
     /** Propriétaire à recréer comme administrateur du site, ou null si le compte n'existe plus. */
     public function owner(string $accountId): ?SiteOwner;
 
+    /**
+     * Clé de licence de la plateforme pour l'assistant IA du site : l'IA passe alors par le relais
+     * de la plateforme et consomme les crédits du compte client. null : clé Anthropic du serveur.
+     */
+    public function aiLicense(Site $site): ?string;
+
+    /** Révoque la licence IA du site (site supprimé). */
+    public function releaseAiLicense(Site $site): void;
+
     /** Page où choisir une offre payante pour ce site, ou null s'il n'y en a pas encore. */
     public function upgradeUrl(Site $site): ?string;
 }

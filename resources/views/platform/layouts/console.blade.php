@@ -35,6 +35,7 @@
             ['console.pricing.index', __('Tarifs'), 'tags'],
         ],
         __('Croissance') => [
+            ['console.credits.index', __('Crédits IA'), 'wallet'],
             ['console.referrals.index', __('Affiliation'), 'handshake'],
             ['console.usage.index', __('Journal IA'), 'sparkles'],
         ],
@@ -56,7 +57,7 @@
     {{-- Barre latérale (tiroir sur mobile). --}}
     <label for="gp-nav" class="fixed inset-0 z-30 hidden bg-night/50 peer-checked:block md:!hidden" aria-hidden="true"></label>
     <aside class="fixed inset-y-0 left-0 z-40 flex w-[17rem] -translate-x-full flex-col bg-night-deep text-indigo-100 transition-transform peer-checked:translate-x-0 md:sticky md:top-0 md:h-screen md:translate-x-0">
-        <div class="flex items-center justify-between px-6 pb-6 pt-6">
+        <div class="flex items-center justify-between px-6 pb-5 pt-6">
             <a href="{{ route('console.dashboard') }}" class="block">
                 <x-logo :size="30" :dark="true" />
                 <span class="mt-2 inline-flex items-center gap-2 rounded-full border border-gold/30 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-gold-light">
@@ -65,7 +66,7 @@
             </a>
             <label for="gp-nav" class="grid h-9 w-9 place-items-center rounded-lg text-indigo-200 hover:bg-white/10 md:hidden" aria-label="{{ __('Fermer le menu') }}"><x-icon name="x" class="h-5 w-5" /></label>
         </div>
-        <nav class="flex-1 space-y-6 overflow-y-auto px-4 pb-6" aria-label="{{ __('Console') }}">
+        <nav class="flex-1 space-y-5 overflow-y-auto px-4 pb-4 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,.15)_transparent]" aria-label="{{ __('Console') }}">
             @foreach ($groups as $group => $items)
                 <div>
                     <p class="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-indigo-300/60">{{ $group }}</p>
@@ -77,7 +78,7 @@
                             @endphp
                             <li>
                                 <a href="{{ route($route) }}" @class([
-                                    'group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] font-medium transition',
+                                    'group relative flex items-center gap-3 rounded-xl px-3 py-2 text-[14px] font-medium transition',
                                     'bg-white/[0.08] text-white' => $active,
                                     'text-indigo-200/90 hover:bg-white/[0.05] hover:text-white' => ! $active,
                                 ]) @if ($active) aria-current="page" @endif>

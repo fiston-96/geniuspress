@@ -20,6 +20,36 @@
     </div>
 
     <div class="mt-6 grid gap-6 lg:grid-cols-2">
+        {{-- Consommation de l'IA site par site, sur la période choisie. --}}
+        <section class="rounded-xl border border-slate-200 bg-white p-6 lg:col-span-2">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="font-semibold">{{ __('IA par site connecté') }} <span class="text-sm font-normal text-slate-500">· {{ \App\Platform\Console\AiFinance::labels()[$aiPeriod] }}</span></h2>
+                <nav class="flex flex-wrap gap-1 text-xs">
+                    @foreach (\App\Platform\Console\AiFinance::labels() as $key => $label)
+                        <a href="{{ route('console.customers.show', ['customer' => $customer, 'periode' => $key]) }}" @class(['rounded-lg px-2.5 py-1 font-semibold', 'bg-night text-white' => $aiPeriod === $key, 'text-slate-600 hover:bg-cream' => $aiPeriod !== $key])>{{ $label }}</a>
+                    @endforeach
+                </nav>
+            </div>
+            <div class="mt-4 overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead class="border-b border-line text-xs uppercase"><tr><th class="px-3 py-2">{{ __('Site') }}</th><th class="px-3 py-2 text-right">{{ __('Appels') }}</th><th class="px-3 py-2 text-right">{{ __('Facturé') }}</th><th class="px-3 py-2 text-right">{{ __('Coût réel') }}</th><th class="px-3 py-2">{{ __('Dernier appel') }}</th></tr></thead>
+                    <tbody class="divide-y divide-slate-100">
+                    @forelse ($aiSites as $row)
+                        <tr>
+                            <td class="px-3 py-2"><span class="font-medium text-night">{{ $row['license']->name }}</span>@unless ($row['license']->isActive()) <span class="text-xs text-slate-400">({{ __('déconnecté') }})</span>@endunless<span class="block truncate text-xs text-slate-500">{{ $row['license']->site_url ?: $row['license']->displayKey() }}</span></td>
+                            <td class="px-3 py-2 text-right tabular-nums">{{ $row['calls'] }}</td>
+                            <td class="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums text-night">{{ Money::micros($row['billed']) }}</td>
+                            <td class="whitespace-nowrap px-3 py-2 text-right tabular-nums text-slate-600">{{ Money::micros($row['cost']) }}</td>
+                            <td class="whitespace-nowrap px-3 py-2 text-slate-500">{{ $row['last_at']?->diffForHumans() ?? '—' }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="5" class="px-3 py-6 text-center text-slate-500">{{ __('Aucun site connecté.') }}</td></tr>
+                    @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
         <section class="rounded-xl border border-slate-200 bg-white p-6">
             <h2 class="font-semibold">{{ __('Crédits IA') }} : {{ Money::micros($customer->ai_balance) }}</h2>
             <form method="POST" action="{{ route('console.customers.credits', $customer) }}" class="mt-4 grid gap-2 md:grid-cols-3">@csrf

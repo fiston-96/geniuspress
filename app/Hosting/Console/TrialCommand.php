@@ -26,7 +26,7 @@ use Throwable;
 class TrialCommand extends Command
 {
     protected $signature = 'geniuspress:trial
-        {action : list, create, extend, suspend, resume, delete, expire ou migrate}
+        {action : list, create, extend, suspend, resume, delete, expire, migrate ou ai}
         {site? : Adresse du site (ex. cooperative)}
         {--email= : create : e-mail du compte propriétaire}
         {--name= : create : nom du site}
@@ -49,6 +49,8 @@ class TrialCommand extends Command
                 'delete' => $this->deleteSite($provisioner),
                 'expire' => $this->expire($provisioner),
                 'migrate' => $this->migrateAll($provisioner),
+                // IA des sites existants : branchée sur le compte de leur client (crédits).
+                'ai' => $this->connectAi($provisioner),
                 default => $this->invalid(),
             };
         } catch (HostingException $e) {
@@ -163,6 +165,20 @@ class TrialCommand extends Command
         }
 
         return $failed ? self::FAILURE : self::SUCCESS;
+    }
+
+    private function connectAi(SiteProvisioner $provisioner): int
+    {
+        $sites = $this->argument('site') ? [$this->site()] : Site::query()->live()->orderBy('id')->get();
+        foreach ($sites as $site) {
+            try {
+                $this->line(($provisioner->connectAi($site) ? '✓ ' : '· ').$site->slug);
+            } catch (Throwable $e) {
+                $this->error('✗ '.$site->slug.' : '.$e->getMessage());
+            }
+        }
+
+        return self::SUCCESS;
     }
 
     private function site(): Site

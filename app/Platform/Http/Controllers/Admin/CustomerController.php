@@ -36,6 +36,9 @@ class CustomerController extends Controller
             'domains' => $customer->domains()->orderBy('name')->get(),
             'templates' => $customer->templateIds(),
             'transactions' => $customer->creditTransactions()->latest('id')->limit(30)->get(),
+            // Consommation IA par site connecté, sur la période choisie dans Crédits IA (ce mois-ci par défaut).
+            'aiPeriod' => $period = in_array(request('periode'), \App\Platform\Console\AiFinance::PERIODS, true) ? request('periode') : 'month',
+            'aiSites' => (new \App\Platform\Console\AiFinance($period))->sitesOf($customer),
         ]);
     }
 

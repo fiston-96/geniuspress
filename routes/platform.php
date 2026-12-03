@@ -170,6 +170,8 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
         Route::post('/fournisseurs/services/{service}/livre', [Console\SupplierController::class, 'done'])->name('suppliers.services.done');
         Route::post('/fournisseurs/services/{service}/echec', [Console\SupplierController::class, 'fail'])->name('suppliers.services.fail');
         Route::get('/usage', [Admin\UsageController::class, 'index'])->name('usage.index');
+        // Finances de l'IA : crédits vendus, consommation, coût réel, marge, par client et par site.
+        Route::get('/credits-ia', [Console\AiFinanceController::class, 'index'])->name('credits.index');
     });
 
     if ($consoleDomain !== null) {

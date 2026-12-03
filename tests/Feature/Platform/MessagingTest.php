@@ -71,11 +71,17 @@ class MessagingTest extends PlatformTestCase
         Http::assertSent(fn (Request $r) => str_starts_with($r['message'], 'GeniusPress : Paiement reçu'));
         $this->assertSame(1, $senegal->notifications()->count(), 'La cloche reste.');
 
-        // RD Congo : pas encore couverte, journalisé « non envoyé », sans appel.
+        // RD Congo : couverte par Africa's Talking.
         $congo = $this->customer(['phone' => '+243810000000', 'country' => 'CD']);
         PlatformNotifier::send($congo, new OrderPaid(app(Checkout::class)->forPlan($congo, $plan)));
+        $this->assertSame(['sent', '+243810000000'], [SmsMessage::query()->latest('id')->first()->status, SmsMessage::query()->latest('id')->first()->to]);
+        Http::assertSentCount(2);
+
+        // Pays non couvert (France) : journalisé « non envoyé », sans appel.
+        $france = $this->customer(['phone' => '+33612345678', 'country' => 'FR']);
+        PlatformNotifier::send($france, new OrderPaid(app(Checkout::class)->forPlan($france, $plan)));
         $this->assertSame('skipped', SmsMessage::query()->latest('id')->first()->status);
-        Http::assertSentCount(1);
+        Http::assertSentCount(2);
 
         // Client qui refuse les SMS, numéro sans indicatif, notification pour l'exploitant : rien.
         $refus = $this->customer(['phone' => '+221770000002', 'sms_opt_in' => false]);
@@ -84,20 +90,20 @@ class MessagingTest extends PlatformTestCase
             PlatformNotifier::send($customer, new OrderPaid(app(Checkout::class)->forPlan($customer, $plan)));
         }
         $this->assertNull((new OrderPaid(app(Checkout::class)->forPlan($senegal, $plan), forAdmin: true))->sms($senegal));
-        $this->assertSame(2, SmsMessage::count());
+        $this->assertSame(3, SmsMessage::count());
 
         // SMS désactivés dans la console : plus aucun envoi.
         Setting::write(['platform_sms_enabled' => false]);
         PlatformNotifier::send($senegal, new OrderPaid(app(Checkout::class)->forPlan($senegal, $plan)));
-        $this->assertSame(2, SmsMessage::count());
-        Http::assertSentCount(1);
+        $this->assertSame(3, SmsMessage::count());
+        Http::assertSentCount(2);
     }
 
     public function test_console_keeps_the_key_encrypted_and_sends_a_test_sms(): void
     {
         $operator = Operator::create(['name' => 'Exploitant', 'email' => 'ops@test.local', 'password' => 'secret-password-1']);
         $this->actingAs($operator, 'operator')->get(route('console.messaging.index'))->assertOk()
-            ->assertSee('Sénégal')->assertSee('RD Congo', false)->assertDontSee('cle-at-factice-0000');
+            ->assertSee('Sénégal')->assertSee('Congo-Kinshasa')->assertSee('Cameroun')->assertDontSee('cle-at-factice-0000');
 
         $this->put(route('console.messaging.settings'), ['enabled' => '1', 'username' => 'geniuspress', 'api_key' => 'nouvelle-cle-at-9876', 'sender' => 'GENIUS'])->assertSessionHas('status');
         $this->assertNotSame('nouvelle-cle-at-9876', Setting::read('platform_at_key'));

@@ -82,6 +82,32 @@ class PlatformHostingAccounts implements HostingAccounts
         return $customer ? new SiteOwner($accountId, $customer->name, $customer->email, $customer->getAuthPassword(), $customer->locale) : null;
     }
 
+    /**
+     * Site hébergé = site connecté au compte de son client : une licence à son adresse (l'ancienne
+     * est révoquée), et l'IA passe par le relais de la plateforme sur les crédits du client.
+     */
+    public function aiLicense(Site $site): ?string
+    {
+        $customer = self::customer($site->account_id);
+        if (! config('geniuspress.platform.enabled') || ! $customer) {
+            return null;
+        }
+        $keys = app(LicenseKeys::class);
+        $this->releaseAiLicense($site);
+
+        return $keys->issue($customer, $site->name ?: $site->slug, $site->url())['key'];
+    }
+
+    public function releaseAiLicense(Site $site): void
+    {
+        $customer = self::customer($site->account_id);
+        if (! $customer || ! $site->slug) {
+            return;
+        }
+        $keys = app(LicenseKeys::class);
+        $customer->licenses()->where('status', 'active')->where('site_url', $site->url())->get()->each(fn ($license) => $keys->revoke($license));
+    }
+
     public function upgradeUrl(Site $site): ?string
     {
         return route('platform.customer.plans');

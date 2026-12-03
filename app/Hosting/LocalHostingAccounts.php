@@ -42,6 +42,13 @@ class LocalHostingAccounts implements HostingAccounts
         return $user ? new SiteOwner($accountId, $user->name, $user->email, $user->getAuthPassword(), $user->locale) : null;
     }
 
+    public function aiLicense(Site $site): ?string
+    {
+        return null;
+    }
+
+    public function releaseAiLicense(Site $site): void {}
+
     public function upgradeUrl(Site $site): ?string
     {
         return config('hosting.upgrade_url') ?: null;
