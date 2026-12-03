@@ -9,12 +9,13 @@ use Illuminate\Support\Str;
 /**
  * Comptes de la console d'exploitation (/console). Pas d'inscription en ligne : un exploitant
  * se crée ici. Sans --password, un mot de passe est généré ; avec --password-file, il est écrit
- * dans ce fichier (droits 600) au lieu d'être affiché.
+ * dans ce fichier (droits 600) au lieu d'être affiché. « password » change le mot de passe d'un
+ * exploitant : il est demandé deux fois, sans être affiché ni gardé dans l'historique du terminal.
  */
 class OperatorCommand extends Command
 {
     protected $signature = 'geniuspress:operator
-        {action : create, disable, enable ou list}
+        {action : create, password, disable, enable ou list}
         {email? : adresse e-mail de l’exploitant}
         {--name= : nom affiché}
         {--password= : mot de passe (10 caractères minimum)}
@@ -26,9 +27,10 @@ class OperatorCommand extends Command
     {
         return match ($this->argument('action')) {
             'create' => $this->create(),
+            'password' => $this->changePassword(),
             'disable', 'enable' => $this->toggle($this->argument('action') === 'enable'),
             'list' => $this->listOperators(),
-            default => $this->fail(__('Action inconnue : create, disable, enable ou list.')),
+            default => $this->fail(__('Action inconnue : create, password, disable, enable ou list.')),
         };
     }
 
@@ -63,6 +65,32 @@ class OperatorCommand extends Command
         } else {
             $this->info(__('Exploitant créé.'));
         }
+
+        return self::SUCCESS;
+    }
+
+    private function changePassword(): int
+    {
+        $operator = Operator::query()->where('email', Str::lower(trim((string) $this->argument('email'))))->first();
+        if (! $operator) {
+            $this->error(__('Exploitant introuvable.'));
+
+            return self::FAILURE;
+        }
+        $password = (string) $this->secret(__('Nouveau mot de passe (10 caractères minimum)'));
+        if (mb_strlen($password) < 10) {
+            $this->error(__('Le mot de passe doit compter au moins 10 caractères.'));
+
+            return self::FAILURE;
+        }
+        if ($password !== (string) $this->secret(__('Confirmez le mot de passe'))) {
+            $this->error(__('Les deux mots de passe ne correspondent pas.'));
+
+            return self::FAILURE;
+        }
+        // Les connexions « rester connecté » ouvertes avec l'ancien mot de passe sont fermées.
+        $operator->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
+        $this->info(__('Mot de passe changé pour :email.', ['email' => $operator->email]));
 
         return self::SUCCESS;
     }

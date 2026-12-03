@@ -2885,5 +2885,9 @@
     "Modifier dans le builder": "Edit in the builder",
     "Installer :name": "Install :name",
     "Installation en cours… (jusqu’à une minute)": "Installing… (up to a minute)",
-    "Ce que l’IA n’a pas pu faire": "What the AI could not do"
+    "Ce que l’IA n’a pas pu faire": "What the AI could not do",
+    "Action inconnue : create, password, disable, enable ou list.": "Unknown action: create, password, disable, enable or list.",
+    "Nouveau mot de passe (10 caractères minimum)": "New password (at least 10 characters)",
+    "Les deux mots de passe ne correspondent pas.": "The two passwords do not match.",
+    "Mot de passe changé pour :email.": "Password changed for :email."
 }

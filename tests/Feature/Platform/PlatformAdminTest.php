@@ -54,6 +54,20 @@ class PlatformAdminTest extends PlatformTestCase
         $this->artisan('geniuspress:operator', ['action' => 'create', 'email' => 'neema@test.local', '--name' => 'Neema', '--password-file' => $file])->assertSuccessful();
         $password = trim(explode(PHP_EOL, trim(file_get_contents($file)))[2]);
         $this->post(route('console.login'), ['email' => 'neema@test.local', 'password' => $password])->assertRedirect(route('console.dashboard'));
+        $this->post(route('console.logout'));
+
+        // Changement du mot de passe : demandé deux fois sans être affiché, 10 caractères minimum.
+        $this->artisan('geniuspress:operator', ['action' => 'password', 'email' => 'neema@test.local'])
+            ->expectsQuestion('Nouveau mot de passe (10 caractères minimum)', 'court')->assertFailed();
+        $this->artisan('geniuspress:operator', ['action' => 'password', 'email' => 'neema@test.local'])
+            ->expectsQuestion('Nouveau mot de passe (10 caractères minimum)', 'nouveau-mot-2026')
+            ->expectsQuestion('Confirmez le mot de passe', 'autre-chose-2026')->assertFailed();
+        $this->artisan('geniuspress:operator', ['action' => 'password', 'email' => 'neema@test.local'])
+            ->expectsQuestion('Nouveau mot de passe (10 caractères minimum)', 'nouveau-mot-2026')
+            ->expectsQuestion('Confirmez le mot de passe', 'nouveau-mot-2026')->assertSuccessful();
+        $this->post(route('console.login'), ['email' => 'neema@test.local', 'password' => $password])->assertSessionHasErrors('email');
+        $this->post(route('console.login'), ['email' => 'neema@test.local', 'password' => 'nouveau-mot-2026'])->assertRedirect(route('console.dashboard'));
+        $this->artisan('geniuspress:operator', ['action' => 'password', 'email' => 'inconnu@test.local'])->assertFailed();
 
         config(['geniuspress.platform.enabled' => false]);
         $this->get('/console')->assertNotFound();
