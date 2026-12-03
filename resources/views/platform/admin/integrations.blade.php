@@ -33,7 +33,8 @@
             <x-field name="anthropic_api_key" type="password" :label="__('Clé API Anthropic')" autocomplete="new-password"
                 :hint="$ai['hint'] ? __('Clé enregistrée : :hint. Laissez vide pour la garder.', ['hint' => $ai['hint']]) : ($ai['env'] ? __('Clé lue dans le fichier .env (ANTHROPIC_API_KEY). Une clé saisie ici la remplace.') : __('console.anthropic.com → API Keys.'))" />
             @if ($ai['hint'])<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="anthropic_remove" value="1"> {{ __('Supprimer la clé enregistrée') }}</label>@endif
-            <p class="text-xs {{ $ai['hosted'] ? 'text-slate-500' : 'text-amber-700' }}">{{ $ai['hosted'] ? __('Sites hébergés : clé GP_HOSTING_AI_KEY présente dans le .env du serveur.') : __('Sites hébergés : GP_HOSTING_AI_KEY absente du .env du serveur ; leur assistant IA restera inactif.') }}</p>
+            {{-- Les sites hébergés passent par cette clé (relais), sur les crédits de leurs clients. --}}
+            <p class="text-xs {{ $ai['configured'] ? 'text-slate-500' : 'text-amber-700' }}">{{ $ai['configured'] ? __('Sites hébergés et sites connectés : leur assistant IA passe par cette clé et consomme les crédits de leurs clients.') : __('Sans cette clé, l’assistant IA des sites hébergés et des sites connectés reste inactif.') }}</p>
         </section>
 
         <section id="google" class="scroll-mt-20 space-y-4 rounded-xl border border-slate-200 bg-white p-6">

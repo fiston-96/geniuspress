@@ -33,7 +33,6 @@ class IntegrationController extends Controller
                 'configured' => app(LlmGateway::class)->isConfigured(),
                 'hint' => Setting::read('anthropic_api_key') ? Setting::read('anthropic_api_key_hint') : null,
                 'env' => filled(config('geniuspress.ai.api_key')),
-                'hosted' => filled(config('hosting.ai_key')),
             ],
             'google' => [
                 'configured' => GoogleOAuth::configured(),
