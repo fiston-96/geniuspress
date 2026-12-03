@@ -336,6 +336,13 @@ class SuppliersTest extends PlatformTestCase
         $this->assertStringContainsString('Cloud 2 To', $html);
         $this->assertStringNotContainsString('LWS', $html);
         $this->assertStringContainsString('.gp-offers-groups', $ctx->stylesheet());
+        // Prix soignés : symbole, sans « ,00 » ni code ISO ; équivalent mensuel des offres annuelles.
+        $this->assertStringNotContainsString(',00', $html);
+        $this->assertStringNotContainsString('USD', $html);
+        $this->assertStringContainsString('par mois', $html);
+        $this->assertSame(["63\u{00A0}$", "1,30\u{00A0}$", "1\u{202F}500\u{202F}000\u{00A0}FCFA"], [\App\Platform\Money::short(6300, 'USD'), \App\Platform\Money::short(130, 'USD'), \App\Platform\Money::short(1500000, 'XOF')]);
+        app()->setLocale('en');
+        $this->assertSame('$1.30', \App\Platform\Money::short(130, 'USD'));
     }
 
     public function test_dns_zone_points_domain_and_www_to_the_server(): void

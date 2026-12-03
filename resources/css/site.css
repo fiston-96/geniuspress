@@ -227,7 +227,18 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--gp-heading-font); }
 @media (max-width: 600px) { .gp-offers { grid-template-columns: 1fr; } }
 .gp-offers__kind { margin: 0; font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--gp-price-accent); }
 .gp-offers__card .gp-price__features { flex: 1 1 auto; }
-.gp-offers__card .gp-price__value { font-size: 1.85rem; white-space: nowrap; }
+/* Prix des offres : symbole discret, grand nombre dans la police des titres, centimes en exposant,
+   période et équivalent mensuel en dessous (« $63 / par an · soit $5.25 par mois »). */
+.gp-offers-group .gp-offers__kind--type { display: none; }
+.gp-offers__pricing { align-self: stretch; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px 0 16px; border-top: 1px solid var(--gp-line, rgba(15, 23, 42, .08)); border-bottom: 1px solid var(--gp-line, rgba(15, 23, 42, .08)); }
+.gp-offers__card .gp-price__amount { display: flex; align-items: flex-start; gap: 2px; flex-wrap: nowrap; line-height: 1; color: var(--gp-color-titres, inherit); }
+.gp-offers__card .gp-price__value { font-family: var(--gp-heading-font, inherit); font-size: 2.75rem; font-weight: 700; letter-spacing: -.03em; line-height: .95; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
+.gp-offers__card .gp-price__symbol { font-size: 1.15rem; font-weight: 600; margin-top: .3em; opacity: .7; }
+.gp-offers__card .gp-price__value + .gp-price__symbol { margin-left: .25em; }
+.gp-offers__card .gp-price__cents { font-family: var(--gp-heading-font, inherit); font-size: 1.15rem; font-weight: 700; margin-top: .2em; }
+.gp-offers__card .gp-price__from { font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; opacity: .6; }
+.gp-offers__card .gp-price__period { margin: 0; font-size: .9rem; opacity: .65; }
+.gp-offers__card .gp-price__note { display: block; margin-top: 2px; font-size: .82rem; color: var(--gp-price-accent); opacity: 1; font-weight: 600; }
 .gp-offers__empty { margin: 0; text-align: center; color: var(--gp-color-doux, #57534e); }
 .gp-price__features .is-out { opacity: .45; } .gp-price__features .is-out .gp-ico { color: inherit; }
 .gp-price__btn { margin-top: auto; background: var(--gp-price-accent); border-color: var(--gp-price-accent); }

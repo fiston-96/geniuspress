@@ -2934,5 +2934,6 @@
     "Noms de domaine achetés par les clients, leur expiration et le site sur lequel ils sont branchés.": "Domain names bought by customers, their expiry and the site they are connected to.",
     "Prix de l’IA par modèle, multiplicateur, modèles de sites payants et extensions de domaine.": "AI prices per model, multiplier, paid site templates and domain extensions.",
     "Chaque demande à l’assistant IA des sites connectés : modèle, jetons, coût réel et montant facturé au client.": "Every request to the AI assistant from connected sites: model, tokens, real cost and amount billed to the customer.",
-    "Toutes les commandes des clients, payées ou non, et la livraison de ce qu’elles contiennent.": "All customer orders, paid or not, and the delivery of what they contain."
+    "Toutes les commandes des clients, payées ou non, et la livraison de ce qu’elles contiennent.": "All customer orders, paid or not, and the delivery of what they contain.",
+    "soit :amount par mois": "that is :amount per month"
 }

@@ -120,7 +120,7 @@ class OffersWidget extends Widget
     {
         $domain = (string) config('hosting.domain');
 
-        return $this->card(__('Gratuit'), __('Site GeniusPress'), __('Gratuit'), __('sans carte bancaire'),
+        return $this->card(__('Gratuit'), __('Site GeniusPress'), '<span class="gp-price__value">'.e(__('Gratuit')).'</span>', __('sans carte bancaire'),
             __('Tout pour créer et publier votre site, sans rien installer.'), [
                 __('Adresse votre-site.:domain', ['domain' => $domain]),
                 __('Éditeur visuel par glisser-déposer'),
@@ -141,8 +141,12 @@ class OffersWidget extends Widget
             array_unshift($features, __(':amount de crédits IA', ['amount' => Money::micros($plan->ai_credits)]));
         }
 
-        return $this->card(Labels::kind($plan->kind), $plan->label(), Money::format($plan->price, $plan->currency), $plan->periodLabel(),
-            $plan->summary(), $features, $button, '/compte/offres#'.$plan->kind);
+        // Offre annuelle (hors prix par boîte) : l'équivalent mensuel aide à comparer.
+        $note = $plan->period === 'year' && ! $plan->perUnit() && $plan->price > 0
+            ? __('soit :amount par mois', ['amount' => Money::short((int) round($plan->price / 12), $plan->currency)]) : null;
+
+        return $this->card(Labels::kind($plan->kind), $plan->label(), $this->amount($plan->price, $plan->currency), $plan->periodLabel(),
+            $plan->summary(), $features, $button, '/compte/offres#'.$plan->kind, null, $note, true);
     }
 
     private function domainsCard(string $button): ?string
@@ -152,19 +156,39 @@ class OffersWidget extends Widget
             return null;
         }
         $cheapest = $tlds->first();
-        $lines = $tlds->sortBy('tld')->map(fn (TldPrice $tld) => '.'.$tld->tld.' · '.__(':price par an', ['price' => Money::format($tld->register_price, $tld->currency)]))->values()->all();
+        $lines = $tlds->sortBy('tld')->map(fn (TldPrice $tld) => '.'.$tld->tld.' · '.__(':price par an', ['price' => Money::short($tld->register_price, $tld->currency)]))->values()->all();
 
-        return $this->card(__('Nom de domaine'), __('Votre adresse sur internet'), Money::format($cheapest->register_price, $cheapest->currency), __('par an'),
-            __('Enregistré à votre nom, branché sur votre site en un clic.'), $lines, $button, '/compte/domaines', __('dès'));
+        return $this->card(__('Nom de domaine'), __('Votre adresse sur internet'), $this->amount($cheapest->register_price, $cheapest->currency), __('par an'),
+            __('Enregistré à votre nom, branché sur votre site en un clic.'), $lines, $button, '/compte/domaines', __('dès'), null, true);
     }
 
-    /** @param  list<string>  $features */
-    private function card(string $badge, string $title, string $price, string $period, string $summary, array $features, string $button, string $url, ?string $prefix = null): string
+    /** Prix en HTML : symbole, grand nombre, centimes en exposant seulement s'il y en a (« $63 », « $1.30 »). */
+    private function amount(int $amount, string $currency): string
+    {
+        $p = Money::parts($amount, $currency);
+        $symbol = '<span class="gp-price__symbol">'.e($p['symbol']).'</span>';
+        $number = '<span class="gp-price__value">'.e($p['int']).'</span>'
+            .($p['cents'] !== null ? '<span class="gp-price__cents">'.e($p['separator'].$p['cents']).'</span>' : '');
+
+        return $p['before'] ? $symbol.$number : $number.$symbol;
+    }
+
+    /**
+     * Carte d'offre. $price : HTML déjà échappé (voir amount()). $typeBadge : l'étiquette ne fait que
+     * répéter le type d'offre, masquée quand les offres sont rangées sous le titre de leur catégorie.
+     *
+     * @param  list<string>  $features
+     */
+    private function card(string $badge, string $title, string $price, string $period, string $summary, array $features, string $button, string $url, ?string $prefix = null, ?string $note = null, bool $typeBadge = false): string
     {
         $html = '<div class="gp-price gp-offers__card">';
-        $html .= '<p class="gp-offers__kind">'.e($badge).'</p>';
+        $html .= '<p class="gp-offers__kind'.($typeBadge ? ' gp-offers__kind--type' : '').'">'.e($badge).'</p>';
         $html .= '<h3 class="gp-price__title">'.e($title).'</h3>';
-        $html .= '<p class="gp-price__amount">'.($prefix ? '<span class="gp-price__currency">'.e($prefix).'</span>' : '').'<span class="gp-price__value">'.e($price).'</span><span class="gp-price__period">'.e($period).'</span></p>';
+        $html .= '<div class="gp-offers__pricing">'
+            .($prefix ? '<span class="gp-price__from">'.e($prefix).'</span>' : '')
+            .'<p class="gp-price__amount">'.$price.'</p>'
+            .'<p class="gp-price__period">'.e($period).($note ? '<span class="gp-price__note">'.e($note).'</span>' : '').'</p>'
+            .'</div>';
         if ($summary !== '') {
             $html .= '<p class="gp-price__desc">'.e($summary).'</p>';
         }
