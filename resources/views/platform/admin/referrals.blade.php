@@ -6,8 +6,7 @@
     $statusLabels = ['pending' => __('En attente'), 'available' => __('Disponible'), 'canceled' => __('Annulée')];
     $input = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20';
 @endphp
-    <h1 class="text-2xl font-semibold tracking-tight">{{ __('Affiliation') }}</h1>
-    <p class="mt-1 max-w-2xl text-sm text-slate-500">{{ __('L’affilié gagne :rate % de la première commande payée de chaque client qu’il apporte, hors noms de domaine, disponible :days jours après le paiement sur son solde d’affiliation.', ['rate' => $rate, 'days' => $holdDays]) }}</p>
+    <x-console.header :title="__('Affiliation')" icon="handshake" :eyebrow="__('Croissance')" :subtitle="__('L’affilié gagne :rate % de la première commande payée de chaque client qu’il apporte, hors noms de domaine, disponible :days jours après le paiement sur son solde d’affiliation.', ['rate' => $rate, 'days' => $holdDays])" />
 
     {{-- Retraits à traiter --}}
     <h2 id="retraits" class="mt-8 text-lg font-semibold">{{ __('Retraits à traiter') }}</h2>

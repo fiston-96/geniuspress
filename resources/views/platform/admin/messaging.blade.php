@@ -1,8 +1,7 @@
 @extends('platform.layouts.console')
 @section('title', __('Messagerie'))
 @section('content')
-    <h1 class="text-2xl font-semibold tracking-tight">{{ __('Messagerie') }}</h1>
-    <p class="mt-1 max-w-3xl text-sm text-slate-500">{{ __('SMS envoyés aux clients pour les messages importants (paiement reçu, service prêt, site créé, fin d’essai, retrait envoyé), en plus de la cloche et de l’e-mail. Le client peut les refuser depuis son espace.') }}</p>
+    <x-console.header :title="__('Messagerie')" icon="message-square" :eyebrow="__('Réglages')" :subtitle="__('SMS envoyés aux clients pour les messages importants (paiement reçu, service prêt, site créé, fin d’essai, retrait envoyé), en plus de la cloche et de l’e-mail. Le client peut les refuser depuis son espace.')" />
 
     <div class="mt-6 grid gap-6 lg:grid-cols-2">
         <section class="rounded-xl border border-slate-200 bg-white p-6">

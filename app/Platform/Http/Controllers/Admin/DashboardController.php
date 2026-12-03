@@ -3,30 +3,32 @@
 namespace App\Platform\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Platform\Models\AiUsage;
+use App\Platform\Console\Overview;
 use App\Platform\Models\Customer;
 use App\Platform\Models\Order;
-use App\Platform\Models\OrderItem;
-use App\Platform\Models\Subscription;
 
-/** Vue d'ensemble de la plateforme pour l'exploitant. */
+/** Poste de pilotage de la console : revenus, clients, sites, IA, travail à traiter, état des services. */
 class DashboardController extends Controller
 {
-    public function __invoke()
+    public function __invoke(Overview $overview)
     {
-        $month = now()->startOfMonth();
+        $months = $overview->revenueByMonth();
 
         return view('platform.admin.dashboard', [
-            'customers' => Customer::query()->count(),
-            'newCustomers' => Customer::query()->where('created_at', '>=', $month)->count(),
-            'subscriptions' => Subscription::query()->with('plan')->whereIn('status', ['trialing', 'active', 'canceled'])->get()->filter->isActive(),
-            'revenue' => Order::query()->where('status', 'paid')->where('paid_at', '>=', $month)
-                ->selectRaw('currency, SUM(total) as total, COUNT(*) as count')->groupBy('currency')->get(),
-            'ai' => AiUsage::query()->where('created_at', '>=', $month)
-                ->selectRaw('COUNT(*) as calls, COALESCE(SUM(cost), 0) as cost, COALESCE(SUM(billed), 0) as billed, COALESCE(SUM(input_tokens), 0) as input, COALESCE(SUM(output_tokens), 0) as output')->first(),
-            'failedItems' => OrderItem::query()->with('order.customer')->whereNull('fulfilled_at')->whereNotNull('error')
-                ->whereHas('order', fn ($q) => $q->where('status', 'paid'))->latest('id')->limit(20)->get(),
-            'orders' => Order::query()->with('customer')->latest('id')->limit(10)->get(),
+            'currency' => $overview->currency(),
+            'months' => $months,
+            'thisMonth' => $months[11]['total'],
+            'lastMonth' => $months[10]['total'],
+            'revenue' => $overview->revenueThisMonth(),
+            'recurring' => $overview->recurring(),
+            'customers' => $overview->customers(),
+            'customersByMonth' => $overview->customersByMonth(),
+            'sites' => $overview->sites(),
+            'ai' => $overview->ai(),
+            'todo' => $overview->todo(),
+            'health' => $overview->health(),
+            'orders' => Order::query()->with('customer')->latest('id')->limit(8)->get(),
+            'latestCustomers' => Customer::query()->latest('id')->limit(6)->get(),
         ]);
     }
 }

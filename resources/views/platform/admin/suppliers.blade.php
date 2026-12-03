@@ -2,8 +2,7 @@
 @section('title', __('Fournisseurs'))
 @section('content')
 @php use App\Platform\Labels; use App\Platform\Money; @endphp
-    <h1 class="text-2xl font-semibold tracking-tight">{{ __('Fournisseurs') }}</h1>
-    <p class="mt-1 max-w-3xl text-sm text-slate-500">{{ __('Domaines, hébergement web, mail pro et stockage achetés chez LWS pour les clients, au prix LWS, revendus avec votre marge. Le nom du fournisseur n’apparaît jamais dans l’espace client.') }}</p>
+    <x-console.header :title="__('Fournisseurs')" icon="truck" :eyebrow="__('Réglages')" :subtitle="__('Domaines, hébergement web, mail pro et stockage achetés chez LWS pour les clients, au prix LWS, revendus avec votre marge. Le nom du fournisseur n’apparaît jamais dans l’espace client.')" />
 
     {{-- File de livraison : travail à faire à la main chez le fournisseur. --}}
     <section id="livraisons" class="mt-6 rounded-xl border border-slate-200 bg-white p-6">

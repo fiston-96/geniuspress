@@ -4,26 +4,20 @@
 @php
     $badge = fn (bool $ok, string $yes, string $no) => '<span class="rounded-full px-2 py-0.5 text-xs font-semibold '.($ok ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800').'">'.e($ok ? $yes : $no).'</span>';
 @endphp
-    <h1 class="text-2xl font-semibold tracking-tight">{{ __('Intégrations') }}</h1>
-    <p class="mt-1 max-w-3xl text-sm text-slate-500">{{ __('Toutes les clés d’API de la plateforme au même endroit. Elles sont chiffrées et jamais réaffichées : seul un indice permet de les reconnaître. Laissez un champ vide pour garder la clé enregistrée.') }}</p>
+    <x-console.header :title="__('Intégrations')" icon="plug" :eyebrow="__('Réglages')" :subtitle="__('Toutes les clés d’API de la plateforme au même endroit. Elles sont chiffrées et jamais réaffichées : seul un indice permet de les reconnaître. Laissez un champ vide pour garder la clé enregistrée.')" />
 
-    @if ($errors->any())
-        <div class="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ $errors->first() }}</div>
-    @endif
 
     {{-- État de chaque service, d'un coup d'œil. --}}
-    <div class="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        @foreach ([
-            [__('Assistant IA (Anthropic)'), $ai['configured'], '#ia', null],
-            [__('Connexion avec Google'), $google['configured'], '#google', null],
-            [__('E-mails'), $mail['real'], '#email', null],
-            [__('Paiements'), $payments['gateway'] !== 'monerails' || $payments['usable'], null, route('console.payments.index')],
-            [__('SMS'), $sms['enabled'], null, route('console.messaging.index')],
-            [__('Fournisseur LWS'), $lws['configured'], null, route('console.suppliers.index')],
-        ] as [$label, $ok, $anchor, $url])
-            <a href="{{ $url ?? $anchor }}" class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm hover:border-brand-300">
-                <span class="font-medium text-slate-800">{{ $label }}</span>
-                {!! $badge($ok, __('Prêt'), __('À configurer')) !!}
+    <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+        @foreach ($health as $service)
+            <a href="{{ $service['url'] }}" @class(['flex items-center gap-3 rounded-xl border px-3 py-2.5 transition hover:border-brand-300', 'border-emerald-100 bg-emerald-50/50' => $service['ok'], 'border-amber-200 bg-amber-50/60' => ! $service['ok']])>
+                <span @class(['grid h-7 w-7 shrink-0 place-items-center rounded-full', 'bg-emerald-500 text-white' => $service['ok'], 'bg-amber-400 text-night' => ! $service['ok']])>
+                    <x-icon :name="$service['ok'] ? 'check' : 'triangle-alert'" class="h-3.5 w-3.5" stroke="2.4" />
+                </span>
+                <span class="min-w-0 leading-tight">
+                    <span class="block text-sm font-semibold text-night">{{ $service['label'] }}</span>
+                    <span class="block truncate text-xs text-slate-500">{{ $service['detail'] }}</span>
+                </span>
             </a>
         @endforeach
     </div>

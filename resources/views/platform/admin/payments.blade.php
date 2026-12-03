@@ -2,8 +2,7 @@
 @section('title', __('Paiements'))
 @section('content')
 @php use App\Platform\Labels; use App\Platform\Money; @endphp
-    <h1 class="text-2xl font-semibold tracking-tight">{{ __('Paiements') }}</h1>
-    <p class="mt-1 max-w-3xl text-sm text-slate-500">{{ __('Prestataire qui encaisse les commandes des clients. Monerails : Mobile Money dans la devise du pays du client, converti au taux réglé dans Fournisseurs quand l’offre est dans une autre devise.') }}</p>
+    <x-console.header :title="__('Paiements')" icon="credit-card" :eyebrow="__('Réglages')" :subtitle="__('Prestataire qui encaisse les commandes des clients. Monerails : Mobile Money dans la devise du pays du client, converti au taux réglé dans Fournisseurs quand l’offre est dans une autre devise.')" />
 
     <div class="mt-6 grid gap-6 lg:grid-cols-2">
         <section class="rounded-xl border border-slate-200 bg-white p-6">

@@ -27,6 +27,9 @@ const UI = [
     'credit-card', 'gift', 'bell', 'log-out', 'external-link', 'menu', 'user', 'circle-help', 'receipt', 'key-round', 'shopping-bag',
     'rocket', 'wand-sparkles', 'circle-check', 'circle', 'check', 'ellipsis', 'languages', 'house', 'layers', 'files', 'mail',
     'chart-no-axes-column', 'arrow-right', 'at-sign', 'shield-check', 'store', 'zap', 'clock', 'pen-line',
+    // Console d'exploitation
+    'plug', 'tags', 'package', 'handshake', 'trending-up', 'trending-down', 'activity', 'triangle-alert', 'message-square', 'truck',
+    'wallet', 'calendar-clock', 'arrow-up-right', 'banknote', 'layout-grid', 'server-cog',
 ];
 
 /** Contenu du SVG (formes Lucide), sans l'enveloppe ni le commentaire de licence. */

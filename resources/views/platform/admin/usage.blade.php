@@ -2,6 +2,7 @@
 @section('title', __('Journal IA'))
 @section('content')
 @php use App\Platform\Labels; use App\Platform\Money; @endphp
+    <x-console.header :title="__('Journal IA')" icon="sparkles" :eyebrow="__('Croissance')" :subtitle="__('Chaque demande à l’assistant IA des sites connectés : modèle, jetons, coût réel et montant facturé au client.')" />
 
     <h2 class="font-semibold">{{ __('Ce mois-ci, par modèle') }}</h2>
     <div class="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white">

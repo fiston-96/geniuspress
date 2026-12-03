@@ -2,6 +2,7 @@
 @section('title', __('Tarifs'))
 @section('content')
 @php use App\Platform\Money; @endphp
+    <x-console.header :title="__('Tarifs')" icon="tags" :eyebrow="__('Catalogue')" :subtitle="__('Prix de l’IA par modèle, multiplicateur, modèles de sites payants et extensions de domaine.')" />
 
     <section class="rounded-xl border border-slate-200 bg-white p-6">
         <h2 class="font-semibold">{{ __('Tarifs de l’IA par modèle') }}</h2>

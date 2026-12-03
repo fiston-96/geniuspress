@@ -2,11 +2,12 @@
 @section('title', __('Commande :number', ['number' => $order->number]))
 @section('content')
 @php use App\Platform\Labels; use App\Platform\Money; @endphp
-    <h1 class="text-2xl font-semibold tracking-tight">{{ __('Commande :number', ['number' => $order->number]) }}</h1>
-    <p class="mt-1 text-sm text-slate-500">
-        <a href="{{ route('console.customers.show', $order->customer) }}" class="hover:text-brand-600">{{ $order->customer->name }} · {{ $order->customer->email }}</a>
-        · {{ Labels::status($order->status) }} @if ($order->paid_at)· {{ __('payée le :date', ['date' => $order->paid_at->isoFormat('lll')]) }}@endif
-    </p>
+    <x-console.header :title="__('Commande :number', ['number' => $order->number])" icon="receipt" :eyebrow="__('Pilotage')">
+    <p class="mt-2 text-sm text-slate-500">
+            <a href="{{ route('console.customers.show', $order->customer) }}" class="hover:text-brand-600">{{ $order->customer->name }} · {{ $order->customer->email }}</a>
+            · {{ Labels::status($order->status) }} @if ($order->paid_at)· {{ __('payée le :date', ['date' => $order->paid_at->isoFormat('lll')]) }}@endif
+        </p>
+    </x-console.header>
 
     <div class="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-white">
         <table class="w-full text-left text-sm">

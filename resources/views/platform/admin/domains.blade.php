@@ -2,6 +2,7 @@
 @section('title', __('Domaines'))
 @section('content')
 @php use App\Platform\Labels; @endphp
+    <x-console.header :title="__('Domaines')" icon="globe" :eyebrow="__('Pilotage')" :subtitle="__('Noms de domaine achetés par les clients, leur expiration et le site sur lequel ils sont branchés.')" />
     <p class="text-sm text-slate-500">{{ __('Registraire configuré : :name', ['name' => \App\Platform\Domains\DomainService::active()]) }}</p>
     <div class="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white">
         <table class="w-full text-left text-sm">

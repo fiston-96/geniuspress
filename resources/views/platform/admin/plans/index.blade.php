@@ -2,10 +2,11 @@
 @section('title', __('Offres'))
 @section('content')
 @php use App\Platform\Labels; use App\Platform\Money; @endphp
-    <div class="flex flex-wrap items-center justify-between gap-4">
-        <p class="text-sm text-slate-500">{{ __('Hébergement, options et packs de crédits IA. Une offre retirée de la vente reste valable pour les abonnés.') }}</p>
-        <a href="{{ route('console.plans.create') }}" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-500">{{ __('+ Nouvelle offre') }}</a>
-    </div>
+    <x-console.header :title="__('Offres')" icon="package" :eyebrow="__('Catalogue')" :subtitle="__('Hébergement, options et packs de crédits IA. Une offre retirée de la vente reste valable pour les abonnés.')">
+        <x-slot:actions>
+            <a href="{{ route('console.plans.create') }}" class="inline-flex items-center gap-2 rounded-xl bg-night px-4 py-2.5 text-sm font-semibold text-white hover:bg-night-soft"><x-icon name="plus" class="h-4 w-4" />{{ __('Nouvelle offre') }}</a>
+        </x-slot:actions>
+    </x-console.header>
     <div class="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white">
         <table class="w-full text-left text-sm">
             <thead class="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">

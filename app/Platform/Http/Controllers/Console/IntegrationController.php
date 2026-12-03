@@ -27,6 +27,8 @@ class IntegrationController extends Controller
         $mailer = (string) config('mail.default');
 
         return view('platform.admin.integrations', [
+            // Même état des services que le tableau de bord (App\Platform\Console\Overview).
+            'health' => app(\App\Platform\Console\Overview::class)->health(),
             'ai' => [
                 'configured' => app(LlmGateway::class)->isConfigured(),
                 'hint' => Setting::read('anthropic_api_key') ? Setting::read('anthropic_api_key_hint') : null,

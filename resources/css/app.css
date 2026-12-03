@@ -28,6 +28,33 @@
     --color-cream: #fbf7f0;      /* Crème : fond des espaces de travail */
     --color-paper: #f4ede1;      /* Crème soutenue : zones secondaires */
     --color-line: #e8dfd0;       /* Filets chauds */
+    --color-night-deep: #16133a; /* Nuit indigo plus profond : fond de la barre latérale de la console */
+
+    /* Console d'exploitation : titres et grands chiffres éditoriaux (Fraunces), interface nette
+       (Plus Jakarta Sans), références et montants alignés (JetBrains Mono). */
+    --font-display: 'Fraunces', ui-serif, Georgia, serif;
+    --font-console: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 }
+
+/* Console : toutes les pages suivent sans réécrire chaque vue (titres, chiffres, tableaux, cartes). */
+.gp-console { font-family: var(--font-console); font-feature-settings: 'ss01', 'cv11'; letter-spacing: -0.005em; }
+.gp-console main h1 { font-family: var(--font-display); font-weight: 600; font-size: 2rem; line-height: 1.15; letter-spacing: -0.02em; color: var(--color-night); font-variation-settings: 'opsz' 72, 'SOFT' 50; }
+.gp-console main h2 { letter-spacing: -0.01em; color: var(--color-night); }
+.gp-console .gp-num { font-family: var(--font-display); font-variant-numeric: lining-nums tabular-nums; font-variation-settings: 'opsz' 96; letter-spacing: -0.02em; }
+.gp-console .gp-mono { font-family: var(--font-mono); font-size: 0.92em; letter-spacing: 0; }
+.gp-console main table thead { background: var(--color-cream); }
+.gp-console main table thead th { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #6b6478; }
+.gp-console main table tbody tr { transition: background-color 150ms; }
+.gp-console main table tbody tr:hover { background: #fdfbf7; }
+.gp-console main .border-slate-200 { border-color: var(--color-line); }
+.gp-console main .divide-slate-100 > :not(:last-child) { border-color: #f1ebe0; }
+.gp-console main .rounded-xl.border { border-radius: 1rem; }
+.gp-console main :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { border-radius: 0.75rem; }
+.gp-console main :is(input, select, textarea).border-slate-300 { border-color: #dcd2c2; background-color: #fff; }
+.gp-console main :is(input:not([type=checkbox]):not([type=radio]), select, textarea):focus { outline: none; border-color: var(--color-brand-400); box-shadow: 0 0 0 4px var(--color-brand-100); }
+.gp-console main :is(button, a).border-slate-300 { border-color: var(--color-line); background-color: #fff; border-radius: 0.75rem; }
+.gp-console main :is(button, a).bg-brand-600 { border-radius: 0.75rem; }
+.gp-console main section > h2.font-semibold:first-child { font-size: 1rem; }
 
 button:not(:disabled), [role='button'] { cursor: pointer; }
