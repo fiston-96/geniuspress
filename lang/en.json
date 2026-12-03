@@ -2971,5 +2971,21 @@
     "Pays où Africa’s Talking livre les SMS. Les clients des autres pays gardent la cloche et l’e-mail.": "Countries where Africa’s Talking delivers SMS. Customers in other countries keep the bell and email.",
     "Sites hébergés et sites connectés : leur assistant IA passe par cette clé et consomme les crédits de leurs clients.": "Hosted and connected sites: their AI assistant goes through this key and uses their customers’ credits.",
     "Sans cette clé, l’assistant IA des sites hébergés et des sites connectés reste inactif.": "Without this key, the AI assistant of hosted and connected sites stays inactive.",
-    "Africa’s Talking n’a pas accepté le SMS (:status) : :reason": "Africa’s Talking did not accept the SMS (:status): :reason"
+    "Africa’s Talking n’a pas accepté le SMS (:status) : :reason": "Africa’s Talking did not accept the SMS (:status): :reason",
+    "Serveur d’envoi des e-mails de la plateforme : inscriptions, mots de passe oubliés, factures, notifications. Utilisez une adresse de votre domaine (ex. noreply@geniuspress.site).": "Sending server for the platform’s emails: sign-ups, forgotten passwords, invoices, notifications. Use an address on your domain (e.g. noreply@geniuspress.site).",
+    "Serveur SMTP": "SMTP server",
+    "Identifiant (souvent l’adresse e-mail)": "Username (often the email address)",
+    "Mot de passe enregistré (:hint). Laissez vide pour le garder.": "Password saved (:hint). Leave empty to keep it.",
+    "Supprimer le mot de passe enregistré": "Delete the saved password",
+    "Adresse d’expédition": "Sender address",
+    "Nom d’expédition": "Sender name",
+    "Les sites hébergés envoient aussi par ce serveur, au nom de chaque site (formulaires de contact, newsletter, mots de passe oubliés).": "Hosted sites also send through this server, in each site’s name (contact forms, newsletter, forgotten passwords).",
+    "Où trouver ces réglages ?": "Where to find these settings?",
+    "Mail pro LWS": "LWS professional mail",
+    "serveur mail.votre-domaine, port 465, SSL ; identifiant = l’adresse complète, mot de passe de la boîte.": "server mail.your-domain, port 465, SSL; username = the full address, mailbox password.",
+    "smtp.gmail.com, port 587, STARTTLS ; mot de passe d’application (sécurité du compte Google).": "smtp.gmail.com, port 587, STARTTLS; app password (Google account security).",
+    "smtp-relay.brevo.com, port 587, STARTTLS ; identifiant et clé SMTP de votre compte Brevo.": "smtp-relay.brevo.com, port 587, STARTTLS; SMTP login and key from your Brevo account.",
+    "Méthode actuelle : :mailer": "Current method: :mailer",
+    "Le serveur SMTP est un nom comme « mail.mondomaine.com », sans « https:// ».": "The SMTP server is a name like “mail.mydomain.com”, without “https://”.",
+    "Serveur d’envoi enregistré. Envoyez-vous un e-mail d’essai pour le vérifier.": "Sending server saved. Send yourself a test email to check it."
 }

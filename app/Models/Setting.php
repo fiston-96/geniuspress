@@ -52,7 +52,10 @@ class Setting extends Model
     public const PRIVATE_KEYS = [
         'anthropic_api_key', 'anthropic_api_key_hint', 'forms_email', 'site_profile',
         // Clé de licence GeniusPress du site, et réglages de la plateforme commerciale.
-        'gp_license_key', 'gp_license_key_hint', 'gp_account_email', 'gp_account_name', 'platform_google_client_id', 'platform_google_client_secret', 'platform_google_client_secret_hint', 'platform_ai_multiplier', 'platform_trial_plan', 'platform_trial_credits',
+        'gp_license_key', 'gp_license_key_hint', 'gp_account_email', 'gp_account_name', 'platform_google_client_id', 'platform_google_client_secret', 'platform_google_client_secret_hint',
+        // Serveur d'envoi des e-mails (console → Intégrations) : mot de passe chiffré.
+        'platform_mail_host', 'platform_mail_port', 'platform_mail_scheme', 'platform_mail_username', 'platform_mail_password', 'platform_mail_password_hint',
+        'platform_mail_from_address', 'platform_mail_from_name', 'platform_mail_hosted', 'platform_ai_multiplier', 'platform_trial_plan', 'platform_trial_credits',
         // Fournisseurs (LWS) : identifiant, clé chiffrée, mode test, seuil d'alerte, marge et taux de change.
         'platform_lws_login', 'platform_lws_key', 'platform_lws_key_hint', 'platform_lws_test', 'platform_lws_low_balance',
         'platform_supplier_markup', 'platform_supplier_rates', 'platform_domain_registrar',

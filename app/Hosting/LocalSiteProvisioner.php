@@ -249,6 +249,18 @@ class LocalSiteProvisioner implements SiteProvisioner
             : ['ANTHROPIC_API_KEY' => (string) config('hosting.ai_key')];
     }
 
+    public function refreshMail(Site $site): void
+    {
+        $this->assertLive($site);
+        $env = new EnvironmentFile($site->directory().DIRECTORY_SEPARATOR.'.env');
+        if (! $env->exists()) {
+            return;
+        }
+        $env->set($this->mailEnv($site));
+        @chmod($env->path(), 0600);
+        rescue(fn () => $this->runner->run($site->slug, ['config:clear']), report: false);
+    }
+
     public function connectAi(Site $site): bool
     {
         $this->assertLive($site);

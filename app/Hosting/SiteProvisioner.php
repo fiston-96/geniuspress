@@ -28,6 +28,9 @@ interface SiteProvisioner
     /** Passe le site à une offre (payante) : mêmes données, durée et quotas de l'offre. */
     public function convert(Site $site, Plan $plan): void;
 
+    /** Réécrit le serveur d'envoi des e-mails du site (réglages actuels de la plateforme). */
+    public function refreshMail(Site $site): void;
+
     /** Branche l'IA du site sur le compte de son client (licence de la plateforme). Faux si rien à faire. */
     public function connectAi(Site $site): bool;
 

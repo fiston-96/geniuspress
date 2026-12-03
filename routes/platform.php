@@ -146,6 +146,7 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
         // Intégrations : état de chaque service, clés IA (Anthropic) et Google, e-mail d'essai.
         Route::get('/integrations', [Console\IntegrationController::class, 'index'])->name('integrations.index');
         Route::put('/integrations', [Console\IntegrationController::class, 'settings'])->name('integrations.settings');
+        Route::put('/integrations/email', [Console\IntegrationController::class, 'mailSettings'])->name('integrations.mailer');
         Route::post('/integrations/email-essai', [Console\IntegrationController::class, 'mailTest'])->middleware('throttle:5,1')->name('integrations.mail');
 
         // Paiements : prestataire actif, clés Monerails, essai de connexion.

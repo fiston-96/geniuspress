@@ -6,6 +6,7 @@ use App\Ai\LlmGateway;
 use App\Auth\GoogleOAuth;
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
+use App\Platform\MailSettings;
 use App\Platform\Messaging\Sms;
 use App\Platform\Payments\MonerailsGateway;
 use App\Platform\Payments\PaymentManager;
@@ -45,6 +46,8 @@ class IntegrationController extends Controller
                 'real' => ! in_array($mailer, ['log', 'array'], true),
                 'host' => config("mail.mailers.{$mailer}.host"),
                 'from' => config('mail.from.address'),
+                'console' => MailSettings::configured(),
+                'form' => MailSettings::form(),
             ],
             'payments' => ['gateway' => PaymentManager::active(), 'usable' => MonerailsGateway::usable(), 'mode' => MonerailsGateway::mode()],
             'sms' => ['enabled' => Sms::enabled()],
@@ -86,7 +89,49 @@ class IntegrationController extends Controller
         return back()->with('status', __('Intégrations enregistrées.'));
     }
 
-    /** E-mail d'essai à l'exploitant connecté : vérifie le serveur d'envoi (MAIL_* du .env). */
+    /**
+     * Serveur d'envoi des e-mails : SMTP, identifiant, mot de passe chiffré (vide = gardé), expéditeur.
+     * Les sites hébergés en activité reçoivent aussitôt les nouveaux réglages (au nom de chaque site).
+     */
+    public function mailSettings(Request $request)
+    {
+        $data = $request->validate([
+            'mail_host' => ['nullable', 'string', 'max:190', 'regex:/^[A-Za-z0-9.-]+$/'],
+            'mail_port' => ['nullable', 'integer', 'between:1,65535'],
+            'mail_scheme' => ['required', 'in:'.implode(',', array_keys(MailSettings::SCHEMES))],
+            'mail_username' => ['nullable', 'string', 'max:190'],
+            'mail_password' => ['nullable', 'string', 'max:300'],
+            'mail_from_address' => ['nullable', 'required_with:mail_host', 'email', 'max:190'],
+            'mail_from_name' => ['nullable', 'string', 'max:80'],
+        ], ['mail_host.regex' => __('Le serveur SMTP est un nom comme « mail.mondomaine.com », sans « https:// ».')]);
+        $values = [
+            'platform_mail_host' => $data['mail_host'] ?? null,
+            'platform_mail_port' => isset($data['mail_port']) ? (string) $data['mail_port'] : null,
+            'platform_mail_scheme' => $data['mail_scheme'],
+            'platform_mail_username' => $data['mail_username'] ?? null,
+            'platform_mail_from_address' => $data['mail_from_address'] ?? null,
+            'platform_mail_from_name' => $data['mail_from_name'] ?? null,
+            'platform_mail_hosted' => $request->boolean('mail_hosted'),
+        ];
+        if ($request->boolean('mail_password_remove')) {
+            $values += ['platform_mail_password' => null, 'platform_mail_password_hint' => null];
+        } elseif (($password = (string) ($data['mail_password'] ?? '')) !== '') {
+            $values += ['platform_mail_password' => Crypt::encryptString($password), 'platform_mail_password_hint' => '…'.mb_substr($password, -2)];
+        }
+        Setting::write($values);
+        MailSettings::apply();
+
+        // Sites hébergés : nouveau serveur d'envoi tout de suite (sinon à leur prochaine création).
+        if (config('hosting.enabled') && $request->boolean('mail_hosted') && MailSettings::configured()) {
+            foreach (\App\Hosting\Site::query()->live()->get() as $site) {
+                rescue(fn () => app(\App\Hosting\SiteProvisioner::class)->refreshMail($site), report: true);
+            }
+        }
+
+        return back()->with('status', __('Serveur d’envoi enregistré. Envoyez-vous un e-mail d’essai pour le vérifier.'));
+    }
+
+    /** E-mail d'essai à l'exploitant connecté : vérifie le serveur d'envoi (console ou .env). */
     public function mailTest(Request $request)
     {
         $operator = $request->user('operator');

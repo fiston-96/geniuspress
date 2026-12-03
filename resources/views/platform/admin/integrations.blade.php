@@ -58,20 +58,51 @@
     </form>
 
     <div class="mt-6 grid gap-6 lg:grid-cols-2">
-        <section id="email" class="scroll-mt-20 space-y-3 rounded-xl border border-slate-200 bg-white p-6">
+        <section id="email" class="scroll-mt-20 space-y-4 rounded-xl border border-slate-200 bg-white p-6">
             <div class="flex items-center justify-between gap-3">
                 <h2 class="font-semibold">{{ __('E-mails') }}</h2>
                 {!! $badge($mail['real'], __('Prêt'), __('À configurer')) !!}
             </div>
-            <p class="text-sm text-slate-500">{{ __('Serveur d’envoi réglé dans le fichier .env du serveur (MAIL_MAILER, MAIL_HOST, MAIL_USERNAME, MAIL_PASSWORD, MAIL_FROM_ADDRESS).') }}</p>
-            <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-                <dt class="text-slate-500">{{ __('Méthode') }}</dt><dd class="font-medium">{{ $mail['mailer'] }}@unless ($mail['real']) <span class="text-amber-700">— {{ __('aucun e-mail réel n’est envoyé') }}</span>@endunless</dd>
-                @if ($mail['host'])<dt class="text-slate-500">{{ __('Serveur') }}</dt><dd>{{ $mail['host'] }}</dd>@endif
-                <dt class="text-slate-500">{{ __('Expéditeur') }}</dt><dd>{{ $mail['from'] }}</dd>
-            </dl>
-            <form method="POST" action="{{ route('console.integrations.mail') }}">@csrf
-                <button class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50">{{ __('M’envoyer un e-mail d’essai') }}</button>
+            <p class="text-sm text-slate-500">{{ __('Serveur d’envoi des e-mails de la plateforme : inscriptions, mots de passe oubliés, factures, notifications. Utilisez une adresse de votre domaine (ex. noreply@geniuspress.site).') }}</p>
+            <form method="POST" action="{{ route('console.integrations.mailer') }}" class="space-y-4">@csrf @method('PUT')
+                <div class="grid gap-4 sm:grid-cols-[1fr_7rem]">
+                    <x-field name="mail_host" :label="__('Serveur SMTP')" :value="$mail['form']['host']" placeholder="mail.geniuspress.site" autocomplete="off" />
+                    <x-field name="mail_port" type="number" :label="__('Port')" :value="$mail['form']['port']" />
+                </div>
+                <div>
+                    <span class="mb-1.5 block text-sm font-medium text-slate-700">{{ __('Sécurité') }}</span>
+                    <div class="flex flex-wrap gap-4 text-sm">
+                        @foreach (\App\Platform\MailSettings::SCHEMES as $value => $label)
+                            <label class="flex items-center gap-2"><input type="radio" name="mail_scheme" value="{{ $value }}" @checked(old('mail_scheme', $mail['form']['scheme']) === $value)> {{ $label }}</label>
+                        @endforeach
+                    </div>
+                </div>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <x-field name="mail_username" :label="__('Identifiant (souvent l’adresse e-mail)')" :value="$mail['form']['username']" autocomplete="off" />
+                    <x-field name="mail_password" type="password" :label="__('Mot de passe')" autocomplete="new-password"
+                        :hint="$mail['form']['password_hint'] ? __('Mot de passe enregistré (:hint). Laissez vide pour le garder.', ['hint' => $mail['form']['password_hint']]) : null" />
+                </div>
+                @if ($mail['form']['password_hint'])<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="mail_password_remove" value="1"> {{ __('Supprimer le mot de passe enregistré') }}</label>@endif
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <x-field name="mail_from_address" type="email" :label="__('Adresse d’expédition')" :value="$mail['form']['from_address']" placeholder="noreply@geniuspress.site" />
+                    <x-field name="mail_from_name" :label="__('Nom d’expédition')" :value="$mail['form']['from_name']" />
+                </div>
+                <label class="flex items-start gap-2 text-sm"><input type="hidden" name="mail_hosted" value="0"><input type="checkbox" name="mail_hosted" value="1" @checked($mail['form']['hosted']) class="mt-0.5"> <span>{{ __('Les sites hébergés envoient aussi par ce serveur, au nom de chaque site (formulaires de contact, newsletter, mots de passe oubliés).') }}</span></label>
+                <details class="rounded-lg bg-cream px-3 py-2 text-xs text-slate-600">
+                    <summary class="cursor-pointer font-semibold text-night">{{ __('Où trouver ces réglages ?') }}</summary>
+                    <ul class="mt-2 space-y-1">
+                        <li><strong>{{ __('Mail pro LWS') }}</strong> : {{ __('serveur mail.votre-domaine, port 465, SSL ; identifiant = l’adresse complète, mot de passe de la boîte.') }}</li>
+                        <li><strong>Google Workspace / Gmail</strong> : {{ __('smtp.gmail.com, port 587, STARTTLS ; mot de passe d’application (sécurité du compte Google).') }}</li>
+                        <li><strong>Brevo</strong> : {{ __('smtp-relay.brevo.com, port 587, STARTTLS ; identifiant et clé SMTP de votre compte Brevo.') }}</li>
+                    </ul>
+                </details>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500">{{ __('Enregistrer') }}</button>
+                    <button form="gp-mail-test" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50">{{ __('M’envoyer un e-mail d’essai') }}</button>
+                </div>
+                <p class="text-xs text-slate-500">{{ __('Méthode actuelle : :mailer', ['mailer' => $mail['mailer']]) }}@if ($mail['host']) · {{ $mail['host'] }}@endif · {{ $mail['from'] }}@unless ($mail['real']) <span class="text-amber-700">— {{ __('aucun e-mail réel n’est envoyé') }}</span>@endunless</p>
             </form>
+            <form id="gp-mail-test" method="POST" action="{{ route('console.integrations.mail') }}" class="hidden">@csrf</form>
         </section>
 
         <section class="space-y-3 rounded-xl border border-slate-200 bg-white p-6">
