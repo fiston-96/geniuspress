@@ -105,9 +105,10 @@ final class LwsOffers
     private const CLOUD_EN = ['Computer and phone sync', 'Secure private or public sharing', 'Online office suite (documents, spreadsheets, slides)', 'Data replicated twice', 'Unlimited transfers', 'Servers in France, GDPR compliant'];
 
     /**
-     * Crée les offres absentes (prix conseillé : coût + marge, dans la devise des offres si son taux
-     * est réglé, sinon en euros) et met à jour coût, description et points forts des offres existantes.
-     * Les prix déjà réglés ne changent que si $reprice.
+     * Crée les offres absentes, toujours dans la devise de la plateforme (dollars par défaut) : prix
+     * conseillé = coût + marge si le taux de l'euro (devise de LWS) est réglé ; sinon l'offre est créée
+     * hors vente, sans prix, et l'exploitant le fixe dans la console. Met à jour coût, description et
+     * points forts des offres existantes ; les prix déjà réglés ne changent que si $reprice.
      *
      * @return array{created: int, updated: int}
      */
@@ -115,9 +116,6 @@ final class LwsOffers
     {
         $done = ['created' => 0, 'updated' => 0];
         $currency = (string) config('geniuspress.platform.currency', 'USD');
-        if ($pricing->rate($currency) === null) {
-            $currency = 'EUR';
-        }
         foreach (self::OFFERS as $offer) {
             $cost = $offer['cost'] * ($offer['period'] === 'year' ? 12 : 1);
             $plan = Plan::query()->where('slug', $offer['slug'])->first();
@@ -127,9 +125,10 @@ final class LwsOffers
                 'features' => $offer['features'], 'needs_domain' => $offer['needs_domain'],
             ];
             if (! $plan) {
+                $price = $pricing->suggested($cost, 'EUR', $currency);
                 Plan::create($values + [
                     'slug' => $offer['slug'], 'name' => $offer['name'], 'period' => $offer['period'], 'sort' => $offer['sort'],
-                    'price' => $pricing->suggested($cost, 'EUR', $currency), 'currency' => $currency, 'active' => true,
+                    'price' => $price ?? 0, 'currency' => $currency, 'active' => $price !== null,
                 ]);
                 $done['created']++;
 

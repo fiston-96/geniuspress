@@ -311,9 +311,20 @@ class SuppliersTest extends PlatformTestCase
         $this->assertSame(3, $order->items()->sole()->quantity);
     }
 
+    public function test_offers_are_never_imported_in_euros(): void
+    {
+        // Sans taux de l'euro : offres créées en dollars, hors vente, le prix est fixé dans la console.
+        \App\Platform\Suppliers\Lws\LwsOffers::import(app(\App\Platform\Suppliers\SupplierPricing::class));
+        $this->assertSame(10, Plan::query()->count());
+        $this->assertSame(['USD'], Plan::query()->distinct()->pluck('currency')->all());
+        $this->assertFalse(Plan::query()->where('active', true)->exists());
+        $this->assertSame('EUR', Plan::query()->where('slug', 'web-essentiel')->value('cost_currency'), 'Le coût reste celui facturé par le fournisseur.');
+    }
+
     public function test_showcase_groups_offers_by_category_with_the_free_site_first(): void
     {
         config(['hosting.enabled' => true, 'hosting.unlimited' => true, 'hosting.domain' => 'geniuspress.site']);
+        Setting::write(['platform_supplier_rates' => ['USD' => '1.10']]);
         \App\Platform\Suppliers\Lws\LwsOffers::import(app(\App\Platform\Suppliers\SupplierPricing::class));
         TldPrice::create(['tld' => 'org', 'register_price' => 1500, 'renew_price' => 1500, 'currency' => 'USD', 'active' => true]);
 

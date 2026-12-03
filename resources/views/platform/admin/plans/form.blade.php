@@ -21,7 +21,7 @@
             <div>
                 <label for="currency" class="mb-1.5 block text-sm font-medium text-slate-700">{{ __('Devise') }}</label>
                 <select id="currency" name="currency" class="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                    @foreach (Money::CURRENCIES as $currency)<option value="{{ $currency }}" @selected(old('currency', $plan->currency) === $currency)>{{ $currency }}</option>@endforeach
+                    @foreach (Money::CURRENCIES as $currency)<option value="{{ $currency }}" @selected(old('currency', $plan->currency ?? config('geniuspress.platform.currency')) === $currency)>{{ $currency }}</option>@endforeach
                 </select>
             </div>
             <div>
