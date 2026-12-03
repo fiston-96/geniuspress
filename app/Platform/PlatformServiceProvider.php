@@ -99,6 +99,8 @@ class PlatformServiceProvider extends ServiceProvider
                 // Fournisseurs (sans effet tant que LWS n'est pas configuré) : solde chaque heure, coûts chaque nuit.
                 $schedule->command('geniuspress:suppliers balance')->hourly()->withoutOverlapping();
                 $schedule->command('geniuspress:suppliers sync')->dailyAt('04:00')->withoutOverlapping();
+                // Taux de change officiels du jour + marge (si activés), avant l'ouverture des bureaux.
+                $schedule->command('geniuspress:suppliers rates')->dailyAt('06:30')->withoutOverlapping();
                 $schedule->command('geniuspress:suppliers domains')->dailyAt('05:00')->withoutOverlapping();
                 // Rappels d'échéance des domaines et services, chaque matin.
                 $schedule->command('geniuspress:renewal-reminders')->dailyAt('08:00')->withoutOverlapping();

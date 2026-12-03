@@ -75,16 +75,35 @@
                     <x-field name="low_balance" :label="__('Alerte sous ce solde, en €')" :value="$lowBalance" required />
                     <x-field name="markup" :label="__('Marge conseillée, en %')" :value="$pricing->markup()" required />
                 </div>
-                <fieldset>
+                @php($fxAuto = \App\Platform\Suppliers\ExchangeRates::auto())
+                @php($fxLast = \App\Platform\Suppliers\ExchangeRates::lastUpdate())
+                @php($fxOfficial = \App\Platform\Suppliers\ExchangeRates::official())
+                <fieldset class="space-y-3">
                     <legend class="mb-1.5 text-sm font-medium text-slate-700">{{ __('Taux de change : valeur de 1 € dans chaque devise (prix conseillés, et paiement Mobile Money d’une offre dans la devise du client)') }}</legend>
+                    {{-- Taux automatiques : cours officiels du jour (banques centrales) + marge de change. --}}
+                    <div class="rounded-xl border border-line bg-cream p-4">
+                        <label class="flex items-start gap-2 text-sm"><input type="hidden" name="fx_auto" value="0"><input type="checkbox" name="fx_auto" value="1" @checked($fxAuto) class="mt-0.5">
+                            <span><span class="font-semibold text-night">{{ __('Taux officiels automatiques') }}</span><br><span class="text-xs text-slate-500">{{ __('Cours du jour des banques centrales (BCE, Banque centrale du Congo, BCEAO…), mis à jour chaque matin à 6 h 30, plus la marge ci-dessous sur les devises de paiement des clients.') }}</span></span>
+                        </label>
+                        <div class="mt-3 flex flex-wrap items-end gap-3">
+                            <label class="text-xs text-slate-500">{{ __('Marge de change, en %') }}<input name="fx_margin" value="{{ old('fx_margin', \App\Platform\Suppliers\ExchangeRates::margin()) }}" inputmode="decimal" class="mt-1 block w-24 rounded-lg border border-slate-300 px-2 py-1.5 text-sm text-slate-900"></label>
+                            @if ($fxLast)<p class="text-xs text-slate-500">{{ __('Cours du :date, mis à jour :when.', ['date' => $fxLast['date'] ? \Illuminate\Support\Carbon::parse($fxLast['date'])->isoFormat('LL') : '—', 'when' => $fxLast['at']->diffForHumans()]) }}</p>@endif
+                        </div>
+                    </div>
                     <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
                         @foreach ($currencies as $currency)
-                            <label class="text-xs text-slate-500">{{ $currency }}<input name="rates[{{ $currency }}]" value="{{ old('rates.'.$currency, $pricing->rates()[$currency] ?? '') }}" inputmode="decimal" class="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm text-slate-900"></label>
+                            <label class="text-xs text-slate-500">{{ $currency }}
+                                <input name="rates[{{ $currency }}]" value="{{ old('rates.'.$currency, $pricing->rates()[$currency] ?? '') }}" inputmode="decimal" @readonly($fxAuto) @class(['mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm text-slate-900', 'bg-cream text-slate-600' => $fxAuto])>
+                                @if ($fxAuto && isset($fxOfficial[$currency]))<span class="mt-0.5 block text-[11px] text-slate-400">{{ __('officiel : :rate', ['rate' => $fxOfficial[$currency]]) }}</span>@endif
+                            </label>
                         @endforeach
                     </div>
                 </fieldset>
                 <button class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500">{{ __('Enregistrer') }}</button>
             </form>
+            @if ($fxAuto)
+                <form method="POST" action="{{ route('console.suppliers.rates') }}" class="mt-3">@csrf<button class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50">{{ __('Mettre à jour les taux maintenant') }}</button></form>
+            @endif
             @if ($client->configured())
                 <div class="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
                     <form method="POST" action="{{ route('console.suppliers.test') }}">@csrf<button class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50">{{ __('Tester la connexion et lire le solde') }}</button></form>

@@ -21,12 +21,16 @@ use Illuminate\Support\Facades\Cache;
  */
 class SuppliersCommand extends Command
 {
-    protected $signature = 'geniuspress:suppliers {action : balance, sync ou domains}';
+    protected $signature = 'geniuspress:suppliers {action : balance, sync, domains ou rates}';
 
     protected $description = 'Solde et prix d’achat chez les fournisseurs (LWS)';
 
     public function handle(LwsClient $client, LwsCatalog $catalog): int
     {
+        // Taux de change officiels du jour (si activés dans la console) : indépendants de LWS.
+        if ($this->argument('action') === 'rates') {
+            return $this->rates();
+        }
         if (! $client->configured()) {
             $this->info(__('La connexion à LWS n’est pas configurée (console → Fournisseurs).'));
 
@@ -62,6 +66,25 @@ class SuppliersCommand extends Command
     {
         $done = $catalog->sync();
         $this->info(__('Coûts LWS mis à jour : :tlds extension(s), :plans offre(s).', $done));
+
+        return self::SUCCESS;
+    }
+
+    private function rates(): int
+    {
+        if (! \App\Platform\Suppliers\ExchangeRates::auto()) {
+            $this->info(__('Taux de change automatiques désactivés (console → Fournisseurs).'));
+
+            return self::SUCCESS;
+        }
+        try {
+            $count = app(\App\Platform\Suppliers\ExchangeRates::class)->refresh();
+        } catch (PlatformException $e) {
+            $this->error($e->getMessage());
+
+            return self::FAILURE;
+        }
+        $this->info(__('Taux de change mis à jour : :count devise(s).', ['count' => $count]));
 
         return self::SUCCESS;
     }

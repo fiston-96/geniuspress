@@ -9,6 +9,7 @@ use App\Platform\Models\Service;
 use App\Platform\Models\TldPrice;
 use App\Platform\Money;
 use App\Platform\PlatformException;
+use App\Platform\Suppliers\ExchangeRates;
 use App\Platform\Suppliers\Lws\LwsCatalog;
 use App\Platform\Suppliers\Lws\LwsClient;
 use App\Platform\Suppliers\ServiceDesk;
@@ -52,6 +53,8 @@ class SupplierController extends Controller
             'markup' => ['required', 'string', 'regex:/^\d{1,3}([.,]\d{1,2})?$/'],
             'rates' => ['array'],
             'rates.*' => ['nullable', 'string', 'regex:/^\d{1,9}([.,]\d{1,6})?$/'],
+            'fx_auto' => ['sometimes', 'boolean'],
+            'fx_margin' => ['nullable', 'string', 'regex:/^\d{1,2}([.,]\d{1,2})?$/'],
             'registrar' => ['nullable', \Illuminate\Validation\Rule::in(array_keys(\App\Platform\Domains\DomainService::REGISTRARS))],
         ]);
         $values = [
@@ -73,9 +76,35 @@ class SupplierController extends Controller
             $values['platform_lws_key'] = null;
             $values['platform_lws_key_hint'] = null;
         }
+        // Taux automatiques : marge de change (0 à 20 %) ; les taux saisis restent ceux du jour tant qu'ils sont activés.
+        $values['platform_fx_auto'] = $request->boolean('fx_auto');
+        $values['platform_fx_margin'] = (string) min(20, (float) str_replace(',', '.', (string) ($data['fx_margin'] ?? ExchangeRates::DEFAULT_MARGIN)));
+        if ($values['platform_fx_auto']) {
+            unset($values['platform_supplier_rates']);
+        }
         Setting::write($values);
 
+        if ($values['platform_fx_auto']) {
+            try {
+                app(ExchangeRates::class)->refresh();
+            } catch (PlatformException $e) {
+                return back()->with('status', __('Réglages des fournisseurs enregistrés.'))->withErrors(['rates' => $e->getMessage()]);
+            }
+        }
+
         return back()->with('status', __('Réglages des fournisseurs enregistrés.'));
+    }
+
+    /** Taux officiels du jour, tout de suite (sans attendre la mise à jour de 6 h 30). */
+    public function rates(ExchangeRates $rates)
+    {
+        try {
+            $count = $rates->refresh();
+        } catch (PlatformException $e) {
+            return back()->withErrors(['rates' => $e->getMessage()]);
+        }
+
+        return back()->with('status', __('Taux de change mis à jour : :count devise(s).', ['count' => $count]));
     }
 
     /** Essai de connexion : lecture du solde prépayé. */

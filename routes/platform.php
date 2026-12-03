@@ -162,6 +162,7 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
         // Fournisseurs (LWS) : connexion, coûts et marges, file de livraison des services.
         Route::get('/fournisseurs', [Console\SupplierController::class, 'index'])->name('suppliers.index');
         Route::put('/fournisseurs/reglages', [Console\SupplierController::class, 'settings'])->name('suppliers.settings');
+        Route::post('/fournisseurs/taux', [Console\SupplierController::class, 'rates'])->middleware('throttle:10,1')->name('suppliers.rates');
         Route::post('/fournisseurs/test', [Console\SupplierController::class, 'test'])->middleware('throttle:10,1')->name('suppliers.test');
         Route::post('/fournisseurs/synchroniser', [Console\SupplierController::class, 'sync'])->middleware('throttle:10,1')->name('suppliers.sync');
         Route::post('/fournisseurs/extensions/prix-conseilles', [Console\SupplierController::class, 'applyTldPrices'])->name('suppliers.tlds.apply');

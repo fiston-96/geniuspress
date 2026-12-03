@@ -2987,5 +2987,14 @@
     "smtp-relay.brevo.com, port 587, STARTTLS ; identifiant et clé SMTP de votre compte Brevo.": "smtp-relay.brevo.com, port 587, STARTTLS; SMTP login and key from your Brevo account.",
     "Méthode actuelle : :mailer": "Current method: :mailer",
     "Le serveur SMTP est un nom comme « mail.mondomaine.com », sans « https:// ».": "The SMTP server is a name like “mail.mydomain.com”, without “https://”.",
-    "Serveur d’envoi enregistré. Envoyez-vous un e-mail d’essai pour le vérifier.": "Sending server saved. Send yourself a test email to check it."
+    "Serveur d’envoi enregistré. Envoyez-vous un e-mail d’essai pour le vérifier.": "Sending server saved. Send yourself a test email to check it.",
+    "Le service des taux de change ne répond pas. Les taux actuels sont gardés.": "The exchange rate service is not responding. The current rates are kept.",
+    "Taux de change automatiques désactivés (console → Fournisseurs).": "Automatic exchange rates are off (console → Suppliers).",
+    "Taux de change mis à jour : :count devise(s).": "Exchange rates updated: :count currency(ies).",
+    "Taux officiels automatiques": "Automatic official rates",
+    "Cours du jour des banques centrales (BCE, Banque centrale du Congo, BCEAO…), mis à jour chaque matin à 6 h 30, plus la marge ci-dessous sur les devises de paiement des clients.": "Daily rates from central banks (ECB, Central Bank of Congo, BCEAO…), updated every morning at 6:30, plus the margin below on customers’ payment currencies.",
+    "Marge de change, en %": "Exchange margin, in %",
+    "Cours du :date, mis à jour :when.": "Rates of :date, updated :when.",
+    "officiel : :rate": "official: :rate",
+    "Mettre à jour les taux maintenant": "Update the rates now"
 }

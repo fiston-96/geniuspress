@@ -55,7 +55,9 @@ class Setting extends Model
         'gp_license_key', 'gp_license_key_hint', 'gp_account_email', 'gp_account_name', 'platform_google_client_id', 'platform_google_client_secret', 'platform_google_client_secret_hint',
         // Serveur d'envoi des e-mails (console → Intégrations) : mot de passe chiffré.
         'platform_mail_host', 'platform_mail_port', 'platform_mail_scheme', 'platform_mail_username', 'platform_mail_password', 'platform_mail_password_hint',
-        'platform_mail_from_address', 'platform_mail_from_name', 'platform_mail_hosted', 'platform_ai_multiplier', 'platform_trial_plan', 'platform_trial_credits',
+        'platform_mail_from_address', 'platform_mail_from_name', 'platform_mail_hosted',
+        // Taux de change automatiques (cours officiels + marge).
+        'platform_fx_auto', 'platform_fx_margin', 'platform_fx_official', 'platform_fx_date', 'platform_fx_updated_at', 'platform_ai_multiplier', 'platform_trial_plan', 'platform_trial_credits',
         // Fournisseurs (LWS) : identifiant, clé chiffrée, mode test, seuil d'alerte, marge et taux de change.
         'platform_lws_login', 'platform_lws_key', 'platform_lws_key_hint', 'platform_lws_test', 'platform_lws_low_balance',
         'platform_supplier_markup', 'platform_supplier_rates', 'platform_domain_registrar',
