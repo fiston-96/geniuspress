@@ -14,8 +14,9 @@ use Throwable;
  * pays, dont la RD Congo (marchés « internationaux » de la page Bulk SMS). En-tête « apiKey » ; nom d'utilisateur de
  * l'application et identifiant d'expéditeur (sender ID) enregistré chez Africa's Talking.
  *
- * Production : POST /version1/messaging/bulk (JSON). Bac à sable (username « sandbox ») :
- * POST https://api.sandbox.africastalking.com/version1/messaging (formulaire), sans vrai SMS.
+ * Envoi : POST /version1/messaging (formulaire username, to, message, from), en production
+ * (api.africastalking.com) comme au bac à sable (api.sandbox.africastalking.com, sans vrai SMS).
+ * Une demande refusée montre la raison donnée par Africa's Talking.
  * Réglages : console → Messagerie (clé chiffrée, jamais réaffichée).
  */
 class AfricasTalkingGateway implements SmsGateway
@@ -86,17 +87,11 @@ class AfricasTalkingGateway implements SmsGateway
             throw new PlatformException(__('Africa’s Talking n’est pas configuré (console → Messagerie).'));
         }
         $http = Http::withHeaders(['apiKey' => $this->key()])->acceptJson()->timeout(15);
+        $host = $this->sandbox() ? 'https://api.sandbox.africastalking.com' : 'https://api.africastalking.com';
         try {
-            if ($this->sandbox()) {
-                $response = $http->asForm()->post('https://api.sandbox.africastalking.com/version1/messaging', array_filter([
-                    'username' => 'sandbox', 'to' => $phone, 'message' => $text, 'from' => $this->senderId(),
-                ]));
-            } else {
-                $response = $http->asJson()->post('https://api.africastalking.com/version1/messaging/bulk', array_filter([
-                    'username' => $this->username(), 'phoneNumbers' => [$phone], 'message' => $text,
-                    'senderId' => $this->senderId(), 'enqueue' => 1,
-                ]));
-            }
+            $response = $http->asForm()->post($host.'/version1/messaging', array_filter([
+                'username' => $this->sandbox() ? 'sandbox' : $this->username(), 'to' => $phone, 'message' => $text, 'from' => $this->senderId(),
+            ]));
         } catch (ConnectionException) {
             throw new PlatformException(__('Africa’s Talking ne répond pas pour le moment.'));
         }
@@ -106,7 +101,13 @@ class AfricasTalkingGateway implements SmsGateway
         }
         $recipient = $response->json('SMSMessageData.Recipients.0');
         if (! $response->successful() || ! is_array($recipient)) {
-            throw new PlatformException(__('Africa’s Talking n’a pas accepté le SMS (:status).', ['status' => $response->status()]));
+            // Raison donnée par Africa's Talking (texte court, sans la clé), utile pour corriger le réglage.
+            $reason = $response->json('SMSMessageData.Message') ?? $response->json('message') ?? trim(strip_tags((string) $response->body()));
+            $reason = mb_substr(preg_replace('/\s+/', ' ', (string) $reason), 0, 140);
+
+            throw new PlatformException($reason !== ''
+                ? __('Africa’s Talking n’a pas accepté le SMS (:status) : :reason', ['status' => $response->status(), 'reason' => $reason])
+                : __('Africa’s Talking n’a pas accepté le SMS (:status).', ['status' => $response->status()]));
         }
         $status = (int) ($recipient['statusCode'] ?? 0);
         if (! in_array($status, self::ACCEPTED, true)) {

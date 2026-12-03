@@ -39,12 +39,20 @@ class MessagingTest extends PlatformTestCase
 
     public function test_production_and_sandbox_requests_and_refusals(): void
     {
-        Http::fake(['api.africastalking.com/*' => Http::response($this->accepted())]);
+        Http::fake(['api.africastalking.com/*' => Http::sequence()->push($this->accepted())->push('Invalid senderId', 400)]);
         $result = app(AfricasTalkingGateway::class)->send('+221770000001', 'Bonjour');
         $this->assertSame(['ATXid_123', 'XOF 25.0000'], [$result->id, $result->cost]);
-        Http::assertSent(fn (Request $r) => $r->url() === 'https://api.africastalking.com/version1/messaging/bulk'
+        Http::assertSent(fn (Request $r) => $r->url() === 'https://api.africastalking.com/version1/messaging'
             && $r->hasHeader('apiKey', 'cle-at-factice-0000') && $r['username'] === 'geniuspress'
-            && $r['phoneNumbers'] === ['+221770000001'] && $r['senderId'] === 'GENIUSPRESS');
+            && $r['to'] === '+221770000001' && $r['from'] === 'GENIUSPRESS');
+
+        // Refus de la demande : la raison d'Africa's Talking est montrée.
+        try {
+            app(AfricasTalkingGateway::class)->send('+221770000001', 'Bonjour');
+            $this->fail('Refus attendu.');
+        } catch (\App\Platform\PlatformException $e) {
+            $this->assertSame('Africa’s Talking n’a pas accepté le SMS (400) : Invalid senderId', $e->getMessage());
+        }
 
         // Bac à sable : autre adresse, formulaire, aucun vrai SMS.
         // Puis refus du prestataire (solde) : message en français.

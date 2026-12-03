@@ -2970,5 +2970,6 @@
     "Chaque demande utilise les crédits IA de votre compte GeniusPress.": "Each request uses the AI credits of your GeniusPress account.",
     "Pays où Africa’s Talking livre les SMS. Les clients des autres pays gardent la cloche et l’e-mail.": "Countries where Africa’s Talking delivers SMS. Customers in other countries keep the bell and email.",
     "Sites hébergés et sites connectés : leur assistant IA passe par cette clé et consomme les crédits de leurs clients.": "Hosted and connected sites: their AI assistant goes through this key and uses their customers’ credits.",
-    "Sans cette clé, l’assistant IA des sites hébergés et des sites connectés reste inactif.": "Without this key, the AI assistant of hosted and connected sites stays inactive."
+    "Sans cette clé, l’assistant IA des sites hébergés et des sites connectés reste inactif.": "Without this key, the AI assistant of hosted and connected sites stays inactive.",
+    "Africa’s Talking n’a pas accepté le SMS (:status) : :reason": "Africa’s Talking did not accept the SMS (:status): :reason"
 }
