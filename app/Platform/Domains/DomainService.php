@@ -36,6 +36,30 @@ class DomainService
         }
     }
 
+    /**
+     * Registraire qui gère ce domaine (celui de son achat), pour que le client le gère lui-même :
+     * zone DNS, serveurs de noms, redirection, verrou. Indépendant de la vente de domaines ouverte ou non.
+     *
+     * @throws PlatformException domaine non géré ici, ou registraire indisponible
+     */
+    public static function zoneFor(\App\Platform\Models\Domain $domain): ManagesZone
+    {
+        $class = self::REGISTRARS[(string) $domain->registrar] ?? null;
+        $unavailable = new PlatformException(__('La gestion de ce domaine n’est pas disponible pour le moment.'));
+        if (! $class || $domain->status !== 'active') {
+            throw $unavailable;
+        }
+        if ($domain->registrar === 'sandbox' && ! \App\Platform\Payments\PaymentManager::sandboxAllowed()) {
+            throw $unavailable;
+        }
+        if ($domain->registrar === 'lws' && ! app(\App\Platform\Suppliers\Lws\LwsClient::class)->configured()) {
+            throw $unavailable;
+        }
+        $registrar = app($class);
+
+        return $registrar instanceof ManagesZone ? $registrar : throw $unavailable;
+    }
+
     /** Libellés des coordonnées du titulaire (DomainRegistrar::contactFields). */
     public static function contactLabels(): array
     {

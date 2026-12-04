@@ -93,4 +93,20 @@ class PlatformAccountsTest extends PlatformTestCase
         $this->assertFalse($subscription->fresh()->isActive());
         $this->assertNull($accounts->activeSubscription($customer));
     }
+
+    public function test_new_customers_receive_the_welcome_credits_once(): void
+    {
+        $accounts = app(PlatformAccounts::class);
+        $credits = app(\App\Platform\Ai\CreditAccount::class);
+        $before = $accounts->register('Sans', 'sans@test.local', 'secret-password-1');
+        $this->assertSame(0, $credits->balance($before), 'Aucun crédit tant que la console n’en offre pas.');
+
+        Setting::write(['platform_welcome_credits' => 2_000_000]);
+        $this->post(route('platform.register'), ['name' => 'Neema', 'email' => 'neema@test.local', 'password' => 'secret-password-1', 'password_confirmation' => 'secret-password-1'])
+            ->assertRedirect();
+        $customer = $accounts->findByEmail('neema@test.local');
+        $this->assertSame(2_000_000, $credits->balance($customer));
+        $this->assertSame(['grant', 'Crédits de bienvenue', 'welcome-'.$customer->id], [$customer->creditTransactions()->sole()->kind, $customer->creditTransactions()->sole()->description, $customer->creditTransactions()->sole()->reference]);
+        $this->assertSame(0, $credits->balance($before), 'Les comptes existants ne sont pas crédités.');
+    }
 }

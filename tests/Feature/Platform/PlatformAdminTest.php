@@ -148,8 +148,10 @@ class PlatformAdminTest extends PlatformTestCase
         $this->assertFalse($rate->fresh()->active);
 
         $this->put(route('console.pricing.settings'), ['multiplier' => '0,5'])->assertSessionHasErrors('multiplier');
-        $this->put(route('console.pricing.settings'), ['multiplier' => '2,5', 'trial_credits' => '1'])->assertRedirect();
-        $this->assertSame(['2.5', 1_000_000], [Setting::read('platform_ai_multiplier'), Setting::read('platform_trial_credits')]);
+        $this->put(route('console.pricing.settings'), ['multiplier' => '2,5', 'trial_credits' => '1', 'welcome_credits' => '0,5'])->assertRedirect();
+        $this->assertSame(['2.5', 1_000_000, 500_000], [Setting::read('platform_ai_multiplier'), Setting::read('platform_trial_credits'), Setting::read('platform_welcome_credits')]);
+        $this->assertArrayNotHasKey('platform_welcome_credits', Setting::publicValues());
+        $this->put(route('console.pricing.settings'), ['multiplier' => '2,5', 'welcome_credits' => 'beaucoup'])->assertSessionHasErrors('welcome_credits');
         // Réglages privés : jamais envoyés au navigateur.
         $this->assertArrayNotHasKey('platform_ai_multiplier', Setting::publicValues());
 

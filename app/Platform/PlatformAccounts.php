@@ -34,6 +34,12 @@ class PlatformAccounts
             'status' => Customer::ACTIVE,
         ]);
 
+        // Crédits IA de bienvenue (console → Tarifs) : offerts une fois, à l'inscription (mot de passe ou Google).
+        $welcome = (int) Setting::read('platform_welcome_credits', 0);
+        if ($welcome > 0) {
+            $this->credits->credit($customer, $welcome, 'grant', __('Crédits de bienvenue'), 'welcome-'.$customer->id);
+        }
+
         PlatformNotifier::send($customer, new Notifications\CustomerWelcome);
         PlatformNotifier::admins(new Notifications\NewCustomer($customer));
 

@@ -57,6 +57,7 @@
                 </select>
             </div>
             <x-field name="trial_credits" :label="__('Crédits IA offerts à l’essai, en $')" :value="$trialCredits ? Money::input($trialCredits, 6) : ''" />
+            <x-field name="welcome_credits" :label="__('Crédits IA offerts à l’inscription, en $')" :value="$welcomeCredits ? Money::input($welcomeCredits, 6) : ''" :hint="__('Ajoutés une fois au solde de chaque nouveau client, avec un mot de passe ou Google. Vide : aucun.')" />
             <div class="md:col-span-3"><button class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500">{{ __('Enregistrer les réglages') }}</button></div>
         </form>
     </section>

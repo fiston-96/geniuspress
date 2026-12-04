@@ -70,6 +70,9 @@
                     @if ($domain->site_slug)<span class="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">{{ __('Branché sur :site', ['site' => $sites->firstWhere('slug', $domain->site_slug)?->name ?? $domain->site_slug]) }}</span>@endif
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
+                    @if ($domain->status === 'active')
+                        <a href="{{ route('platform.customer.domains.manage', $domain) }}" class="inline-flex items-center gap-1.5 rounded-lg bg-night px-3 py-1.5 text-sm font-semibold text-white hover:bg-night-soft"><x-icon name="settings-2" class="h-4 w-4" />{{ __('Gérer') }}</a>
+                    @endif
                     <form method="POST" action="{{ route('platform.customer.domains.renew', $domain) }}" class="flex items-center gap-2">@csrf
                         <select name="years" class="rounded-lg border border-slate-300 px-2 py-1 text-sm" aria-label="{{ __('Durée') }}">
                             @foreach (array_filter([1, 2, 3], fn ($y) => $y <= $maxRenew) as $y)<option value="{{ $y }}">{{ trans_choice(':count an|:count ans', $y) }}</option>@endforeach

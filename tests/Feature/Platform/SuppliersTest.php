@@ -547,4 +547,50 @@ class SuppliersTest extends PlatformTestCase
         // Un autre client ne peut pas brancher ce domaine.
         $this->actingAs($this->customer(), 'customer')->post(route('platform.customer.domains.connect', $domain), ['site' => 'cooperative'])->assertNotFound();
     }
+
+    public function test_customer_manages_an_lws_domain_without_seeing_lws(): void
+    {
+        $customer = $this->customer();
+        $domain = Domain::create(['customer_id' => $customer->id, 'name' => 'monasso.cd', 'status' => 'active', 'registrar' => 'lws', 'expires_at' => now()->addYear()]);
+        $this->fakeLws([
+            'GET /domain/monasso.cd/zdns' => [
+                ['id' => '11', 'type' => 'A', 'name' => '@', 'value' => '192.0.2.1', 'ttl' => 3600],
+                ['id' => '14', 'type' => 'MX', 'name' => '@', 'value' => '10 mail.example.', 'ttl' => 86400],
+            ],
+            'GET /domain/monasso.cd' => ['dns1' => 'ns1.lwsdns.com', 'dns2' => 'ns2.lwsdns.com', 'dns3' => '', 'dns4' => '', 'clientTransferProhibited' => '1'],
+            'POST /domain/monasso.cd/zdns' => [],
+            'PUT /domain/monasso.cd/zdns' => [],
+            'DELETE /domain/monasso.cd/zdns' => 14,
+            'PUT /domain/monasso.cd/dns' => [],
+            'POST /domain/monasso.cd/redirect' => [],
+            'DELETE /domain/monasso.cd/redirect' => [],
+            'PUT /domain/monasso.cd/clientTransferProhibited' => [],
+        ]);
+        $this->actingAs($customer, 'customer');
+
+        $page = $this->get(route('platform.customer.domains.manage', $domain))->assertOk()->assertSee('10 mail.example.')->assertSee('ns2.lwsdns.com');
+        $this->assertStringNotContainsStringIgnoringCase('lws', str_replace(['lwsdns.com'], '', strip_tags($page->getContent())), 'LWS jamais nommé au client.');
+
+        $this->post(route('platform.customer.domains.records.store', $domain), ['type' => 'TXT', 'name' => '_dmarc', 'value' => 'v=DMARC1; p=none', 'ttl' => 3600])->assertSessionHasNoErrors();
+        $this->put(route('platform.customer.domains.records.update', [$domain, '11']), ['type' => 'A', 'name' => '@', 'value' => '203.0.113.9', 'ttl' => 900])->assertSessionHasNoErrors();
+        $this->delete(route('platform.customer.domains.records.destroy', [$domain, '14']))->assertSessionHasNoErrors();
+        $this->put(route('platform.customer.domains.nameservers', $domain), ['ns' => ['ns1.ailleurs.net', 'ns2.ailleurs.net', '', '']])->assertSessionHasNoErrors();
+        $this->put(route('platform.customer.domains.redirect', $domain), ['type' => 302, 'url' => 'https://autre.org'])->assertSessionHasNoErrors();
+        $this->delete(route('platform.customer.domains.redirect', $domain))->assertSessionHasNoErrors();
+        $this->put(route('platform.customer.domains.lock', $domain), ['locked' => '0'])->assertSessionHasNoErrors();
+
+        $this->assertSame([['type' => 'TXT', 'name' => '_dmarc', 'value' => 'v=DMARC1; p=none', 'ttl' => 3600]], $this->sentTo('POST /domain/monasso.cd/zdns'));
+        $this->assertSame([['id' => 11, 'type' => 'A', 'name' => '@', 'value' => '203.0.113.9', 'ttl' => 900]], $this->sentTo('PUT /domain/monasso.cd/zdns'));
+        $this->assertSame([['id' => 14]], $this->sentTo('DELETE /domain/monasso.cd/zdns'));
+        $this->assertSame([['ns1' => 'ns1.ailleurs.net', 'ns2' => 'ns2.ailleurs.net']], $this->sentTo('PUT /domain/monasso.cd/dns'));
+        $this->assertSame([['type' => 302, 'redirection' => 'https://autre.org']], $this->sentTo('POST /domain/monasso.cd/redirect'));
+        $this->assertCount(1, $this->sentTo('DELETE /domain/monasso.cd/redirect'));
+        $this->assertSame([['status' => false]], $this->sentTo('PUT /domain/monasso.cd/clientTransferProhibited'));
+
+        // Erreur du fournisseur : message neutre pour le client.
+        $this->fakeLws(['GET /domain/monasso.cd/zdns' => ['__status' => 500, 'body' => ['code' => 500, 'info' => 'LWS internal error']]]);
+        $this->post(route('platform.customer.domains.records.store', $domain), ['type' => 'A', 'name' => 'www', 'value' => '203.0.113.9', 'ttl' => 3600])->assertSessionHasErrors('domain');
+        $this->put(route('platform.customer.domains.records.update', [$domain, '11']), ['type' => 'A', 'name' => '@', 'value' => '203.0.113.9', 'ttl' => 900])
+            ->assertSessionHasErrors(['domain' => 'Le service des noms de domaine est momentanément indisponible. Réessayez dans quelques minutes.']);
+    }
 }

@@ -4,6 +4,7 @@ namespace App\Platform\Suppliers\Lws;
 
 use App\Platform\Domains\DomainRegistrar;
 use App\Platform\Domains\ManagesDns;
+use App\Platform\Domains\ManagesZone;
 use Illuminate\Support\Carbon;
 
 /**
@@ -11,8 +12,11 @@ use Illuminate\Support\Carbon;
  * (contact LWS titulaire), payés sur le compte prépayé de la plateforme.
  * Achat : POST /hosting avec l'offre « domaine » ; traité en différé par LWS.
  */
-class LwsRegistrar implements DomainRegistrar, ManagesDns
+class LwsRegistrar implements DomainRegistrar, ManagesDns, ManagesZone
 {
+    /** Serveurs de noms de LWS (zone DNS gérée par l'API). */
+    public const NAMESERVERS = ['ns1.lwsdns.com', 'ns2.lwsdns.com', 'ns3.lwsdns.com', 'ns4.lwsdns.com'];
+
     /** Types d'enregistrement qui contrediraient un A sur le même nom. */
     private const CONFLICTING = ['AAAA', 'CNAME', 'ANAME'];
 
@@ -106,5 +110,70 @@ class LwsRegistrar implements DomainRegistrar, ManagesDns
     public function sendAuthCode(string $domain): void
     {
         $this->client->get('/domain/'.rawurlencode($domain).'/authcode');
+    }
+
+    // ─── Gestion du domaine par le client (ManagesZone) ──────────────────
+
+    public function records(string $domain): array
+    {
+        $zone = (array) $this->client->get('/domain/'.rawurlencode($domain).'/zdns');
+
+        return array_values(array_map(fn ($r) => [
+            'id' => (string) ($r['id'] ?? ''),
+            'type' => strtoupper((string) ($r['type'] ?? '')),
+            'name' => (string) ($r['name'] ?? ''),
+            'value' => (string) ($r['value'] ?? ''),
+            'ttl' => (int) ($r['ttl'] ?? 3600),
+        ], array_filter($zone, 'is_array')));
+    }
+
+    public function addRecord(string $domain, array $record): void
+    {
+        $this->client->post('/domain/'.rawurlencode($domain).'/zdns', $record);
+    }
+
+    public function updateRecord(string $domain, string $id, array $record): void
+    {
+        $this->client->put('/domain/'.rawurlencode($domain).'/zdns', ['id' => (int) $id] + $record);
+    }
+
+    public function deleteRecord(string $domain, string $id): void
+    {
+        $this->client->delete('/domain/'.rawurlencode($domain).'/zdns', ['id' => (int) $id]);
+    }
+
+    public function details(string $domain): array
+    {
+        $info = (array) $this->client->get('/domain/'.rawurlencode($domain));
+
+        return [
+            'nameservers' => array_values(array_filter(array_map(fn ($i) => strtolower(trim((string) ($info['dns'.$i] ?? ''))), [1, 2, 3, 4]))),
+            'transfer_lock' => (string) ($info['clientTransferProhibited'] ?? '0') === '1',
+        ];
+    }
+
+    public function setNameservers(string $domain, array $nameservers): void
+    {
+        $body = [];
+        foreach (array_values($nameservers) as $i => $ns) {
+            $body['ns'.($i + 1)] = $ns;
+        }
+        $this->client->put('/domain/'.rawurlencode($domain).'/dns', $body);
+    }
+
+    public function defaultNameservers(): array
+    {
+        return self::NAMESERVERS;
+    }
+
+    public function setRedirect(string $domain, ?int $type, ?string $url): void
+    {
+        $path = '/domain/'.rawurlencode($domain).'/redirect';
+        $url === null ? $this->client->delete($path) : $this->client->post($path, ['type' => $type, 'redirection' => $url]);
+    }
+
+    public function setTransferLock(string $domain, bool $locked): void
+    {
+        $this->client->put('/domain/'.rawurlencode($domain).'/clientTransferProhibited', ['status' => $locked]);
     }
 }

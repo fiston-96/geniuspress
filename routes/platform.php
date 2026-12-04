@@ -62,6 +62,17 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
                 Route::post('/domaines/{domain}/renouveler', [Customer\DomainController::class, 'renew'])->name('domains.renew');
                 Route::post('/domaines/{domain}/brancher', [Customer\DomainController::class, 'connect'])->middleware('throttle:10,1')->name('domains.connect');
                 Route::post('/domaines/{domain}/debrancher', [Customer\DomainController::class, 'disconnect'])->name('domains.disconnect');
+                // Gestion d'un domaine par son propriétaire : zone DNS, serveurs de noms, redirection, verrou.
+                Route::get('/domaines/{domain}/gerer', [Customer\DomainManageController::class, 'show'])->name('domains.manage');
+                // Un seul compteur pour toutes les modifications (chaque action appelle le registraire).
+                Route::middleware('throttle:60,1')->group(function () {
+                    Route::post('/domaines/{domain}/dns', [Customer\DomainManageController::class, 'storeRecord'])->name('domains.records.store');
+                    Route::put('/domaines/{domain}/dns/{record}', [Customer\DomainManageController::class, 'updateRecord'])->where('record', '[0-9A-Za-z_-]{1,40}')->name('domains.records.update');
+                    Route::delete('/domaines/{domain}/dns/{record}', [Customer\DomainManageController::class, 'destroyRecord'])->where('record', '[0-9A-Za-z_-]{1,40}')->name('domains.records.destroy');
+                    Route::put('/domaines/{domain}/serveurs-de-noms', [Customer\DomainManageController::class, 'nameservers'])->name('domains.nameservers');
+                    Route::match(['put', 'delete'], '/domaines/{domain}/redirection', [Customer\DomainManageController::class, 'redirect'])->name('domains.redirect');
+                    Route::put('/domaines/{domain}/verrou', [Customer\DomainManageController::class, 'lock'])->name('domains.lock');
+                });
                 Route::post('/domaines/{domain}/code-transfert', [Customer\DomainController::class, 'authCode'])->middleware('throttle:platform-authcode')->name('domains.authcode');
 
                 Route::get('/commandes/{order:number}', [Customer\OrderController::class, 'show'])->name('orders.show');

@@ -132,7 +132,8 @@ class Schema
 
     public const MAX_DEPTH = 8;
 
-    public const MAX_ELEMENTS = 3000;
+    // Garde-fou contre les contenus démesurés ; la page « Modèles » du site officiel (122 fiches) en compte déjà plus de 3 000.
+    public const MAX_ELEMENTS = 5000;
 
     /** Valeurs par défaut d'un conteneur selon sa profondeur (0 = au premier niveau de la page). */
     public static function containerDefaults(int $depth): array

@@ -37,6 +37,7 @@ class PricingController extends Controller
             'pricing' => $pricing,
             'trialPlan' => Setting::read('platform_trial_plan'),
             'trialCredits' => (int) Setting::read('platform_trial_credits', 0),
+            'welcomeCredits' => (int) Setting::read('platform_welcome_credits', 0),
             'hostingPlans' => Plan::query()->where('kind', 'hosting')->where('trial_days', '>', 0)->orderBy('sort')->get(),
             'templatePrices' => TemplatePrice::query()->orderBy('template_id')->get(),
             'templates' => $templates,
@@ -50,6 +51,7 @@ class PricingController extends Controller
             'multiplier' => ['required', 'string', 'regex:/^\d{1,2}([.,]\d{1,3})?$/'],
             'trial_plan' => ['nullable', 'string', Rule::exists('platform_plans', 'slug')],
             'trial_credits' => ['nullable', 'string', self::DECIMAL],
+            'welcome_credits' => ['nullable', 'string', self::DECIMAL],
         ]);
         $multiplier = str_replace(',', '.', $data['multiplier']);
         if ((float) $multiplier < 1) {
@@ -59,6 +61,7 @@ class PricingController extends Controller
             'platform_ai_multiplier' => $multiplier,
             'platform_trial_plan' => $data['trial_plan'] ?? null,
             'platform_trial_credits' => ($data['trial_credits'] ?? '') === '' ? 0 : Money::usdToMicros($data['trial_credits']),
+            'platform_welcome_credits' => ($data['welcome_credits'] ?? '') === '' ? 0 : Money::usdToMicros($data['welcome_credits']),
         ]);
 
         return back()->with('status', __('Réglages de la plateforme enregistrés.'));

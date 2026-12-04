@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
  * réservés ou s'il contient « pris » ou « taken ». Un nom contenant « echec »
  * fait échouer l'enregistrement (pour tester la reprise).
  */
-class SandboxRegistrar implements DomainRegistrar, ManagesDns
+class SandboxRegistrar implements DomainRegistrar, ManagesDns, ManagesZone
 {
     public const RESERVED = ['google', 'facebook', 'geniuspress', 'example', 'exemple'];
 
@@ -41,6 +41,76 @@ class SandboxRegistrar implements DomainRegistrar, ManagesDns
     }
 
     public function sendAuthCode(string $domain): void {}
+
+    // ─── Gestion du domaine (zone gardée en cache, aucun appel réseau) ───
+
+    private function zone(string $domain): array
+    {
+        return \Illuminate\Support\Facades\Cache::get('sandbox-zone:'.$domain, [
+            'records' => [['id' => '1', 'type' => 'A', 'name' => '@', 'value' => '192.0.2.10', 'ttl' => 3600]],
+            'nameservers' => ['ns1.geniuspress.test', 'ns2.geniuspress.test'],
+            'transfer_lock' => true, 'next' => 2,
+        ]);
+    }
+
+    private function save(string $domain, array $zone): void
+    {
+        \Illuminate\Support\Facades\Cache::forever('sandbox-zone:'.$domain, $zone);
+    }
+
+    public function records(string $domain): array
+    {
+        return array_values($this->zone($domain)['records']);
+    }
+
+    public function addRecord(string $domain, array $record): void
+    {
+        $zone = $this->zone($domain);
+        $zone['records'][] = ['id' => (string) $zone['next']++] + $record;
+        $this->save($domain, $zone);
+    }
+
+    public function updateRecord(string $domain, string $id, array $record): void
+    {
+        $zone = $this->zone($domain);
+        $zone['records'] = array_map(fn ($r) => $r['id'] === $id ? ['id' => $id] + $record : $r, $zone['records']);
+        $this->save($domain, $zone);
+    }
+
+    public function deleteRecord(string $domain, string $id): void
+    {
+        $zone = $this->zone($domain);
+        $zone['records'] = array_values(array_filter($zone['records'], fn ($r) => $r['id'] !== $id));
+        $this->save($domain, $zone);
+    }
+
+    public function details(string $domain): array
+    {
+        $zone = $this->zone($domain);
+
+        return ['nameservers' => $zone['nameservers'], 'transfer_lock' => $zone['transfer_lock']];
+    }
+
+    public function setNameservers(string $domain, array $nameservers): void
+    {
+        $zone = $this->zone($domain);
+        $zone['nameservers'] = array_values($nameservers);
+        $this->save($domain, $zone);
+    }
+
+    public function defaultNameservers(): array
+    {
+        return ['ns1.geniuspress.test', 'ns2.geniuspress.test'];
+    }
+
+    public function setRedirect(string $domain, ?int $type, ?string $url): void {}
+
+    public function setTransferLock(string $domain, bool $locked): void
+    {
+        $zone = $this->zone($domain);
+        $zone['transfer_lock'] = $locked;
+        $this->save($domain, $zone);
+    }
 
     public function check(array $domains): array
     {
