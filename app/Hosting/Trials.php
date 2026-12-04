@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
 class Trials
 {
     /** Premiers mots d'adresse réservés (services de la plateforme, confusion possible). */
-    public const RESERVED = ['www', 'admin', 'api', 'app', 'mail', 'smtp', 'imap', 'ftp', 'ns1', 'ns2', 'cdn', 'static', 'assets', 'essai', 'demo', 'test', 'staging', 'dev', 'support', 'aide', 'help', 'blog', 'docs', 'status', 'compte', 'account', 'login', 'billing', 'paiement', 'geniuspress', 'genius', 'catalogue', 'console', 'plateforme', 'platform', 'affiliation', 'essayer', 'newsletter', 'webmail', 'autodiscover', 'cpanel'];
+    public const RESERVED = ['www', 'admin', 'api', 'app', 'mail', 'smtp', 'imap', 'ftp', 'ns1', 'ns2', 'cdn', 'static', 'assets', 'essai', 'demo', 'test', 'staging', 'dev', 'support', 'aide', 'help', 'blog', 'docs', 'status', 'compte', 'account', 'login', 'billing', 'paiement', 'geniuspress', 'genius', 'catalogue', 'console', 'plateforme', 'platform', 'affiliation', 'essayer', 'newsletter', 'webmail', 'autodiscover', 'cpanel', 'whm', 'hosting', 'hebergement', 'panel'];
 
     public function __construct(private SiteProvisioner $provisioner, private HostingAccounts $accounts) {}
 
