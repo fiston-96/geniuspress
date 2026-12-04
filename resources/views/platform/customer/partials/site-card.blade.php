@@ -48,6 +48,7 @@
                 </a>
                 <a href="{{ $site->url() }}" target="_blank" rel="noopener" class="grid h-9 w-9 place-items-center rounded-lg border border-line text-slate-600 transition hover:bg-cream" title="{{ __('Voir le site') }}" aria-label="{{ __('Voir le site') }}"><x-icon name="eye" class="h-4 w-4" /></a>
                 @if (Route::has('platform.customer.domains'))<a href="{{ route('platform.customer.domains') }}" class="grid h-9 w-9 place-items-center rounded-lg border border-line text-slate-600 transition hover:bg-cream" title="{{ __('Brancher un nom de domaine') }}" aria-label="{{ __('Brancher un nom de domaine') }}"><x-icon name="at-sign" class="h-4 w-4" /></a>@endif
+                @if (Route::has('platform.customer.deployments.create'))<a href="{{ route('platform.customer.deployments.create', ['site' => $site->slug]) }}" class="grid h-9 w-9 place-items-center rounded-lg border border-line text-slate-600 transition hover:bg-cream" title="{{ __('Installer sur mon hébergement cPanel') }}" aria-label="{{ __('Installer sur mon hébergement cPanel') }}"><x-icon name="server" class="h-4 w-4" /></a>@endif
             @else
                 <a href="{{ route('hosting.trial') }}" class="text-sm font-medium text-brand-700 hover:underline">{{ __('Voir l’état') }}</a>
             @endif

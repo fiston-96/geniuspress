@@ -57,9 +57,11 @@ class WhmClient
     /**
      * Appelle une fonction de l'API WHM et renvoie « data ».
      *
+     * @param  bool  $post  paramètres envoyés en POST (contenu long : fichier déposé dans un compte…)
+     *
      * @throws WhmException refus du serveur, accès refusé ou serveur injoignable
      */
-    public function call(string $function, array $params = []): array
+    public function call(string $function, array $params = [], bool $post = false): array
     {
         if (! $this->configured()) {
             throw new WhmException(__('Le serveur cPanel n’est pas configuré (console → Fournisseurs).'));
@@ -67,8 +69,10 @@ class WhmClient
         $url = 'https://'.$this->host().':'.$this->port().'/json-api/'.rawurlencode($function);
 
         try {
-            $response = Http::withHeaders(['Authorization' => 'whm '.$this->user().':'.$this->token()])
-                ->acceptJson()->timeout(60)->get($url, ['api.version' => 1] + $params);
+            $request = Http::withHeaders(['Authorization' => 'whm '.$this->user().':'.$this->token()])->acceptJson()->timeout(60);
+            $response = $post
+                ? $request->asForm()->post($url.'?api.version=1', $params)
+                : $request->get($url, ['api.version' => 1] + $params);
         } catch (ConnectionException) {
             throw new WhmException(__('Le serveur cPanel ne répond pas pour le moment. Réessayez dans quelques minutes.'));
         }

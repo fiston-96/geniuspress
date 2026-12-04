@@ -32,6 +32,9 @@
                                 <form method="POST" action="{{ route('platform.customer.services.open', [$service, 'webmail']) }}" target="_blank">@csrf
                                     <button class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-night hover:bg-paper"><x-icon name="mail" class="h-4 w-4" />{{ __('Webmail') }}</button>
                                 </form>
+                                @if ($service->domain && config('hosting.enabled'))
+                                    <a href="{{ route('platform.customer.deployments.create') }}" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-night hover:bg-paper"><x-icon name="rocket" class="h-4 w-4" />{{ __('Installer mon site GeniusPress ici') }}</a>
+                                @endif
                                 @php($usage = app(\App\Platform\Suppliers\Whm\WhmAccounts::class)->usage($service))
                                 @if ($usage)<span class="text-xs text-slate-500">{{ $usage['limit'] ? __('Espace utilisé : :used Mo sur :limit Mo', ['used' => round($usage['used']), 'limit' => round($usage['limit'])]) : __('Espace utilisé : :used Mo', ['used' => round($usage['used'])]) }}</span>@endif
                             </div>

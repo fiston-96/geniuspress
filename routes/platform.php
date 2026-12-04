@@ -19,6 +19,8 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
 
     // Vitrine : disponibilité et prix d'un nom de domaine, sans compte (widget des offres).
     Route::get('/domaines/disponibilite', \App\Platform\Http\Controllers\DomainSearchController::class)->middleware('throttle:20,1')->name('platform.domains.search');
+    // Fichiers téléchargés par l'installateur déposé chez le client (paquet GeniusPress, export du site).
+    Route::get('/deploiement/{deployment}/{file}', \App\Platform\Http\Controllers\DeploymentFileController::class)->whereNumber('deployment')->whereIn('file', ['paquet', 'site'])->middleware('throttle:30,1')->name('platform.deployments.file');
 
     // ─── Espace client ───────────────────────────────────────────────────
     Route::prefix('compte')->name('platform.')->group(function () {
@@ -59,6 +61,12 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
                 // Hébergement cPanel : cPanel et webmail en un clic, domaine relié à l'hébergement.
                 Route::post('/services/{service}/ouvrir/{target}', [Customer\ServiceAccessController::class, 'open'])->whereIn('target', ['cpanel', 'webmail'])->middleware('throttle:20,1')->name('services.open');
                 Route::post('/services/{service}/domaine', [Customer\ServiceAccessController::class, 'pointDomain'])->middleware('throttle:10,1')->name('services.domain');
+                // Installer un site GeniusPress sur un hébergement cPanel, fait par le client lui-même.
+                Route::get('/installer-sur-mon-hebergement', [Customer\DeploymentController::class, 'create'])->name('deployments.create');
+                Route::post('/installer-sur-mon-hebergement', [Customer\DeploymentController::class, 'store'])->middleware('throttle:10,1')->name('deployments.store');
+                Route::get('/installations/{deployment}', [Customer\DeploymentController::class, 'show'])->whereNumber('deployment')->name('deployments.show');
+                Route::post('/installations/{deployment}/avancer', [Customer\DeploymentController::class, 'advance'])->whereNumber('deployment')->middleware('throttle:120,1')->name('deployments.advance');
+                Route::post('/installations/{deployment}/reessayer', [Customer\DeploymentController::class, 'retry'])->whereNumber('deployment')->middleware('throttle:20,1')->name('deployments.retry');
                 Route::get('/modeles', [Customer\ShopController::class, 'templates'])->name('templates');
                 Route::post('/modeles/{template}', [Customer\ShopController::class, 'buyTemplate'])->where('template', '[a-z0-9-]{2,60}')->name('templates.buy');
                 Route::post('/abonnements/{subscription}/resilier', [Customer\ShopController::class, 'cancel'])->name('subscriptions.cancel');

@@ -25,7 +25,9 @@ class PackageCommand extends Command
         // Préparation du catalogue et de la vitrine geniuspress.site : inutiles à un site installé.
         'templates/photos', 'website', 'scripts/hosting'];
 
-    private const EXCLUDE_FILES = ['.env', '.phpunit.result.cache', 'phpunit.xml', '.editorconfig', 'AGENTS.md', 'CLAUDE.md', '*.stackdump', '*.log', '.env.testing'];
+    private const EXCLUDE_FILES = ['.env', '.phpunit.result.cache', 'phpunit.xml', '.editorconfig', 'AGENTS.md', 'CLAUDE.md', '*.stackdump', '*.log', '.env.testing',
+        // Documents de travail de l'exploitant, jamais publiés.
+        'mise-en-service.html'];
 
     public function handle(): int
     {
