@@ -10,6 +10,8 @@ use App\Platform\Notifications\ServiceDelivered;
 use App\Platform\Notifications\ServiceToDeliver;
 use App\Platform\PlatformNotifier;
 use App\Platform\Suppliers\Lws\LwsHosting;
+use App\Platform\Suppliers\Whm\WhmAccounts;
+use App\Platform\Suppliers\Whm\WhmException;
 use Illuminate\Support\Carbon;
 
 /**
@@ -20,21 +22,30 @@ use Illuminate\Support\Carbon;
  *   le service attend dans la file de livraison de la console (pending_action) et les
  *   exploitants sont prévenus. Le client voit « en préparation » jusqu'à la livraison.
  *
+ * - Hébergement « whm » (serveur revendeur cPanel) : compte cPanel créé tout de suite, que le
+ *   client ouvre en un clic depuis son espace ; suspendu à l'échéance, réactivé au renouvellement.
+ *   Serveur pas encore configuré ou en panne : le service attend dans la file de livraison.
+ *
  * Un nouvel achat de la même offre pour le même domaine prolonge le service existant
- * (renouvellement chez le fournisseur fait par l'équipe, depuis la file de livraison).
+ * (renouvellement chez le fournisseur fait par l'équipe, depuis la file de livraison ;
+ * automatique pour « whm »).
  */
 class ServiceDesk
 {
-    public function __construct(private LwsHosting $lws) {}
+    public function __construct(private LwsHosting $lws, private WhmAccounts $whm) {}
 
     public function deliver(Order $order, OrderItem $item, Plan $plan): Service
     {
         $customer = $order->customer;
         $domain = $item->meta['domain'] ?? null;
+        $cpanel = $plan->provider === 'whm';
         $existing = Service::query()->where(['customer_id' => $customer->id, 'plan_id' => $plan->id, 'domain' => $domain])
-            ->whereIn('status', ['pending', 'active'])->latest('id')->first();
+            ->whereIn('status', $cpanel ? ['pending', 'active', 'expired'] : ['pending', 'active'])->latest('id')->first();
         $automatic = $plan->provider === 'lws' && $plan->kind === 'web_hosting';
 
+        if ($existing && $cpanel) {
+            return $this->renewCpanel($existing, $plan, $order);
+        }
         if ($existing) {
             // Renouvellement toujours fait par l'équipe : chez LWS, renouveler un hébergement renouvelle
             // aussi son domaine s'il y a été acheté, ce que le client n'a pas forcément payé ici.
@@ -53,7 +64,9 @@ class ServiceDesk
             'expires_at' => $plan->periodEnd(now()),
         ]);
         $service->setRelation('customer', $customer);
-        if ($automatic) {
+        if ($cpanel) {
+            $this->createCpanel($service);
+        } elseif ($automatic) {
             // Acheté avant d'enregistrer le service : un échec ne laisse rien derrière lui et la ligne de commande peut être relancée.
             $this->lws->buy($service, $plan->period === 'year' ? 12 : 1);
             $service->fill(['status' => 'active', 'delivered_at' => now()])->save();
@@ -64,6 +77,104 @@ class ServiceDesk
         }
 
         return $service;
+    }
+
+    /**
+     * Compte cPanel créé sur le serveur revendeur. Serveur pas configuré ou refus : le service
+     * attend dans la file de livraison (l'équipe relance la création depuis la console).
+     */
+    private function createCpanel(Service $service): void
+    {
+        if (! $this->whm->configured()) {
+            $service->fill(['status' => 'pending', 'pending_action' => 'create'])->save();
+            PlatformNotifier::admins(new ServiceToDeliver($service));
+
+            return;
+        }
+        try {
+            $account = $this->whm->create($service);
+        } catch (WhmException $e) {
+            report($e);
+            $service->fill(['status' => 'pending', 'pending_action' => 'create', 'error' => mb_substr($e->getMessage(), 0, 255)])->save();
+            PlatformNotifier::admins(new ServiceToDeliver($service));
+
+            return;
+        }
+        $service->fill(['status' => 'active', 'account' => $account['account'], 'server_ip' => $account['ip'], 'delivered_at' => now(), 'error' => null])->save();
+        PlatformNotifier::send($service->customer, new ServiceDelivered($service));
+    }
+
+    /** Création du compte cPanel relancée depuis la console (file de livraison). */
+    public function provisionCpanel(Service $service): void
+    {
+        if ($service->provider !== 'whm' || $service->account) {
+            throw new WhmException(__('Ce service n’attend pas de compte cPanel.'));
+        }
+        $account = $this->whm->create($service);
+        $service->update(['status' => 'active', 'pending_action' => null, 'account' => $account['account'], 'server_ip' => $account['ip'], 'delivered_at' => now(), 'error' => null]);
+        PlatformNotifier::send($service->customer, new ServiceDelivered($service));
+    }
+
+    /** Renouvellement payé d'un compte cPanel : échéance prolongée, compte réactivé s'il était suspendu. */
+    private function renewCpanel(Service $service, Plan $plan, Order $order): Service
+    {
+        $from = $service->expires_at && $service->expires_at->isFuture() ? $service->expires_at : now();
+        $service->update(['expires_at' => $plan->periodEnd($from), 'order_id' => $order->id, 'reminded_days' => null]);
+        if (! $service->account) {
+            return $service; // encore dans la file de livraison : l'équipe crée le compte.
+        }
+        if ($service->suspended_at || $service->status === 'expired') {
+            try {
+                $this->whm->unsuspend($service);
+                $service->update(['status' => 'active', 'suspended_at' => null, 'pending_action' => null, 'error' => null]);
+                PlatformNotifier::send($service->customer, new ServiceDelivered($service));
+            } catch (WhmException $e) {
+                report($e);
+                $service->update(['pending_action' => 'renew', 'error' => mb_substr($e->getMessage(), 0, 255)]);
+                PlatformNotifier::admins(new ServiceToDeliver($service));
+            }
+        }
+
+        return $service;
+    }
+
+    /**
+     * Comptes cPanel arrivés à échéance : suspendus sur le serveur (site et e-mails coupés,
+     * données gardées) jusqu'au renouvellement. Relancé à chaque passage tant que la suspension échoue.
+     */
+    public function suspendExpired(): int
+    {
+        $count = 0;
+        $services = Service::query()->where('provider', 'whm')->whereNotNull('account')->whereNull('suspended_at')
+            ->whereIn('status', ['active', 'expired'])->where('expires_at', '<', now())->get();
+        foreach ($services as $service) {
+            try {
+                $this->whm->suspend($service, __('Échéance dépassée : renouvelez depuis votre espace GeniusPress.'));
+            } catch (WhmException $e) {
+                report($e);
+
+                continue;
+            }
+            $service->update(['status' => 'expired', 'suspended_at' => now()]);
+            $count++;
+        }
+
+        return $count;
+    }
+
+    /** Suspension ou réactivation manuelle d'un compte cPanel par l'exploitant. */
+    public function setSuspended(Service $service, bool $suspended): void
+    {
+        if (! $service->account || $service->provider !== 'whm') {
+            throw new WhmException(__('Ce service n’a pas de compte cPanel.'));
+        }
+        if ($suspended) {
+            $this->whm->suspend($service, __('Suspendu par l’équipe GeniusPress.'));
+            $service->update(['suspended_at' => now()]);
+        } else {
+            $this->whm->unsuspend($service);
+            $service->update(['suspended_at' => null] + ($service->expires_at?->isFuture() ? ['status' => 'active'] : []));
+        }
     }
 
     /** L'équipe a fait le travail chez le fournisseur : service livré (ou renouvelé), client prévenu. */

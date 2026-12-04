@@ -17,6 +17,9 @@ use Illuminate\Support\Facades\Route;
  */
 Route::middleware(EnsurePlatformEnabled::class)->group(function () {
 
+    // Vitrine : disponibilité et prix d'un nom de domaine, sans compte (widget des offres).
+    Route::get('/domaines/disponibilite', \App\Platform\Http\Controllers\DomainSearchController::class)->middleware('throttle:20,1')->name('platform.domains.search');
+
     // ─── Espace client ───────────────────────────────────────────────────
     Route::prefix('compte')->name('platform.')->group(function () {
         Route::middleware('guest:customer')->group(function () {
@@ -53,6 +56,9 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
                 Route::get('/notifications/{id}', [NotificationController::class, 'open'])->defaults('audience', 'customer')->whereUuid('id')->name('notifications.open');
                 Route::get('/offres', [Customer\ShopController::class, 'plans'])->name('plans');
                 Route::post('/offres/{plan:slug}', [Customer\ShopController::class, 'buyPlan'])->name('plans.buy');
+                // Hébergement cPanel : cPanel et webmail en un clic, domaine relié à l'hébergement.
+                Route::post('/services/{service}/ouvrir/{target}', [Customer\ServiceAccessController::class, 'open'])->whereIn('target', ['cpanel', 'webmail'])->middleware('throttle:20,1')->name('services.open');
+                Route::post('/services/{service}/domaine', [Customer\ServiceAccessController::class, 'pointDomain'])->middleware('throttle:10,1')->name('services.domain');
                 Route::get('/modeles', [Customer\ShopController::class, 'templates'])->name('templates');
                 Route::post('/modeles/{template}', [Customer\ShopController::class, 'buyTemplate'])->where('template', '[a-z0-9-]{2,60}')->name('templates.buy');
                 Route::post('/abonnements/{subscription}/resilier', [Customer\ShopController::class, 'cancel'])->name('subscriptions.cancel');
@@ -180,6 +186,10 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
         Route::post('/fournisseurs/offres', [Console\SupplierController::class, 'importOffers'])->name('suppliers.offers.import');
         Route::post('/fournisseurs/domaine', [Console\SupplierController::class, 'checkDomain'])->middleware('throttle:20,1')->name('suppliers.domain.check');
         Route::post('/fournisseurs/domaines/synchroniser', [Console\SupplierController::class, 'syncDomains'])->middleware('throttle:5,1')->name('suppliers.domains.sync');
+        Route::put('/fournisseurs/cpanel', [Console\SupplierController::class, 'whm'])->name('suppliers.whm');
+        Route::post('/fournisseurs/cpanel/test', [Console\SupplierController::class, 'whmTest'])->middleware('throttle:10,1')->name('suppliers.whm.test');
+        Route::post('/fournisseurs/services/{service}/cpanel', [Console\SupplierController::class, 'provision'])->middleware('throttle:10,1')->name('suppliers.services.provision');
+        Route::put('/fournisseurs/services/{service}/suspension', [Console\SupplierController::class, 'suspend'])->middleware('throttle:20,1')->name('suppliers.services.suspend');
         Route::post('/fournisseurs/services/{service}/livre', [Console\SupplierController::class, 'done'])->name('suppliers.services.done');
         Route::post('/fournisseurs/services/{service}/echec', [Console\SupplierController::class, 'fail'])->name('suppliers.services.fail');
         Route::get('/usage', [Admin\UsageController::class, 'index'])->name('usage.index');

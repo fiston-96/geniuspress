@@ -74,11 +74,20 @@ class PlanController extends Controller
         ]);
         $supplied = in_array($data['kind'], Plan::SUPPLIER_KINDS, true);
         if ($supplied && empty($data['provider'])) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['provider' => __('Choisissez qui livre cette offre : LWS ou l’équipe.')]);
+            throw \Illuminate\Validation\ValidationException::withMessages(['provider' => __('Choisissez qui livre cette offre : LWS, le serveur cPanel ou l’équipe.')]);
         }
         // L'API LWS n'achète que l'hébergement web, et pour un domaine donné.
         if ($supplied && $data['provider'] === 'lws' && $data['kind'] === 'web_hosting' && trim((string) ($data['provider_ref'] ?? '')) === '') {
             throw \Illuminate\Validation\ValidationException::withMessages(['provider_ref' => __('Indiquez le nom exact de l’offre chez LWS (ex. LWS Perso).')]);
+        }
+        // Serveur cPanel (WHM) : un compte par domaine, avec une formule (package) du revendeur.
+        if ($supplied && $data['provider'] === 'whm') {
+            if ($data['kind'] === 'storage') {
+                throw \Illuminate\Validation\ValidationException::withMessages(['provider' => __('Le serveur cPanel livre l’hébergement web et le mail pro, pas le stockage.')]);
+            }
+            if (trim((string) ($data['provider_ref'] ?? '')) === '') {
+                throw \Illuminate\Validation\ValidationException::withMessages(['provider_ref' => __('Indiquez la formule (package) du serveur cPanel, exactement comme dans WHM.')]);
+            }
         }
         $costCurrency = $data['cost_currency'] ?? 'EUR';
         // Un pack de crédits s'achète une fois ; un essai n'a de sens que pour l'hébergement.
@@ -112,7 +121,7 @@ class PlanController extends Controller
             'cost' => $supplied && ($data['cost'] ?? '') !== '' ? Money::parse($data['cost'], $costCurrency) : null,
             'cost_currency' => $supplied && ($data['cost'] ?? '') !== '' ? $costCurrency : null,
             // Hébergement web : toujours pour un domaine.
-            'needs_domain' => $supplied && ($data['kind'] === 'web_hosting' || $request->boolean('needs_domain')),
+            'needs_domain' => $supplied && ($data['kind'] === 'web_hosting' || $data['provider'] === 'whm' || $request->boolean('needs_domain')),
         ];
     }
 

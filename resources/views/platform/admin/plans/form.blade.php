@@ -44,11 +44,14 @@
                     <select id="provider" name="provider" class="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
                         <option value="">—</option>
                         <option value="lws" @selected(old('provider', $plan->provider) === 'lws')>{{ __('LWS') }}</option>
+                        <option value="whm" @selected(old('provider', $plan->provider) === 'whm')>{{ __('Serveur cPanel (compte créé automatiquement)') }}</option>
                         <option value="manual" @selected(old('provider', $plan->provider) === 'manual')>{{ __('L’équipe (livraison manuelle)') }}</option>
                     </select>
                     @error('provider')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
                 </div>
-                <x-field name="provider_ref" :label="__('Nom de l’offre chez le fournisseur')" :value="$plan->provider_ref" :hint="__('Exactement comme chez LWS : « LWS Perso », « LWS Pro »…')" />
+                <x-field name="provider_ref" :label="__('Nom de l’offre chez le fournisseur')" :value="$plan->provider_ref" list="whm-packages" :hint="__('LWS : exactement comme chez LWS (« LWS Perso », « LWS Pro »…). Serveur cPanel : la formule (package) WHM.')" />
+                @php($whmPackages = \Illuminate\Support\Facades\Cache::get('whm-packages', []))
+                @if ($whmPackages)<datalist id="whm-packages">@foreach ($whmPackages as $package)<option value="{{ $package }}"></option>@endforeach</datalist>@endif
                 <x-field name="cost" :label="__('Coût d’achat par période')" :value="$plan->cost !== null ? Money::input($plan->cost, Money::decimals($plan->cost_currency ?? 'EUR')) : ''" :hint="__('Mis à jour chaque nuit pour les offres LWS connues de l’API.')" />
                 <div>
                     <label for="cost_currency" class="mb-1.5 block text-sm font-medium text-slate-700">{{ __('Devise du coût') }}</label>

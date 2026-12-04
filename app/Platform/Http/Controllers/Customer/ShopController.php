@@ -21,7 +21,9 @@ class ShopController extends CustomerController
 
         return view('platform.customer.plans', [
             'plans' => Plan::query()->active()->orderBy('sort')->orderBy('price')->get()->groupBy('kind'),
-            'services' => $customer->services()->with('plan')->whereIn('status', ['pending', 'active', 'failed'])->latest('id')->get(),
+            // Comptes cPanel suspendus (échus) gardés à l'écran : le client les renouvelle en un clic.
+            'services' => $customer->services()->with('plan')->where(fn ($q) => $q->whereIn('status', ['pending', 'active', 'failed'])
+                ->orWhere(fn ($q) => $q->where('provider', 'whm')->where('status', 'expired')))->latest('id')->get(),
             'domainNames' => $customer->domains()->where('status', 'active')->orderBy('name')->pluck('name'),
         ]);
     }

@@ -60,6 +60,8 @@ class Setting extends Model
         'platform_fx_auto', 'platform_fx_margin', 'platform_fx_official', 'platform_fx_date', 'platform_fx_updated_at', 'platform_ai_multiplier', 'platform_trial_plan', 'platform_trial_credits', 'platform_welcome_credits',
         // Fournisseurs (LWS) : identifiant, clé chiffrée, mode test, seuil d'alerte, marge et taux de change.
         'platform_lws_login', 'platform_lws_key', 'platform_lws_key_hint', 'platform_lws_test', 'platform_lws_low_balance',
+        // Serveur revendeur cPanel (WHM) : adresse, identifiant revendeur, jeton d'API chiffré.
+        'platform_whm_host', 'platform_whm_port', 'platform_whm_user', 'platform_whm_token', 'platform_whm_token_hint',
         'platform_supplier_markup', 'platform_supplier_rates', 'platform_domain_registrar',
         // Paiements : prestataire actif, clés Monerails chiffrées et leurs indices.
         'platform_payment_gateway', 'platform_monerails_key', 'platform_monerails_key_hint',

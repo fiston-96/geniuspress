@@ -424,6 +424,31 @@ document.querySelectorAll('.gp-menu').forEach((menu) => {
     document.addEventListener('click', (e) => { if (!menu.contains(e.target)) close(); });
 });
 
+// ─── Menus trop longs pour leur ligne ─────────────────────────────────────
+// Le menu se replie derrière le bouton ☰ selon la largeur de l'écran (site.css). Entre les deux,
+// un menu long (libellés, police, nom du site) peut passer sur deux lignes sur un portable : on le
+// replie aussi, dès qu'il ne tient plus sur une ligne (en-tête par défaut et widget « Menu »).
+const menusToFit = [
+    ...[...document.querySelectorAll('.gp-site-header')].map((root) => ({ root, list: root.querySelector('.gp-site-menu'), cls: 'gp-site-header--fit', box: root.querySelector('.gp-site-header__inner') })),
+    ...[...document.querySelectorAll('.gp-menu:not(.gp-menu--collapse-never)')].map((root) => ({ root, list: root.querySelector('.gp-menu__list'), cls: 'gp-menu--fit', box: root.querySelector('.gp-menu__panel') })),
+].filter((m) => m.list);
+const fitMenus = () => {
+    menusToFit.forEach(({ root, list, cls, box }) => {
+        root.classList.remove(cls);
+        const items = [...list.children].filter((li) => li.offsetParent !== null);
+        // Replié par la largeur de l'écran (liens masqués) : rien à faire.
+        if (items.length < 2) return;
+        const rows = new Set(items.map((li) => Math.round(li.getBoundingClientRect().top))).size;
+        if (rows > 1 || (box && box.scrollWidth > box.clientWidth + 1)) root.classList.add(cls);
+    });
+};
+if (menusToFit.length) {
+    fitMenus();
+    let fitFrame = 0;
+    window.addEventListener('resize', () => { cancelAnimationFrame(fitFrame); fitFrame = requestAnimationFrame(fitMenus); });
+    document.fonts?.ready.then(fitMenus);
+}
+
 // ─── Popups du thème (App\Site\Popups) ────────────────────────────────────
 // Déclencheurs : au chargement, après un délai, après un défilement, à l'intention de quitter
 // la page (ordinateur ; sur mobile, après 20 s), au clic sur un lien « #popup-{id} ».
@@ -584,4 +609,52 @@ document.querySelectorAll('[data-gp-mega]').forEach((nav) => {
     document.addEventListener('click', (e) => { if (!nav.contains(e.target)) closeAll(); });
     window.addEventListener('resize', sync, { passive: true });
     sync();
+});
+
+// ─── Recherche de nom de domaine (widget des offres de la plateforme) ───────
+// Disponibilité et prix sans quitter la page ; l'achat se fait dans l'espace client.
+document.querySelectorAll('[data-gp-domain-search]').forEach((form) => {
+    const output = form.nextElementSibling;
+    const input = form.querySelector('input[name="q"]');
+    const button = form.querySelector('button');
+    const label = button.textContent;
+    const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const q = input.value.trim();
+        if (!q) return;
+        button.disabled = true;
+        button.textContent = form.dataset.loading;
+        output.replaceChildren();
+        try {
+            const res = await fetch(form.dataset.gpDomainSearch + '?q=' + encodeURIComponent(q), { headers: { Accept: 'application/json' } });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !Array.isArray(data.results)) {
+                output.append(el('p', 'gp-domain-search__error', data.error || data.message || form.dataset.error));
+                return;
+            }
+            const list = el('ul', 'gp-domain-search__results');
+            data.results.forEach((r) => {
+                const li = el('li');
+                li.append(el('span', 'gp-domain-search__name', r.domain));
+                const side = el('span', 'gp-domain-search__side');
+                if (r.available) {
+                    side.append(el('span', 'gp-domain-search__price', form.dataset.perYear.replace(':price', r.price)));
+                    const buy = el('a', 'gp-btn gp-btn-sm', form.dataset.buy);
+                    buy.href = r.url;
+                    side.append(buy);
+                } else {
+                    side.append(el('span', 'gp-domain-search__taken', form.dataset.taken));
+                }
+                li.append(side);
+                list.append(li);
+            });
+            output.append(list);
+        } catch {
+            output.append(el('p', 'gp-domain-search__error', form.dataset.error));
+        } finally {
+            button.disabled = false;
+            button.textContent = label;
+        }
+    });
 });

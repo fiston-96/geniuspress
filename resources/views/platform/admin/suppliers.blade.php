@@ -2,6 +2,7 @@
 @section('title', __('Fournisseurs'))
 @section('content')
 @php use App\Platform\Labels; use App\Platform\Money; @endphp
+@php($providerLabels = ['lws' => 'LWS', 'whm' => __('Serveur cPanel'), 'manual' => __('Manuel')])
     <x-console.header :title="__('Fournisseurs')" icon="truck" :eyebrow="__('Réglages')" :subtitle="__('Domaines, hébergement web, mail pro et stockage achetés chez LWS pour les clients, au prix LWS, revendus avec votre marge. Le nom du fournisseur n’apparaît jamais dans l’espace client.')" />
 
     {{-- File de livraison : travail à faire à la main chez le fournisseur. --}}
@@ -13,10 +14,16 @@
                 <div class="rounded-lg border border-amber-200 bg-amber-50/40 p-4 text-sm">
                     <div class="flex flex-wrap items-baseline justify-between gap-2">
                         <p class="font-medium">{{ $service->pending_action === 'renew' ? __('Renouveler') : __('Créer') }} · {{ $service->label() }}</p>
-                        <p class="text-xs text-slate-500">{{ $service->provider === 'lws' ? 'LWS' : __('Manuel') }} @if ($service->provider_ref)· {{ $service->provider_ref }}@endif · {{ __('payé le :date', ['date' => $service->order?->paid_at?->isoFormat('LL') ?? '—']) }}</p>
+                        <p class="text-xs text-slate-500">{{ $providerLabels[$service->provider] ?? $service->provider }} @if ($service->provider_ref)· {{ $service->provider_ref }}@endif · {{ __('payé le :date', ['date' => $service->order?->paid_at?->isoFormat('LL') ?? '—']) }}</p>
                     </div>
                     <p class="mt-1 text-slate-600"><a href="{{ route('console.customers.show', $service->customer) }}" class="font-medium hover:text-brand-600">{{ $service->customer->name }}</a> · {{ $service->customer->email }} @if ($service->customer->phone)· {{ $service->customer->phone }}@endif</p>
                     @if ($service->request)<p class="mt-2 whitespace-pre-line rounded bg-white px-3 py-2 text-slate-700">{{ $service->request }}</p>@endif
+                    @if ($service->error)<p class="mt-2 text-xs text-red-700">{{ $service->error }}</p>@endif
+                    @if ($service->provider === 'whm' && ! $service->account && $whm->configured())
+                        <form method="POST" action="{{ route('console.suppliers.services.provision', $service) }}" class="mt-3">@csrf
+                            <button class="inline-flex items-center gap-1.5 rounded-lg bg-night px-3 py-2 font-semibold text-white hover:bg-night-soft"><x-icon name="server" class="h-4 w-4" />{{ __('Créer le compte cPanel maintenant') }}</button>
+                        </form>
+                    @endif
                     <div class="mt-3 grid gap-3 lg:grid-cols-[1fr_auto]">
                         <form method="POST" action="{{ route('console.suppliers.services.done', $service) }}" class="flex flex-wrap items-end gap-2">@csrf
                             <input name="note" placeholder="{{ __('Message au client (facultatif)') }}" aria-label="{{ __('Message au client') }}" class="min-w-64 flex-1 rounded-lg border border-slate-300 px-3 py-2">
@@ -37,7 +44,14 @@
             <details class="mt-4 text-sm"><summary class="cursor-pointer text-slate-600">{{ __('Services récents') }}</summary>
                 <ul class="mt-2 divide-y divide-slate-100">
                     @foreach ($recent as $service)
-                        <li class="flex flex-wrap justify-between gap-2 py-1.5"><span>{{ $service->label() }} · {{ $service->customer->name }}</span><span class="text-slate-500">{{ Labels::status($service->status) }} @if ($service->expires_at)· {{ __('jusqu’au :date', ['date' => $service->expires_at->isoFormat('LL')]) }}@endif</span></li>
+                        <li class="flex flex-wrap items-center justify-between gap-2 py-1.5"><span>{{ $service->label() }} · {{ $service->customer->name }}@if ($service->account) <span class="font-mono text-xs text-slate-500">cPanel : {{ $service->account }}</span>@endif</span>
+                            <span class="flex items-center gap-2 text-slate-500">{{ $service->suspended_at ? __('Suspendu') : Labels::status($service->status) }} @if ($service->expires_at)· {{ __('jusqu’au :date', ['date' => $service->expires_at->isoFormat('LL')]) }}@endif
+                                @if ($service->provider === 'whm' && $service->account && $whm->configured())
+                                    <form method="POST" action="{{ route('console.suppliers.services.suspend', $service) }}">@csrf @method('PUT')<input type="hidden" name="suspended" value="{{ $service->suspended_at ? 0 : 1 }}">
+                                        <button class="rounded-lg border border-slate-300 px-2 py-1 text-xs font-medium hover:bg-slate-50" onclick="return confirm(@js($service->suspended_at ? __('Réactiver ce compte cPanel ?') : __('Suspendre ce compte cPanel ? Le site et les e-mails du client seront coupés.')))">{{ $service->suspended_at ? __('Réactiver') : __('Suspendre') }}</button>
+                                    </form>
+                                @endif
+                            </span></li>
                     @endforeach
                 </ul>
             </details>
@@ -124,7 +138,7 @@
                 @forelse ($plans as $plan)
                     @php($margin = $pricing->margin($plan->price, $plan->currency, $plan->cost, $plan->cost_currency))
                     <div class="flex flex-wrap items-center justify-between gap-2 py-2">
-                        <span><a href="{{ route('console.plans.edit', $plan) }}" class="font-medium hover:text-brand-600">{{ $plan->label() }}</a> <span class="text-xs text-slate-500">{{ Labels::kind($plan->kind) }} · {{ $plan->provider === 'lws' ? 'LWS' : __('Manuel') }}@if (! $plan->active) · {{ __('hors vente') }}@endif</span></span>
+                        <span><a href="{{ route('console.plans.edit', $plan) }}" class="font-medium hover:text-brand-600">{{ $plan->label() }}</a> <span class="text-xs text-slate-500">{{ Labels::kind($plan->kind) }} · {{ $providerLabels[$plan->provider] ?? $plan->provider }}@if (! $plan->active) · {{ __('hors vente') }}@endif</span></span>
                         <span class="text-right">{{ Money::format($plan->price, $plan->currency) }} <span class="text-xs text-slate-500">{{ Labels::period($plan->period) }}</span>
                             <span class="block text-xs {{ $margin !== null && $margin < 0 ? 'text-red-600' : 'text-slate-500' }}">{{ $plan->cost !== null ? __('coût :cost', ['cost' => Money::format($plan->cost, $plan->cost_currency)]) : __('coût inconnu') }}@if ($margin !== null) · {{ __('marge :margin', ['margin' => Money::format($margin, $plan->currency)]) }}@endif</span></span>
                     </div>
@@ -140,6 +154,51 @@
             <a href="{{ route('console.plans.create') }}" class="mt-3 inline-block text-sm font-medium text-brand-600 hover:underline">{{ __('Nouvelle offre') }} →</a>
         </section>
     </div>
+
+    {{-- Serveur revendeur cPanel (WHM) : comptes cPanel créés après paiement, ouverts en un clic depuis l'espace client. --}}
+    <section id="cpanel" class="mt-6 rounded-xl border border-slate-200 bg-white p-6">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 class="font-semibold">{{ __('Serveur cPanel (WHM)') }}</h2>
+            @if ($whm->configured())
+                <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">{{ __('Configuré') }}</span>
+            @else
+                <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{{ __('Non configuré : les offres cPanel attendent dans « À livrer »') }}</span>
+            @endif
+        </div>
+        <p class="mt-1 text-sm text-slate-500">{{ __('Offres « Serveur cPanel » : après paiement, un compte cPanel est créé sur ce serveur avec la formule de l’offre. Le client ouvre cPanel et son webmail en un clic depuis son espace, sans mot de passe ; le compte est suspendu à l’échéance et réactivé au renouvellement.') }}</p>
+        @error('whm')<p class="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ $message }}</p>@enderror
+        <div class="mt-4 grid gap-6 lg:grid-cols-[1fr_18rem]">
+            <form method="POST" action="{{ route('console.suppliers.whm') }}" class="space-y-4">@csrf @method('PUT')
+                <div class="grid gap-4 md:grid-cols-[1fr_7rem]">
+                    <x-field name="whm_host" :label="__('Adresse du serveur WHM')" :value="$whm->host()" placeholder="serveur.exemple.com" autocomplete="off" :hint="__('Le nom seul, sans https:// : celui de l’adresse de connexion à WHM.')" />
+                    <x-field name="whm_port" type="number" :label="__('Port')" :value="$whm->port()" min="1" max="65535" />
+                </div>
+                <div class="grid gap-4 md:grid-cols-2">
+                    <x-field name="whm_user" :label="__('Identifiant revendeur')" :value="$whm->user()" autocomplete="off" />
+                    <x-field name="whm_token" type="password" :label="__('Jeton d’API')" :hint="$whmTokenHint ? __('Jeton enregistré : :hint. Laissez vide pour le garder.', ['hint' => $whmTokenHint]) : __('WHM → Développement → Gérer les jetons d’API.')" autocomplete="new-password" />
+                </div>
+                @if ($whmTokenHint)<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="whm_token_remove" value="1"> {{ __('Supprimer le jeton enregistré') }}</label>@endif
+                <button class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500">{{ __('Enregistrer') }}</button>
+            </form>
+            <div class="rounded-xl border border-line bg-cream p-4 text-sm">
+                <p class="font-medium text-night">{{ __('Brancher le serveur') }}</p>
+                <ol class="mt-2 list-decimal space-y-1 pl-4 text-slate-600">
+                    <li>{{ __('Dans WHM, créez un jeton d’API pour le compte revendeur.') }}</li>
+                    <li>{{ __('Enregistrez ici l’adresse, l’identifiant et le jeton.') }}</li>
+                    <li>{{ __('Testez la connexion : les formules (packages) s’affichent.') }}</li>
+                    <li>{{ __('Dans Offres, choisissez « Serveur cPanel » et la formule.') }}</li>
+                </ol>
+                @if ($whm->configured())
+                    <form method="POST" action="{{ route('console.suppliers.whm.test') }}" class="mt-3">@csrf<button class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-medium hover:bg-slate-50">{{ __('Tester la connexion') }}</button></form>
+                    @php($packages = \Illuminate\Support\Facades\Cache::get('whm-packages'))
+                    @if ($packages)
+                        <p class="mt-3 text-xs font-medium uppercase tracking-wide text-slate-500">{{ __('Formules du serveur') }}</p>
+                        <ul class="mt-1 flex flex-wrap gap-1">@foreach ($packages as $package)<li class="rounded-full bg-white px-2 py-0.5 font-mono text-xs text-slate-700">{{ $package }}</li>@endforeach</ul>
+                    @endif
+                @endif
+            </div>
+        </div>
+    </section>
 
     <section class="mt-6 rounded-xl border border-slate-200 bg-white p-6">
         <div class="flex flex-wrap items-baseline justify-between gap-2">

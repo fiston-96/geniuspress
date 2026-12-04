@@ -23,6 +23,45 @@
                         @if ($service->expires_at && $service->status === 'active')<p class="text-xs text-slate-500">{{ __('Actif jusqu’au :date', ['date' => $service->expires_at->isoFormat('LL')]) }}</p>@endif
                         @if ($service->status === 'pending')<p class="text-xs text-slate-500">{{ __('Notre équipe prépare ce service : vous serez prévenu par e-mail dès qu’il est prêt.') }}</p>@endif
                         @if ($service->note)<p class="mt-1 whitespace-pre-line text-slate-600">{{ $service->note }}</p>@endif
+                        @if ($service->hasCpanel())
+                            {{-- Hébergement cPanel : ouvert en un clic, sans mot de passe. --}}
+                            <div class="mt-2 flex flex-wrap items-center gap-2">
+                                <form method="POST" action="{{ route('platform.customer.services.open', [$service, 'cpanel']) }}" target="_blank">@csrf
+                                    <button class="inline-flex items-center gap-1.5 rounded-lg bg-night px-3 py-1.5 text-sm font-semibold text-white hover:bg-night-soft"><x-icon name="server" class="h-4 w-4" />{{ __('Ouvrir cPanel') }}</button>
+                                </form>
+                                <form method="POST" action="{{ route('platform.customer.services.open', [$service, 'webmail']) }}" target="_blank">@csrf
+                                    <button class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-night hover:bg-paper"><x-icon name="mail" class="h-4 w-4" />{{ __('Webmail') }}</button>
+                                </form>
+                                @php($usage = app(\App\Platform\Suppliers\Whm\WhmAccounts::class)->usage($service))
+                                @if ($usage)<span class="text-xs text-slate-500">{{ $usage['limit'] ? __('Espace utilisé : :used Mo sur :limit Mo', ['used' => round($usage['used']), 'limit' => round($usage['limit'])]) : __('Espace utilisé : :used Mo', ['used' => round($usage['used'])]) }}</span>@endif
+                            </div>
+                            @if ($service->server_ip)
+                                <details class="mt-2 rounded-lg border border-slate-200 bg-paper/60 px-3 py-2 text-xs">
+                                    <summary class="cursor-pointer font-medium text-slate-700">{{ __('Relier :domain à cet hébergement', ['domain' => $service->domain]) }}</summary>
+                                    @if ($domainNames->contains($service->domain))
+                                        <p class="mt-2 text-slate-600">{{ __('Votre domaine est géré ici : nous dirigeons le site (@, www) et les e-mails (mail, MX) vers votre hébergement. Vos autres enregistrements sont gardés.') }}</p>
+                                        <form method="POST" action="{{ route('platform.customer.services.domain', $service) }}" class="mt-2" onsubmit="return confirm(@js(__('Diriger le site et les e-mails de ce domaine vers votre hébergement ?')))">@csrf
+                                            <button class="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Relier automatiquement') }}</button>
+                                        </form>
+                                    @else
+                                        <p class="mt-2 text-slate-600">{{ __('Ajoutez ces enregistrements dans la zone DNS du domaine, chez son gestionnaire :') }}</p>
+                                        <table class="mt-2 font-mono">
+                                            @foreach (\App\Platform\Domains\HostingDns::records($service->domain, $service->server_ip) as $record)
+                                                <tr><td class="pr-3 font-semibold">{{ $record['type'] }}</td><td class="pr-3">{{ $record['name'] }}</td><td class="break-all">{{ $record['value'] }}</td></tr>
+                                            @endforeach
+                                        </table>
+                                    @endif
+                                </details>
+                            @endif
+                        @elseif ($service->provider === 'whm' && $service->status === 'expired')
+                            <p class="mt-1 text-xs text-red-700">{{ __('Hébergement suspendu depuis l’échéance : site et e-mails coupés, vos fichiers sont gardés. Renouvelez pour le réactiver tout de suite.') }}</p>
+                            @if ($service->plan?->active)
+                                <form method="POST" action="{{ route('platform.customer.plans.buy', $service->plan) }}" class="mt-2">@csrf
+                                    <input type="hidden" name="domain" value="{{ $service->domain }}">
+                                    <button class="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Renouveler') }}</button>
+                                </form>
+                            @endif
+                        @endif
                     </li>
                 @endforeach
             </ul>

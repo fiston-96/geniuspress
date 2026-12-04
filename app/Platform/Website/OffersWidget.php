@@ -54,6 +54,16 @@ class OffersWidget extends Widget
         $ctx->rule($id, ['display' => 'flex', 'flex-direction' => 'column', 'gap' => '56px'], false, ' .gp-offers-groups');
         $ctx->rule($id, ['margin' => '0', 'font-size' => '1.6rem'], false, ' .gp-offers-group__title');
         $ctx->rule($id, ['margin' => '6px 0 22px', 'max-width' => '720px', 'color' => 'var(--gp-color-doux, #57534e)'], false, ' .gp-offers-group__intro');
+        // Recherche de nom de domaine : champ et bouton sur une ligne (empilés sur mobile), résultats en liste.
+        $ctx->rule($id, ['display' => 'flex', 'flex-wrap' => 'wrap', 'gap' => '10px', 'max-width' => '720px', 'margin' => '0 0 14px'], false, ' .gp-domain-search');
+        $ctx->rule($id, ['flex' => '1 1 260px', 'min-width' => '0', 'padding' => '12px 16px', 'font-size' => '1rem', 'border' => '1px solid var(--gp-line, rgba(15, 23, 42, .18))', 'border-radius' => '12px', 'background' => '#fff', 'color' => 'inherit'], false, ' .gp-domain-search__input');
+        $ctx->rule($id, ['list-style' => 'none', 'margin' => '0 0 26px', 'padding' => '0', 'max-width' => '720px', 'border' => '1px solid var(--gp-line, rgba(15, 23, 42, .1))', 'border-radius' => '14px', 'overflow' => 'hidden', 'background' => '#fff'], false, ' .gp-domain-search__results');
+        $ctx->rule($id, ['display' => 'flex', 'flex-wrap' => 'wrap', 'align-items' => 'center', 'justify-content' => 'space-between', 'gap' => '8px 16px', 'padding' => '12px 16px', 'border-top' => '1px solid var(--gp-line, rgba(15, 23, 42, .08))'], false, ' .gp-domain-search__results li');
+        $ctx->rule($id, ['border-top' => '0'], false, ' .gp-domain-search__results li:first-child');
+        $ctx->rule($id, ['font-weight' => '600', 'overflow-wrap' => 'anywhere'], false, ' .gp-domain-search__name');
+        $ctx->rule($id, ['display' => 'flex', 'align-items' => 'center', 'gap' => '12px', 'margin-left' => 'auto'], false, ' .gp-domain-search__side');
+        $ctx->rule($id, ['color' => 'var(--gp-color-doux, #57534e)'], false, ' .gp-domain-search__taken');
+        $ctx->rule($id, ['margin' => '0 0 26px', 'color' => '#b91c1c'], false, ' .gp-domain-search__error');
         try {
             return $this->offers($s);
         } finally {
@@ -89,14 +99,14 @@ class OffersWidget extends Widget
             return '<p class="gp-offers__empty">'.e((string) ($s['empty_text'] ?? __('Les offres arrivent très bientôt.'))).'</p>';
         }
         if (count($groups) === 1) {
-            return '<div class="gp-offers">'.implode('', reset($groups)).'</div>';
+            return (isset($groups['domains']) ? $this->searchForm() : '').'<div class="gp-offers">'.implode('', reset($groups)).'</div>';
         }
 
         $html = '<div class="gp-offers-groups">';
         foreach ($groups as $kind => $cards) {
             [$title, $intro] = $this->groupText($kind);
             $html .= '<section class="gp-offers-group" id="offres-'.e($kind).'"><h3 class="gp-offers-group__title">'.e($title).'</h3>'
-                .'<p class="gp-offers-group__intro">'.e($intro).'</p><div class="gp-offers">'.implode('', $cards).'</div></section>';
+                .'<p class="gp-offers-group__intro">'.e($intro).'</p>'.($kind === 'domains' ? $this->searchForm() : '').'<div class="gp-offers">'.implode('', $cards).'</div></section>';
         }
 
         return $html.'</div>';
@@ -160,6 +170,28 @@ class OffersWidget extends Widget
 
         return $this->card(__('Nom de domaine'), __('Votre adresse sur internet'), $this->amount($cheapest->register_price, $cheapest->currency), __('par an'),
             __('Enregistré à votre nom, branché sur votre site en un clic.'), $lines, $button, '/compte/domaines', __('dès'), null, true);
+    }
+
+    /**
+     * Recherche de disponibilité (site.js, [data-gp-domain-search]) : résultats sans quitter la page,
+     * puis achat dans l'espace client. Sans JavaScript, le formulaire mène à l'espace client.
+     */
+    private function searchForm(): string
+    {
+        $texts = [
+            'data-gp-domain-search' => route('platform.domains.search'),
+            'data-buy' => __('Acheter'),
+            'data-taken' => __('Déjà pris'),
+            'data-per-year' => __(':price par an'),
+            'data-loading' => __('Vérification…'),
+            'data-error' => __('La vérification est indisponible pour le moment. Réessayez dans quelques minutes.'),
+        ];
+        $attributes = implode(' ', array_map(fn ($key, $value) => $key.'="'.e($value).'"', array_keys($texts), $texts));
+
+        return '<form class="gp-domain-search" method="get" action="'.e(route('platform.customer.domains')).'" role="search" '.$attributes.'>'
+            .'<input class="gp-domain-search__input" name="q" required maxlength="120" autocomplete="off" spellcheck="false" placeholder="monassociation.org" aria-label="'.e(__('Nom de domaine')).'">'
+            .'<button class="gp-btn gp-btn-md" type="submit">'.e(__('Vérifier la disponibilité')).'</button>'
+            .'</form><div class="gp-domain-search__output" aria-live="polite"></div>';
     }
 
     /** Prix en HTML : symbole, grand nombre, centimes en exposant seulement s'il y en a (« $63 », « $1.30 »). */

@@ -14,9 +14,12 @@ class Plan extends Model
     public const KINDS = ['hosting', 'option', 'ai_credits', 'web_hosting', 'mail', 'storage'];
     public const PERIODS = ['month', 'year', 'once'];
 
-    /** Offres partenaires : livrées par un fournisseur (API LWS) ou par l'équipe (« manual »). */
+    /**
+     * Offres partenaires : livrées par un fournisseur (API LWS), par le serveur revendeur cPanel
+     * (« whm » : compte cPanel créé automatiquement) ou par l'équipe (« manual »).
+     */
     public const SUPPLIER_KINDS = ['web_hosting', 'mail', 'storage'];
-    public const PROVIDERS = ['lws', 'manual'];
+    public const PROVIDERS = ['lws', 'whm', 'manual'];
 
     protected function casts(): array
     {

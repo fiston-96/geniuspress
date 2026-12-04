@@ -14,6 +14,9 @@ use App\Platform\Suppliers\Lws\LwsCatalog;
 use App\Platform\Suppliers\Lws\LwsClient;
 use App\Platform\Suppliers\ServiceDesk;
 use App\Platform\Suppliers\SupplierPricing;
+use App\Platform\Suppliers\Whm\WhmAccounts;
+use App\Platform\Suppliers\Whm\WhmClient;
+use App\Platform\Suppliers\Whm\WhmException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
@@ -25,10 +28,12 @@ use Illuminate\Support\Facades\Crypt;
  */
 class SupplierController extends Controller
 {
-    public function index(LwsClient $client, SupplierPricing $pricing)
+    public function index(LwsClient $client, SupplierPricing $pricing, WhmClient $whm)
     {
         return view('platform.admin.suppliers', [
             'client' => $client,
+            'whm' => $whm,
+            'whmTokenHint' => Setting::read('platform_whm_token_hint'),
             'keyHint' => Setting::read('platform_lws_key_hint'),
             'registrar' => \App\Platform\Domains\DomainService::active(),
             'registrarOpen' => $this->registrarOpen(),
@@ -191,6 +196,77 @@ class SupplierController extends Controller
         }
 
         return back()->with('status', trans_choice('{0} Aucune extension mise à jour : réglez les taux de change.|{1} Prix conseillé appliqué à 1 extension.|[2,*] Prix conseillés appliqués à :count extensions.', $count));
+    }
+
+    /** Serveur revendeur cPanel (WHM) : adresse, port, identifiant revendeur, jeton (chiffré, jamais réaffiché). */
+    public function whm(Request $request)
+    {
+        $data = $request->validate([
+            'whm_host' => ['nullable', 'string', 'max:190', 'regex:/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/i'],
+            'whm_port' => ['nullable', 'integer', 'min:1', 'max:65535'],
+            'whm_user' => ['nullable', 'string', 'max:32', 'regex:/^[a-z][a-z0-9_-]{0,31}$/i'],
+            'whm_token' => ['nullable', 'string', 'max:200', 'regex:/^[A-Za-z0-9]+$/'],
+            'whm_token_remove' => ['sometimes', 'boolean'],
+        ], [
+            'whm_host.regex' => __('Adresse du serveur invalide : le nom seul, sans https:// ni port (ex. serveur.exemple.com).'),
+            'whm_token.regex' => __('Jeton invalide : lettres et chiffres seulement, tel que WHM l’affiche.'),
+        ]);
+        $values = [
+            'platform_whm_host' => strtolower(trim((string) ($data['whm_host'] ?? ''))) ?: null,
+            'platform_whm_port' => (int) ($data['whm_port'] ?? 0) ?: WhmClient::DEFAULT_PORT,
+            'platform_whm_user' => trim((string) ($data['whm_user'] ?? '')) ?: null,
+        ];
+        $token = trim((string) ($data['whm_token'] ?? ''));
+        if ($token !== '') {
+            $values['platform_whm_token'] = Crypt::encryptString($token);
+            $values['platform_whm_token_hint'] = '…'.substr($token, -4);
+        } elseif ($request->boolean('whm_token_remove')) {
+            $values['platform_whm_token'] = null;
+            $values['platform_whm_token_hint'] = null;
+        }
+        Setting::write($values);
+        \Illuminate\Support\Facades\Cache::forget('whm-packages');
+
+        return back()->with('status', __('Réglages du serveur cPanel enregistrés.'));
+    }
+
+    /** Essai de connexion au serveur cPanel : lecture des formules du revendeur. */
+    public function whmTest(WhmAccounts $accounts)
+    {
+        try {
+            $packages = $accounts->packages(fresh: true);
+        } catch (WhmException $e) {
+            return back()->withErrors(['whm' => $e->getMessage()]);
+        }
+
+        return back()->with('status', trans_choice('Connexion au serveur cPanel réussie : :count formule disponible.|Connexion au serveur cPanel réussie : :count formules disponibles.', count($packages), ['count' => count($packages)]));
+    }
+
+    /** Relance de la création d'un compte cPanel resté dans la file de livraison. */
+    public function provision(Service $service, ServiceDesk $desk)
+    {
+        try {
+            $desk->provisionCpanel($service);
+        } catch (WhmException $e) {
+            $service->update(['error' => mb_substr($e->getMessage(), 0, 255)]);
+
+            return back()->withErrors(['whm' => $e->getMessage()]);
+        }
+
+        return back()->with('status', __('Compte cPanel créé : le client est prévenu et peut l’ouvrir depuis son espace.'));
+    }
+
+    /** Suspension ou réactivation manuelle d'un compte cPanel. */
+    public function suspend(Request $request, Service $service, ServiceDesk $desk)
+    {
+        $suspend = $request->boolean('suspended');
+        try {
+            $desk->setSuspended($service, $suspend);
+        } catch (WhmException $e) {
+            return back()->withErrors(['whm' => $e->getMessage()]);
+        }
+
+        return back()->with('status', $suspend ? __('Compte cPanel suspendu.') : __('Compte cPanel réactivé.'));
     }
 
     public function done(Request $request, Service $service, ServiceDesk $desk)

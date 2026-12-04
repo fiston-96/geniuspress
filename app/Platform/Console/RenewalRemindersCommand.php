@@ -37,6 +37,8 @@ class RenewalRemindersCommand extends Command
             $sent += $this->remind($service, self::SERVICE_STEPS);
         }
 
+        // Comptes cPanel échus : suspendus sur le serveur avant d'être marqués expirés.
+        app(\App\Platform\Suppliers\ServiceDesk::class)->suspendExpired();
         $expired = Domain::query()->where('status', 'active')->where('expires_at', '<', now())->update(['status' => 'expired'])
             + Service::query()->where('status', 'active')->where('expires_at', '<', now())->update(['status' => 'expired']);
 
