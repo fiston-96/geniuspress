@@ -116,7 +116,8 @@ final class Parts
 
     public function menu(array $s = []): array
     {
-        return K::w('nav-menu', $s + ['align' => 'right', 'show_languages' => true, 'show_cta' => true, 'color' => 'global:texte', 'color_hover' => 'global:primary', 'font_size' => 15, 'gap' => 28, 'cta_color' => 'global:primary']);
+        // Replié derrière le bouton ☰ dès la tablette : logo, liens, langues et bouton ne tiennent pas sur une ligne de 800 px.
+        return K::w('nav-menu', $s + ['collapse' => 'tablet', 'align' => 'right', 'show_languages' => true, 'show_cta' => true, 'color' => 'global:texte', 'color_hover' => 'global:primary', 'font_size' => 15, 'gap' => 28, 'cta_color' => 'global:primary']);
     }
 
     /** Barre d'en-tête (le site l'enveloppe déjà dans <header>), collée en haut au défilement si $sticky. */
@@ -196,6 +197,34 @@ final class Parts
         return K::h($text, 'p', $s + ['font_size' => 15, 'font_weight' => '700', 'text_transform' => 'uppercase', 'letter_spacing' => '0.08em']);
     }
 
+    /**
+     * Colonnes d'un pied de page : côte à côte sur ordinateur, puis elles passent à la ligne au lieu
+     * de s'écraser (tablette) ou de toutes s'empiler (mobile). $cols : [[enfants, largeur, rôle]].
+     * Rôles : « brand » (présentation, pleine largeur sur tablette et mobile), « links » (liste de liens
+     * courts, deux par ligne sur mobile), « wide » (coordonnées, newsletter, horaires : pleine largeur sur mobile).
+     */
+    public function columns(array $cols, int $gap = 40): array
+    {
+        $rest = array_keys(array_filter($cols, fn ($c) => $c[2] !== 'brand'));
+        $links = array_keys(array_filter($cols, fn ($c) => $c[2] === 'links'));
+        $children = [];
+        foreach ($cols as $i => [$content, $width, $role]) {
+            // Tablette : deux par ligne ; la dernière d'un nombre impair prend toute la ligne.
+            $full = $role === 'brand' || (count($rest) % 2 && $i === end($rest));
+            // Mobile : les listes de liens vont par deux ; une liste seule (ou la dernière d'un nombre impair) prend toute la ligne.
+            $pair = $role === 'links' && count($links) >= 2 && ! (count($links) % 2 && $i === end($links));
+            // Sans marges propres (l'écart entre colonnes suffit) : sur mobile, une liste de deux par
+            // ligne garde la place d'un mot long (« Accompagnement »).
+            $children[] = K::col($content, $width, [
+                'width_tablet' => $full ? '100%' : '50%',
+                'width_mobile' => $pair ? '50%' : '100%',
+                'padding' => self::ZERO,
+            ]);
+        }
+
+        return K::box($children, ['direction' => 'row', 'wrap' => 'nowrap', 'wrap_tablet' => 'wrap', 'gap' => $gap, 'gap_tablet' => 32, 'gap_mobile' => 28, 'align' => 'start', 'padding' => self::ZERO]);
+    }
+
     /** Dernière ligne d'un pied de page : droits d'auteur et mentions légales. */
     public function bottom(string $color = self::WHITE, string $line = self::LINE_DARK): array
     {
@@ -229,7 +258,7 @@ final class Parts
     /** Liste d'articles (une colonne, image à côté du texte). */
     public function postList(array $s = []): array
     {
-        return $this->posts($s + ['layout' => 'list', 'columns' => null, 'columns_tablet' => null, 'columns_mobile' => null, 'style' => 'flat', 'ratio' => '4:3', 'title_size' => 24]);
+        return $this->posts($s + ['layout' => 'list', 'columns' => null, 'columns_tablet' => null, 'columns_mobile' => null, 'style' => 'flat', 'ratio' => '4:3', 'title_size' => 24, 'title_size_tablet' => 21, 'title_size_mobile' => 17]);
     }
 
     public function archiveTitle(array $s = []): array

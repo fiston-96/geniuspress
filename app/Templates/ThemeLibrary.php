@@ -42,8 +42,9 @@ final class ThemeLibrary
         $items = [];
         foreach (self::GROUPS as $type => $group) {
             foreach ($group::items($parts) as [$id, $name, $description, $build]) {
-                // Identifiants des éléments propres à chaque modèle.
-                K::reset();
+                // Identifiants des éléments propres à chaque modèle, distincts de ceux des pages
+                // des modèles de sites (c000000001…) et des autres modèles de la bibliothèque.
+                K::reset('t'.substr(md5($id), 0, 4));
                 $items[] = ['id' => $id, 'type' => $type, 'name' => $name, 'description' => $description, 'content' => ['version' => 2, 'elements' => $build()]];
             }
         }

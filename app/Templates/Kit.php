@@ -18,10 +18,18 @@ final class Kit
     /** @var array<string, array{id: int, icon: string, alt: string}> emplacements de photos utilisés */
     private static array $slots = [];
 
-    public static function reset(): void
+    /** Espace des identifiants : distinct pour chaque modèle de la bibliothèque de thème. */
+    private static string $scope = '';
+
+    /**
+     * @param  string  $scope  quelques lettres ajoutées aux identifiants, pour qu'un contenu fait à part
+     *                         (en-tête de la bibliothèque) n'ait pas ceux d'un autre (page d'un modèle)
+     */
+    public static function reset(string $scope = ''): void
     {
         self::$seq = 0;
         self::$slots = [];
+        self::$scope = $scope;
     }
 
     /** @return array<string, array{id: int, icon: string, alt: string}> */
@@ -32,7 +40,7 @@ final class Kit
 
     public static function id(string $prefix = 'e'): string
     {
-        return $prefix.str_pad(base_convert((string) ++self::$seq, 10, 36), 9, '0', STR_PAD_LEFT);
+        return $prefix.self::$scope.str_pad(base_convert((string) ++self::$seq, 10, 36), 9, '0', STR_PAD_LEFT);
     }
 
     /** Adresse d'un emplacement : la photo choisie (JPEG) si elle a été téléchargée, sinon l'illustration (SVG). */
@@ -59,12 +67,16 @@ final class Kit
     public static function section(Theme $theme, array $children, array $s = []): array
     {
         $space = $theme->space;
+        // Marges tablette et mobile tirées des marges de la section : un bandeau serré sur ordinateur
+        // (défilant, chiffres) ne devient pas plus aéré sur tablette que sur ordinateur.
+        $pad = ($s['padding'] ?? []) + ['t' => $space, 'b' => $space];
+        $scale = fn (float $k) => ['t' => (int) round($pad['t'] * $k), 'b' => (int) round($pad['b'] * $k)];
 
         return self::box(array_map([self::class, 'reveal'], array_values(array_filter($children))), $s + [
             'tag' => 'section',
             'padding' => ['t' => $space, 'r' => 20, 'b' => $space, 'l' => 20],
-            'padding_tablet' => ['t' => (int) round($space * 0.75), 'b' => (int) round($space * 0.75)],
-            'padding_mobile' => ['t' => (int) round($space * 0.6), 'b' => (int) round($space * 0.6)],
+            'padding_tablet' => $scale(0.75),
+            'padding_mobile' => $scale(0.6),
             'gap' => 48,
             'gap_mobile' => 32,
         ]);
@@ -121,18 +133,21 @@ final class Kit
     }
 
     /**
-     * Grille de cartes : $cols par rangée sur ordinateur, 2 sur tablette
-     * (si $cols ≥ 3), une seule sur mobile. Les cartes ont la même hauteur.
+     * Grille de cartes : $cols par rangée sur ordinateur ; sur tablette, deux par rangée (si
+     * $cols ≥ 3), un élément restant seul étant centré ; une seule colonne sur mobile, ou deux
+     * si $mobile = '50%' (chiffres clés, portraits d'équipe). Les cartes ont la même hauteur.
      */
-    public static function grid(array $items, int $cols, array $s = []): array
+    public static function grid(array $items, int $cols, array $s = [], ?string $mobile = null): array
     {
         $width = rtrim(rtrim(number_format(100 / $cols, 3, '.', ''), '0'), '.').'%';
-        // Sur tablette : 2 colonnes à partir de 3, sauf pour exactement 3 éléments (pas d'élément seul sur sa ligne).
-        $tablet = count(array_filter($items)) === 3 ? '33.333%' : '50%';
-        $items = array_map(function ($item, $i) use ($width, $cols, $tablet) {
+        $items = array_map(function ($item, $i) use ($width, $cols, $mobile) {
             $item['settings']['width'] = $width;
             if ($cols >= 3) {
-                $item['settings']['width_tablet'] = $tablet;
+                // Trois colonnes sur une tablette de 800 px laissent moins de 200 px au texte.
+                $item['settings']['width_tablet'] = '50%';
+            }
+            if ($mobile) {
+                $item['settings']['width_mobile'] = $mobile;
             }
             // Les cartes apparaissent en cascade (colonne par colonne) et se soulèvent au survol.
             $item['settings'] += ['entrance' => 'fade-up'] + ($cols > 1 && $i % $cols ? ['entrance_delay' => ($i % $cols) * 120] : []);
@@ -143,7 +158,8 @@ final class Kit
             return $item;
         }, $items = array_values(array_filter($items)), array_keys($items));
 
-        return self::box($items, $s + ['direction' => 'row', 'direction_mobile' => 'column', 'wrap' => 'wrap', 'gap' => 28, 'gap_mobile' => 20, 'align' => 'stretch']);
+        return self::box($items, $s + ['direction' => 'row', 'direction_mobile' => $mobile ? 'row' : 'column', 'wrap' => 'wrap', 'gap' => 28, 'gap_mobile' => 20, 'align' => 'stretch']
+            + ($cols >= 3 ? ['justify_tablet' => 'center'] : []) + ($mobile ? ['justify_mobile' => 'center'] : []));
     }
 
     // ─── Widgets ────────────────────────────────────────────────────────

@@ -141,7 +141,8 @@ final class MediaBlocks
             ! empty($d['button']) ? self::buttons($t, [[$d['button'][0], $d['button'][1], 'outline']]) : null,
         ], '36%', ['gap' => 18]);
 
-        return K::section($t, [K::row([K::col([$slider], '64%'), $side], ['gap' => 36, 'gap_tablet' => 28])],
+        // Sur tablette, la liste passe sous le diaporama : à côté, elle n'aurait que 270 px.
+        return K::section($t, [K::row([K::col([$slider], '64%'), $side], ['gap' => 36, 'gap_tablet' => 28, 'direction_tablet' => 'column'])],
             ['padding' => ['t' => 40, 'r' => 20, 'b' => 72, 'l' => 20], 'padding_mobile' => ['t' => 24, 'b' => 48]]);
     }
 

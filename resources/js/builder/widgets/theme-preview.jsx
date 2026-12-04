@@ -10,6 +10,16 @@ const JUSTIFY = { left: 'flex-start', center: 'center', right: 'flex-end' };
 const sample = () => getState().sample ?? { post: { title: t('Titre de l’article') }, posts: [], menu: [], languages: [] };
 const on = (v) => v !== false && v !== 0 && v !== '0';
 
+/**
+ * Fond du menu replié : celui choisi, sinon la couleur secondaire quand les liens sont blancs.
+ * Miroir de NavMenuWidget::panelBackground().
+ */
+function panelBackground(o) {
+    if (o.panel_bg) return o.panel_bg;
+    const color = String(o.color ?? '').toLowerCase().replace(/ /g, '');
+    return color === '#fff' || color === '#ffffff' || color.startsWith('rgba(255,255,255') ? 'global:secondary' : null;
+}
+
 /** Remplit les choix qui dépendent du site (catégories) : appelé au démarrage du builder. */
 export function setThemeData(data) {
     CATEGORY_OPTIONS.splice(1, CATEGORY_OPTIONS.length, ...(data?.categories ?? []));
@@ -240,11 +250,12 @@ export const THEME_IMPL = {
         },
         css: (o, h) => {
             h.rule(`${h.sel} .gp-menu__panel`, { 'justify-content': JUSTIFY[o.align ?? 'right'] });
-            h.rule(`${h.sel} .gp-menu__list`, { gap: o.gap !== undefined && o.gap !== null ? `${o.gap}px` : null });
+            h.rule(`${h.sel} .gp-menu__list`, { '--gp-menu-gap': o.gap !== undefined && o.gap !== null ? `${o.gap}px` : null });
             h.rule(`${h.sel} .gp-menu__list a`, { color: o.color, 'font-size': o.font_size !== undefined && o.font_size !== null ? `${o.font_size}px` : null });
             h.rule(`${h.sel} .gp-menu__list a:hover`, { color: o.color_hover });
             h.rule(`${h.sel} .gp-menu__burger`, { color: o.color });
             h.rule(`${h.sel} .gp-menu__cta`, { background: o.cta_color, 'border-color': o.cta_color });
+            h.rule(`${h.sel} .gp-menu`, { '--gp-menu-panel': panelBackground(o) });
         },
     },
     'terms-list': {

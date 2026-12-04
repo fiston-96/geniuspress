@@ -22,6 +22,20 @@ class RenderContext
     private array $embedded = [];
 
     /**
+     * Identifiants HTML déjà pris par les autres parties de la page (contenu, en-tête…) : un élément
+     * qui porte le même est renommé (Renderer::htmlId), sinon le CSS de l'un s'appliquerait à l'autre.
+     *
+     * @var array<string, true>
+     */
+    public array $taken = [];
+
+    /** @var array<string, true> identifiants HTML produits par ce rendu */
+    public array $used = [];
+
+    /** Suffixe des identifiants renommés (« h » en-tête, « f » pied de page, « p » popup). */
+    public string $scope = 'x';
+
+    /**
      * @param  array<int, Media>  $media
      * @param  int|null  $pageId  page rendue (pour les formulaires), null dans un aperçu sans page
      * @param  SiteContext|null  $site  ce que regarde le visiteur (article, archive…), pour les widgets dynamiques

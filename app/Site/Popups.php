@@ -81,7 +81,8 @@ final class Popups
      *
      * @return list<array{id: int, name: string, options: array, html: string, css: string, fonts: string[], preview: bool}>
      */
-    public static function forSite(SiteContext $site, ThemeLayouts $layouts, Renderer $renderer): array
+    /** @param  array<string, true>  $taken  identifiants HTML déjà pris par le reste de la page */
+    public static function forSite(SiteContext $site, ThemeLayouts $layouts, Renderer $renderer, array $taken = []): array
     {
         $out = [];
         foreach ($layouts->all('popup', $site, self::MAX_PER_PAGE) as $layout) {
@@ -92,7 +93,8 @@ final class Popups
                 $options = ['trigger' => 'load', 'delay' => 0, 'frequency' => 'always', 'devices' => 'all'] + $options;
             }
             $out[] = ['id' => (int) $layout->id, 'name' => $layout->name, 'options' => $options, 'preview' => $forced]
-                + $renderer->render($layout->content, null, $site, $forced ? null : 'layout:'.$layout->id);
+                + ($rendered = $renderer->render($layout->content, null, $site, $forced ? null : 'layout:'.$layout->id, $taken, 'p'));
+            $taken += array_fill_keys($rendered['ids'], true);
         }
 
         return $out;

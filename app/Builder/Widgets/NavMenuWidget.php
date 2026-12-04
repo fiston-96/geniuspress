@@ -26,6 +26,7 @@ class NavMenuWidget extends ThemeWidget
             'font_size' => 'int:8:40',
             'gap' => 'int:0:80',
             'cta_color' => 'color',
+            'panel_bg' => 'color',
         ];
     }
 
@@ -44,11 +45,13 @@ class NavMenuWidget extends ThemeWidget
         }
 
         $ctx->rule($id, ['justify-content' => ['left' => 'flex-start', 'center' => 'center', 'right' => 'flex-end'][$s['align'] ?? 'right']], false, ' .gp-menu__panel');
-        $ctx->rule($id, ['gap' => isset($s['gap']) ? $s['gap'].'px' : null], false, ' .gp-menu__list');
+        // Espace entre les liens : variable lue par site.css (le menu replié, ouvert, garde ses propres espaces).
+        $ctx->rule($id, ['--gp-menu-gap' => isset($s['gap']) ? $s['gap'].'px' : null], false, ' .gp-menu__list');
         $ctx->rule($id, ['color' => $s['color'] ?? null, 'font-size' => isset($s['font_size']) ? $s['font_size'].'px' : null], false, ' .gp-menu__list a');
         $ctx->rule($id, ['color' => $s['color_hover'] ?? null], false, ' .gp-menu__list a:hover');
         $ctx->rule($id, ['color' => $s['color'] ?? null], false, ' .gp-menu__burger');
         $ctx->rule($id, ['background' => $s['cta_color'] ?? null, 'border-color' => $s['cta_color'] ?? null], false, ' .gp-menu__cta');
+        $ctx->rule($id, ['--gp-menu-panel' => self::panelBackground($s)], false, ' .gp-menu');
 
         $current = rtrim('/'.trim(request()->path(), '/'), '/');
         $html = '<nav class="gp-menu gp-menu--collapse-'.e($s['collapse'] ?? 'mobile').'" aria-label="'.e(__('Menu principal', [], $locale)).'">'
@@ -76,5 +79,20 @@ class NavMenuWidget extends ThemeWidget
         }
 
         return $html.'</div></nav>';
+    }
+
+    /**
+     * Fond du menu replié, ouvert sous l'en-tête : celui choisi, sinon la couleur secondaire
+     * quand les liens sont blancs (en-tête sombre), sinon le blanc par défaut de site.css.
+     * Miroir de panelBackground() dans resources/js/builder/widgets/theme-preview.jsx.
+     */
+    public static function panelBackground(array $s): ?string
+    {
+        if (isset($s['panel_bg'])) {
+            return $s['panel_bg'];
+        }
+        $color = strtolower(str_replace(' ', '', (string) ($s['color'] ?? '')));
+
+        return in_array($color, ['#fff', '#ffffff'], true) || str_starts_with($color, 'rgba(255,255,255') ? 'global:secondary' : null;
     }
 }

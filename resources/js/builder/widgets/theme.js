@@ -189,6 +189,7 @@ export const THEME_WIDGETS = {
             { key: 'font_size', label: t('Taille (px)'), type: 'slider', min: 8, max: 40, tab: 'style' },
             { key: 'gap', label: t('Espace entre les liens (px)'), type: 'slider', min: 0, max: 80, default: 22, tab: 'style' },
             { key: 'cta_color', label: t('Couleur du bouton'), type: 'color', tab: 'style' },
+            { key: 'panel_bg', label: t('Fond du menu replié'), type: 'color', tab: 'style' },
         ],
     },
     'terms-list': {

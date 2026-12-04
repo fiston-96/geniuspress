@@ -16,17 +16,23 @@ class Renderer
 {
     public function __construct(private ContentSanitizer $sanitizer, private WidgetRegistry $widgets) {}
 
-    /** @return array{html: string, css: string, fonts: string[]} */
-    /** @param  string|null  $owner  document qui reçoit les formulaires (« page:12 », « layout:3 ») */
-    public function render(mixed $content, ?int $pageId = null, ?SiteContext $site = null, ?string $owner = null): array
+    /**
+     * @param  string|null  $owner  document qui reçoit les formulaires (« page:12 », « layout:3 »)
+     * @param  array<string, true>  $taken  identifiants HTML déjà pris par les autres parties de la page
+     * @param  string  $scope  suffixe des identifiants renommés (« h », « f », « p »)
+     * @return array{html: string, css: string, fonts: string[], ids: string[]}
+     */
+    public function render(mixed $content, ?int $pageId = null, ?SiteContext $site = null, ?string $owner = null, array $taken = [], string $scope = 'x'): array
     {
         $tree = $this->sanitizer->sanitize($content);
         $tree = Hooks::filter('page.content', $tree);
         $ctx = new RenderContext($this->preloadMedia($tree['elements'] ?? []), $pageId, $site, $owner);
+        $ctx->taken = $taken;
+        $ctx->scope = $scope;
 
         $html = $this->children($tree['elements'] ?? [], null, 0, $ctx);
 
-        return ['html' => $html, 'css' => $ctx->stylesheet(), 'fonts' => $ctx->fonts()];
+        return ['html' => $html, 'css' => $ctx->stylesheet(), 'fonts' => $ctx->fonts(), 'ids' => array_keys($ctx->used)];
     }
 
     /** Parcourt tous les éléments de l'arbre, conteneurs compris. */
@@ -121,11 +127,25 @@ class Renderer
     {
         if (isset($node['settings']['css_id'])) {
             $ctx->renameId($node['id'], $node['settings']['css_id']);
+            $ctx->used[$node['settings']['css_id']] = true;
 
             return e($node['settings']['css_id']);
         }
 
-        return 'gp-'.$node['id'];
+        // Même identifiant qu'un élément d'une autre partie de la page (en-tête de la bibliothèque
+        // ajouté à un site fait d'un modèle, par exemple) : renommé, avec son CSS.
+        $html = 'gp-'.$node['id'];
+        if (isset($ctx->taken[$html])) {
+            $n = 1;
+            do {
+                $alt = $html.'-'.$ctx->scope.($n++ > 1 ? $n - 1 : '');
+            } while (isset($ctx->taken[$alt]) || isset($ctx->used[$alt]));
+            $ctx->renameId($node['id'], $alt);
+            $html = $alt;
+        }
+        $ctx->used[$html] = true;
+
+        return $html;
     }
 
     private function classes(array $node, string $base): string

@@ -8,6 +8,7 @@ use App\Models\Page;
 use App\Models\Setting;
 use App\Models\User;
 use App\Site\Navigation;
+use App\Templates\ResponsiveRules;
 use App\Transfer\SiteImporter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -133,6 +134,21 @@ class TemplateCatalogTest extends TestCase
             $this->assertNotEmpty($this->zipJson($id, 'posts.json'), "{$id} : articles d’exemple");
             $this->assertCount(4, $this->zipJson($id, 'layouts.json'), "{$id} : gabarits Article et Archive, en français et en anglais");
         }
+    }
+
+    /** Tablettes et mobiles : textes, grilles, marges (défauts mesurés par scripts/responsive/audit.mjs). */
+    public function test_every_template_page_follows_the_responsive_rules(): void
+    {
+        $problems = [];
+        foreach (array_keys(require base_path('templates/catalog.php')) as $id) {
+            foreach (['pages.json', 'posts.json', 'layouts.json'] as $file) {
+                foreach ($this->zipJson($id, $file) as $doc) {
+                    $where = "{$id} {$file} {$doc['locale']}/".($doc['slug'] ?? $doc['type']);
+                    array_push($problems, ...ResponsiveRules::problems($doc['content']['elements'], $where));
+                }
+            }
+        }
+        $this->assertSame([], array_slice($problems, 0, 20), count($problems).' problème(s)');
     }
 
     public function test_a_template_installs_like_a_site_backup(): void

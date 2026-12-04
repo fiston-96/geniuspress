@@ -78,7 +78,7 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--gp-heading-font); }
    passe à la ligne entrée par entrée plutôt que mot par mot. */
 .gp-site-menu { flex-wrap: wrap; justify-content: flex-end; }
 .gp-site-menu a { white-space: nowrap; }
-@media (min-width: 961px) and (max-width: 1180px) {
+@media (min-width: 961px) and (max-width: 1280px) {
     .gp-site-header__inner { gap: 16px; }
     .gp-site-nav { gap: 12px; }
     .gp-site-menu { gap: 0; }
@@ -93,6 +93,13 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--gp-heading-font); }
     .gp-site-menu { flex-direction: column; align-items: stretch; }
     .gp-site-cta { text-align: center; }
 }
+/* Menu trop long pour sa ligne sur un écran plus large (classe posée par site.js) : replié de même. */
+.gp-site-header--fit .gp-nav-burger { display: inline-flex; }
+.gp-site-header--fit .gp-site-nav { display: none; position: absolute; left: 0; right: 0; top: 100%; background: var(--gp-header-bg); border-bottom: 1px solid var(--gp-header-line);
+    flex-direction: column; align-items: stretch; gap: 12px; padding: 12px 20px 20px; }
+.gp-site-header--fit .gp-nav-toggle:checked ~ .gp-site-nav { display: flex; }
+.gp-site-header--fit .gp-site-menu { flex-direction: column; align-items: stretch; }
+.gp-site-header--fit .gp-site-cta { text-align: center; }
 
 .gp-site-footer { background: var(--gp-secondary); color: rgba(255,255,255,.78); padding: 48px 20px 24px; margin-top: 0; }
 .gp-site-footer a { color: #ffffff; }
@@ -216,6 +223,7 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--gp-heading-font); }
 .gp-price__title { margin: 0; font-size: 1.2rem; }
 .gp-price__amount { margin: 0; display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; }
 .gp-price__value { font-size: 2.6rem; font-weight: 800; line-height: 1; }
+@media (max-width: 767px) { .gp-price__value { font-size: 2.2rem; } }
 .gp-price__currency { font-weight: 700; } .gp-price__period { opacity: .65; }
 .gp-price__desc { margin: 0; opacity: .8; }
 .gp-price__features { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -393,6 +401,8 @@ form.gp-search-form button { padding: 12px 20px; border: 0; border-radius: 10px;
 .gp-plist--list .gp-plist__item { flex-direction: row; align-items: stretch; }
 .gp-plist--list .gp-plist__media { flex: 0 0 34%; }
 .gp-plist--list .gp-plist__media img { height: 100%; }
+/* Liste sans carte : le texte ne colle pas à la vignette. */
+.gp-plist--flat.gp-plist--list .gp-plist__body { padding: 2px 0 2px 18px; }
 .gp-plist__empty { margin: 0; color: var(--gp-color-doux, #64748b); text-align: center; }
 .gp-widget.gp-posts .gp-pagination { margin-top: 36px; }
 .gp-crumbs ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 8px; color: var(--gp-color-doux, #64748b); font-size: .9rem; }
@@ -412,26 +422,59 @@ form.gp-search-form button { padding: 12px 20px; border: 0; border-radius: 10px;
 .gp-menu__list, .gp-menu__langs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; }
 .gp-menu__list a { color: inherit; text-decoration: none; font-weight: 500; }
 .gp-menu__list a:hover, .gp-menu__list a[aria-current] { color: var(--gp-primary); }
+.gp-menu__list { gap: 4px var(--gp-menu-gap, 22px); }
 .gp-menu__langs { gap: 4px; }
 .gp-menu__langs a { padding: 4px 6px; border-radius: 6px; color: inherit; text-decoration: none; font-size: .8rem; font-weight: 700; opacity: .7; }
 .gp-menu__langs a[aria-current] { opacity: 1; background: rgba(127, 127, 127, .15); }
+/* Menu replié (bouton ☰) : ouvert, il descend sous l'en-tête sur toute sa largeur au lieu de
+   s'ouvrir à côté du logo. Pendant l'ouverture, seule la boîte de premier niveau de l'en-tête
+   sert de repère : les boîtes intermédiaires (colonne, ligne) ne le positionnent plus. */
 @media (max-width: 1024px) {
     .gp-menu--collapse-tablet .gp-menu__burger { display: grid; }
     .gp-menu--collapse-tablet .gp-menu__panel { display: none; }
-    .gp-menu--collapse-tablet .gp-menu__toggle:checked ~ .gp-menu__panel { display: flex; flex-direction: column; align-items: stretch; padding: 12px 0; }
-    .gp-menu--collapse-tablet .gp-menu__toggle:checked ~ .gp-menu__panel .gp-menu__list { flex-direction: column; align-items: stretch; gap: 0; }
-    .gp-menu--collapse-tablet .gp-menu__list a { display: block; padding: 10px 0; }
+    .gp-menu--collapse-tablet:has(> .gp-menu__toggle:checked),
+    .gp-theme-header .gp-el .gp-el:has(.gp-menu--collapse-tablet > .gp-menu__toggle:checked),
+    .gp-theme-header .gp-con-inner:has(.gp-menu--collapse-tablet > .gp-menu__toggle:checked) { position: static; }
+    .gp-menu--collapse-tablet .gp-menu__toggle:checked ~ .gp-menu__panel { display: flex; position: absolute; top: 100%; left: 0; right: 0; z-index: 60;
+        flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 14px; padding: 8px 20px 20px; background: var(--gp-menu-panel, #ffffff);
+        box-shadow: 0 18px 30px -18px rgba(15,23,42,.4); max-height: calc(100vh - 96px); overflow-y: auto; text-align: left; }
+    .gp-menu--collapse-tablet .gp-menu__toggle:checked ~ .gp-menu__panel .gp-menu__list { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; }
+    .gp-menu--collapse-tablet .gp-menu__list a { display: block; padding: 12px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+    .gp-menu--collapse-tablet .gp-menu__cta { text-align: center; }
 }
 @media (max-width: 767px) {
     .gp-menu--collapse-mobile .gp-menu__burger { display: grid; }
     .gp-menu--collapse-mobile .gp-menu__panel { display: none; }
-    .gp-menu--collapse-mobile .gp-menu__toggle:checked ~ .gp-menu__panel { display: flex; flex-direction: column; align-items: stretch; padding: 12px 0; }
-    .gp-menu--collapse-mobile .gp-menu__toggle:checked ~ .gp-menu__panel .gp-menu__list { flex-direction: column; align-items: stretch; gap: 0; }
-    .gp-menu--collapse-mobile .gp-menu__list a { display: block; padding: 10px 0; }
-    .gp-plist--list .gp-plist__item { flex-direction: column; }
+    .gp-menu--collapse-mobile:has(> .gp-menu__toggle:checked),
+    .gp-theme-header .gp-el .gp-el:has(.gp-menu--collapse-mobile > .gp-menu__toggle:checked),
+    .gp-theme-header .gp-con-inner:has(.gp-menu--collapse-mobile > .gp-menu__toggle:checked) { position: static; }
+    .gp-menu--collapse-mobile .gp-menu__toggle:checked ~ .gp-menu__panel { display: flex; position: absolute; top: 100%; left: 0; right: 0; z-index: 60;
+        flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 14px; padding: 8px 20px 20px; background: var(--gp-menu-panel, #ffffff);
+        box-shadow: 0 18px 30px -18px rgba(15,23,42,.4); max-height: calc(100vh - 80px); overflow-y: auto; text-align: left; }
+    .gp-menu--collapse-mobile .gp-menu__toggle:checked ~ .gp-menu__panel .gp-menu__list { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; }
+    .gp-menu--collapse-mobile .gp-menu__list a { display: block; padding: 12px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+    .gp-menu--collapse-mobile .gp-menu__cta { text-align: center; }
+    /* Liste d'articles : vignette réduite à côté du texte plutôt qu'une grande photo par article. */
+    .gp-plist--list .gp-plist__media { flex-basis: 36%; }
+    .gp-plist--list .gp-plist__body { padding: 12px 14px; gap: 6px; }
+    .gp-plist--flat.gp-plist--list .gp-plist__body { padding: 0 0 0 14px; }
+    .gp-plist--list .gp-plist__title { font-size: clamp(1rem, 4.4vw, 1.15rem); }
+    .gp-plist--list .gp-plist__excerpt { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
     .gp-postnav { grid-template-columns: 1fr; }
     .gp-postnav__next { text-align: left; }
 }
+/* Menu trop long pour sa ligne (classe posée par site.js) : replié derrière le bouton ☰ comme ci-dessus. */
+.gp-menu--fit .gp-menu__burger { display: grid; }
+.gp-menu--fit .gp-menu__panel { display: none; }
+.gp-menu--fit:has(> .gp-menu__toggle:checked),
+.gp-theme-header .gp-el .gp-el:has(.gp-menu--fit > .gp-menu__toggle:checked),
+.gp-theme-header .gp-con-inner:has(.gp-menu--fit > .gp-menu__toggle:checked) { position: static; }
+.gp-menu--fit .gp-menu__toggle:checked ~ .gp-menu__panel { display: flex; position: absolute; top: 100%; left: 0; right: 0; z-index: 60;
+    flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 14px; padding: 8px 20px 20px; background: var(--gp-menu-panel, #ffffff);
+    box-shadow: 0 18px 30px -18px rgba(15,23,42,.4); max-height: calc(100vh - 96px); overflow-y: auto; text-align: left; }
+.gp-menu--fit .gp-menu__toggle:checked ~ .gp-menu__panel .gp-menu__list { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; }
+.gp-menu--fit .gp-menu__list a { display: block; padding: 12px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+.gp-menu--fit .gp-menu__cta { text-align: center; }
 .gp-menu__toggle:focus-visible + .gp-menu__burger { outline: 2px solid var(--gp-primary); outline-offset: 2px; border-radius: 8px; }
 
 /* ─── Widgets avancés (lot 1) ─── */

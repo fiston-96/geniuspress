@@ -151,11 +151,15 @@ final class Blocks
     /** Chiffres clés : items [[nombre, suffixe, libellé]], sur fond foncé ou de couleur. */
     public static function stats(Theme $t, array $d): array
     {
+        // Sur mobile, deux chiffres par ligne s'ils sont courts (« 12 500+ », « 96 % ») ; sinon un par ligne.
+        $longest = max(array_map(fn ($i) => mb_strlen(number_format((float) $i[0], 0, '', ' ').$i[1]), $d['items']));
+        $pairs = $longest <= 7;
         $counters = array_map(fn ($i) => K::w('counter', [
-            'number' => $i[0], 'suffix' => $i[1], 'label' => $i[2], 'number_color' => '#ffffff', 'label_color' => 'rgba(255,255,255,0.8)', 'number_size' => 52, 'number_size_mobile' => 40,
+            'number' => $i[0], 'suffix' => $i[1], 'label' => $i[2], 'number_color' => '#ffffff', 'label_color' => 'rgba(255,255,255,0.8)',
+            'number_size' => 52, 'number_size_tablet' => 46, 'number_size_mobile' => $pairs ? 34 : 40,
         ]), $d['items']);
 
-        return K::section($t, [self::title($d, 'center', true), K::grid($counters, count($counters), ['gap' => 24])], self::bg($d['bg'] ?? 'dark') + ['padding' => ['t' => 72, 'r' => 20, 'b' => 72, 'l' => 20]]);
+        return K::section($t, [self::title($d, 'center', true), K::grid($counters, count($counters), ['gap' => 24, 'gap_mobile' => 28], $pairs ? '50%' : null)], self::bg($d['bg'] ?? 'dark') + ['padding' => ['t' => 72, 'r' => 20, 'b' => 72, 'l' => 20]]);
     }
 
     /** Appel à l'action dans un grand cadre arrondi. */
@@ -194,7 +198,7 @@ final class Blocks
             // Le nom sert de texte alternatif à la photo : pas de champ « alt » pour ce widget.
         ] + array_diff_key(K::photoFields($i[2], 'user-round', $i[0]), ['alt' => 1])), $d['items']);
 
-        return K::section($t, [self::title($d), K::grid($cards, min(4, count($cards)))], self::bg($d['bg'] ?? 'white'));
+        return K::section($t, [self::title($d), K::grid($cards, min(4, count($cards)), [], '50%')], self::bg($d['bg'] ?? 'white'));
     }
 
     /** Tarifs : items [[titre, prix, devise, période, description, [avantages], bouton, mis en avant?, étiquette?]]. */
@@ -269,7 +273,7 @@ final class Blocks
         $items = [];
         foreach (array_values($d['items']) as $n => $i) {
             $items[] = K::box([
-                K::h((string) ($n + 1), 'p', ['font_size' => 44, 'font_weight' => '800', 'color' => 'global:accent', 'line_height' => '1']),
+                K::h((string) ($n + 1), 'p', ['font_size' => 44, 'font_size_mobile' => 36, 'font_weight' => '800', 'color' => 'global:accent', 'line_height' => '1']),
                 K::h($i[0], 'h3', ['font_size' => 21]),
                 K::p($i[1], ['color' => 'global:doux']),
             ], ['gap' => 10, 'border_style' => 'solid', 'border_width' => ['t' => 3, 'r' => 0, 'b' => 0, 'l' => 0], 'border_color' => 'global:primary', 'padding' => ['t' => 24, 'r' => 4, 'b' => 8, 'l' => 0]]);
@@ -351,6 +355,9 @@ final class Blocks
             'source' => $d['source'] ?? 'latest',
             'count' => $d['count'] ?? 3,
             'columns' => $d['cols'] ?? 3,
+            // Sur tablette, 3 articles sur 2 colonnes en laissent un seul sur sa ligne : trois colonnes plus serrées.
+            'columns_tablet' => ($d['cols'] ?? 3) === 3 && ($d['count'] ?? 3) % 2 ? 3 : null,
+            'title_size_tablet' => ($d['cols'] ?? 3) === 3 && ($d['count'] ?? 3) % 2 ? 18 : null,
             'style' => $style,
             'accent' => 'global:primary',
             'more_text' => $d['more'] ?? null,

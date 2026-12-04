@@ -3121,5 +3121,6 @@
     "Diriger le site et les e-mails de ce domaine vers votre hébergement ?": "Point this domain’s site and e-mails to your hosting?",
     "Relier automatiquement": "Connect automatically",
     "Ajoutez ces enregistrements dans la zone DNS du domaine, chez son gestionnaire :": "Add these records to the domain’s DNS zone, with its provider:",
-    "Hébergement suspendu depuis l’échéance : site et e-mails coupés, vos fichiers sont gardés. Renouvelez pour le réactiver tout de suite.": "Hosting suspended since it expired: site and e-mails are cut off, your files are kept. Renew to reactivate it right away."
+    "Hébergement suspendu depuis l’échéance : site et e-mails coupés, vos fichiers sont gardés. Renouvelez pour le réactiver tout de suite.": "Hosting suspended since it expired: site and e-mails are cut off, your files are kept. Renew to reactivate it right away.",
+    "Fond du menu replié": "Collapsed menu background"
 }

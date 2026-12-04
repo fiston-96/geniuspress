@@ -21,9 +21,10 @@ final class Headers
 
             ['header-centered', $T('En-tête centré', 'Centered header'), $T('Logo au centre, menu en dessous : élégant pour une marque ou un média.', 'Centered logo with the menu below: elegant for a brand or a magazine.'), fn () => [
                 $p->bar([$p->inner([
-                    $p->logo(['height' => 56, 'height_mobile' => 40, 'align' => 'center', 'font_size' => 26]),
-                    $p->menu(['align' => 'center', 'show_cta' => false, 'gap' => 32, 'cta_color' => null]),
-                ], ['gap' => 14, 'align' => 'center'])], $line + ['padding' => $p->pad(22)], false),
+                    $p->logo(['height' => 56, 'height_mobile' => 40, 'align' => 'center', 'align_mobile' => 'left', 'font_size' => 26, 'font_size_mobile' => 20]),
+                    // Le menu a toute la largeur sous le logo : replié seulement sur mobile, sur la ligne du logo.
+                    $p->menu(['collapse' => 'mobile', 'align' => 'center', 'show_cta' => false, 'gap' => 32, 'cta_color' => null]),
+                ], ['gap' => 14, 'align' => 'center', 'direction_mobile' => 'row', 'justify_mobile' => 'between'])], $line + ['padding' => $p->pad(22), 'padding_mobile' => ['t' => 12, 'b' => 12]], false),
             ]],
 
             ['header-topbar', $T('En-tête avec barre d’infos', 'Header with info bar'), $T('Téléphone, e-mail et réseaux au-dessus du menu : idéal pour une entreprise ou une ONG.', 'Phone, email and social links above the menu: ideal for a business or an NGO.'), fn () => [
@@ -79,11 +80,12 @@ final class Headers
                     $p->group([
                         K::w('icon-box', [
                             'icon' => 'lucide:phone', 'title' => $T('Appelez-nous', 'Call us'), 'text' => '<p><a href="tel:&#43;000000000000" rel="noopener noreferrer">&#43;000 000 000 000</a></p>', 'position' => 'left', 'title_tag' => 'p',
-                            'icon_size' => 18, 'icon_color' => '#ffffff', 'icon_bg_color' => 'global:primary', 'icon_shape' => 'circle', 'icon_box' => 42,
+                            'icon_size' => 18, 'icon_color' => '#ffffff', 'icon_bg_color' => 'global:primary', 'icon_shape' => 'circle', 'icon_box' => 12,
                             'title_size' => 13, 'title_color' => 'global:doux', 'text_color' => 'global:secondary', 'hide_tablet' => true,
                         ]),
                         $p->button($T('Demander un devis', 'Get a quote'), '/contact', 'accent', ['size' => 'md']),
-                    ], ['direction' => 'row', 'align' => 'center', 'gap' => 24, 'hide_mobile' => true]),
+                    // Largeur de son contenu : sans elle, le menu qui remplit la ligne écrase le numéro et le bouton.
+                    ], ['width' => 'auto', 'direction' => 'row', 'align' => 'center', 'gap' => 24, 'hide_mobile' => true]),
                 ])], $line + ['padding' => $p->pad(16)]),
             ]],
 
@@ -101,7 +103,7 @@ final class Headers
                     $p->group([
                         K::w('icon-list', ['items' => [['icon' => 'lucide:phone', 'text' => '+000 000 000 000'], ['icon' => 'lucide:clock', 'text' => $T('Lun – ven : 8 h – 18 h', 'Mon – Fri: 8am – 6pm')], ['icon' => 'lucide:map-pin', 'text' => $T('Votre adresse, Ville', 'Your address, City')]], 'layout' => 'horizontal', 'icon_color' => 'global:primary', 'icon_size' => 16, 'text_color' => 'global:texte', 'gap' => 24, 'hide_tablet' => true]),
                         $p->button($T('Nous contacter', 'Contact us'), '/contact', 'primary', ['size' => 'md']),
-                    ], ['direction' => 'row', 'align' => 'center', 'gap' => 28, 'hide_mobile' => true]),
+                    ], ['width' => 'auto', 'direction' => 'row', 'align' => 'center', 'gap' => 28, 'hide_mobile' => true]),
                 ])], ['background_color' => '#ffffff', 'padding' => $p->pad(18)]),
                 $p->bar([$p->row([
                     $p->menu(['align' => 'left', 'show_cta' => false, 'color' => '#ffffff', 'color_hover' => 'global:accent', 'cta_color' => null, 'gap' => 32]),

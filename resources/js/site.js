@@ -438,8 +438,11 @@ const fitMenus = () => {
         const items = [...list.children].filter((li) => li.offsetParent !== null);
         // Replié par la largeur de l'écran (liens masqués) : rien à faire.
         if (items.length < 2) return;
-        const rows = new Set(items.map((li) => Math.round(li.getBoundingClientRect().top))).size;
-        if (rows > 1 || (box && box.scrollWidth > box.clientWidth + 1)) root.classList.add(cls);
+        // Liens, langues et bouton sont centrés sur une même ligne : un centre décalé = une deuxième ligne.
+        const parts = [...items, ...(box ? [...box.children].filter((el) => el.offsetParent !== null && !['INPUT', 'LABEL'].includes(el.tagName) && el.getBoundingClientRect().height > 0) : [])];
+        const centers = parts.map((el) => { const r = el.getBoundingClientRect(); return (r.top + r.bottom) / 2; });
+        const wrapped = Math.max(...centers) - Math.min(...centers) > 6;
+        if (wrapped || (box && box.scrollWidth > box.clientWidth + 1)) root.classList.add(cls);
     });
 };
 if (menusToFit.length) {

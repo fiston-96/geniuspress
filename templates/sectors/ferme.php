@@ -89,7 +89,7 @@ return [
                     ['recycle', $T('Sol vivant', 'Living soil'), $T('Compost de la ferme et couverts végétaux toute l’année.', 'Farm-made compost and cover crops all year round.')],
                 ]]),
                 B::stats($theme, ['bg' => 'primary', 'items' => [
-                    [3, $T('e génération', 'rd generation'), $T('d’agriculteurs', 'of farmers')],
+                    [3, $T('e', 'rd'), $T('génération d’agriculteurs', 'generation of farmers')],
                     [$lang === 'fr' ? 42 : 104, '', $T('hectares cultivés', 'acres farmed')],
                     [45, '', $T('variétés de légumes', 'vegetable varieties')],
                     [300, '', $T('paniers chaque semaine', 'boxes every week')],

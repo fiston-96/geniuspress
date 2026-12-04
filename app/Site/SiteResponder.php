@@ -25,10 +25,13 @@ final class SiteResponder
     public function viewData(SiteContext $site): array
     {
         $main = $this->main($site);
+        // Chaque partie de la page garde des identifiants HTML distincts de ceux des précédentes.
+        $taken = array_fill_keys($main['ids'] ?? [], true);
         $parts = [];
-        foreach (['header', 'footer'] as $type) {
+        foreach (['header' => 'h', 'footer' => 'f'] as $type => $scope) {
             $layout = $this->layouts->find($type, $site);
-            $parts[$type] = $layout ? $this->renderer->render($layout->content, null, $site, 'layout:'.$layout->id) : null;
+            $parts[$type] = $layout ? $this->renderer->render($layout->content, null, $site, 'layout:'.$layout->id, $taken, $scope) : null;
+            $taken += array_fill_keys($parts[$type]['ids'] ?? [], true);
         }
 
         return [
@@ -38,7 +41,7 @@ final class SiteResponder
             'themeHeader' => $parts['header'],
             'themeFooter' => $parts['footer'],
             // Popups du thème (App\Site\Popups) : rendues ici, ouvertes par le script du site.
-            'themePopups' => Popups::forSite($site, $this->layouts, $this->renderer),
+            'themePopups' => Popups::forSite($site, $this->layouts, $this->renderer, $taken),
             'settings' => Setting::publicValues(),
             'preview' => $site->preview,
         ];

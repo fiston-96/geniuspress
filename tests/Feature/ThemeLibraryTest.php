@@ -9,6 +9,7 @@ use App\Models\Post;
 use App\Models\Setting;
 use App\Models\User;
 use App\Support\TrustedCertificates;
+use App\Templates\ResponsiveRules;
 use App\Templates\ThemeLibrary;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -44,6 +45,61 @@ class ThemeLibraryTest extends TestCase
                 $this->assertSame($this->sorted($item['content']), $this->sorted($sanitizer->sanitize($item['content'])), "{$lang} {$item['id']} : aucun réglage perdu.");
             }
         }
+    }
+
+    public function test_every_template_follows_the_responsive_rules_and_has_its_own_ids(): void
+    {
+        foreach (['fr', 'en'] as $lang) {
+            $seen = [];
+            foreach (ThemeLibrary::all($lang) as $item) {
+                $this->assertSame([], ResponsiveRules::problems($item['content']['elements'], "{$lang} {$item['id']}"));
+                // Identifiants propres à chaque modèle : un en-tête et un pied de page de la bibliothèque, ou un
+                // en-tête et une page faite d'un modèle de site (c000000001…), n'ont jamais le même.
+                foreach ($this->nodeIds($item['content']['elements']) as $id) {
+                    $this->assertArrayNotHasKey($id, $seen, "{$lang} {$item['id']} : identifiant {$id} déjà pris par ".($seen[$id] ?? ''));
+                    $this->assertDoesNotMatchRegularExpression('/^[a-z]0/', $id, 'Pas les identifiants des modèles de sites.');
+                    $seen[$id] = $item['id'];
+                }
+            }
+        }
+    }
+
+    /** @return list<string> */
+    private function nodeIds(array $nodes): array
+    {
+        $ids = [];
+        foreach ($nodes as $node) {
+            $ids[] = $node['id'];
+            $ids = array_merge($ids, $this->nodeIds($node['children'] ?? []));
+        }
+
+        return $ids;
+    }
+
+    public function test_header_and_footer_never_share_an_element_id_with_the_page(): void
+    {
+        // Même identifiant dans la page, l'en-tête et le pied de page (gabarits faits ailleurs, puis réunis).
+        $box = fn (string $color, string $text) => ['version' => 2, 'elements' => [[
+            'id' => 'commun001', 'type' => 'container', 'settings' => ['background_color' => $color],
+            'children' => [['id' => 'titre0001', 'type' => 'heading', 'settings' => ['text' => $text, 'font_size' => 30]]],
+        ]]];
+        Page::create(['title' => 'Accueil', 'slug' => 'accueil', 'is_home' => true, 'status' => 'published', 'locale' => 'fr', 'content' => $box('#111111', 'Page')]);
+        foreach (['header' => '#222222', 'footer' => '#333333'] as $type => $color) {
+            Layout::create(['type' => $type, 'name' => $type, 'status' => 'published', 'priority' => 1,
+                'conditions' => [['mode' => 'include', 'target' => 'all']], 'content' => $box($color, $type)]);
+        }
+
+        $html = $this->get('/')->assertOk()->getContent();
+        preg_match_all('/\sid="([^"]+)"/', $html, $m);
+        $this->assertSame([], array_keys(array_filter(array_count_values($m[1]), fn ($n) => $n > 1)), 'Aucun identifiant en double.');
+        foreach (['gp-commun001', 'gp-commun001-h', 'gp-commun001-f', 'gp-titre0001-h'] as $id) {
+            $this->assertContains($id, $m[1]);
+        }
+        // Le CSS de chaque partie suit son élément : celui de l'en-tête ne touche plus la page.
+        $this->assertMatchesRegularExpression('/#gp-commun001\{[^}]*#111111/i', $html);
+        $this->assertMatchesRegularExpression('/#gp-commun001-h\{[^}]*#222222/i', $html);
+        $this->assertMatchesRegularExpression('/#gp-commun001-f\{[^}]*#333333/i', $html);
+        $this->assertDoesNotMatchRegularExpression('/#gp-commun001\{[^}]*#(222222|333333)/i', $html);
     }
 
     /** Contenu aux clés triées (le sanitizer peut réordonner les réglages sans rien perdre). */

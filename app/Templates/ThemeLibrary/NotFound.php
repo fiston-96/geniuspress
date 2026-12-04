@@ -79,7 +79,7 @@ final class NotFound
                     ]),
                     $p->inner([K::grid(array_map(fn ($c) => $p->card([K::w('icon-box', [
                         'icon' => $c[0], 'title' => $c[1], 'text' => '<p>'.$c[2].'</p>', 'link' => $c[3], 'link_text' => $T('Y aller', 'Go'), 'title_tag' => 'h3', 'align' => 'left',
-                        'icon_size' => 24, 'icon_color' => 'global:primary', 'icon_bg_color' => 'global:clair', 'icon_shape' => 'rounded', 'icon_box' => 56, 'title_size' => 20,
+                        'icon_size' => 24, 'icon_color' => 'global:primary', 'icon_bg_color' => 'global:clair', 'icon_shape' => 'rounded', 'icon_box' => 16, 'title_size' => 20,
                     ])]), [
                         ['lucide:house', $T('Accueil', 'Home'), $T('Repartir du début.', 'Start again from the beginning.'), '/'],
                         ['lucide:briefcase', $T('Services', 'Services'), $T('Ce que nous faisons.', 'What we do.'), '/services'],
