@@ -67,7 +67,7 @@ class WidgetLibraryTest extends TestCase
         $this->assertStringContainsString('aria-hidden="true"', $out['html']);
         $tab = $this->render([['id' => 'icon000002', 'type' => 'icon', 'settings' => ['icon' => 'lucide:eye', 'link' => '/demo', 'label' => 'Voir la démo', 'new_tab' => true]]]);
         $this->assertStringContainsString('<a href="/demo" aria-label="Voir la démo" title="Voir la démo" target="_blank" rel="noopener noreferrer">', $tab['html']);
-        $this->assertStringContainsString('#gp-icon000001 .gp-icon-wrap{color:#ffffff;background:var(--gp-primary);padding:16px}', $out['css']);
+        $this->assertStringContainsString('#gp-icon000001 .gp-icon-wrap{color:#ffffff;background:var(--gp-primary);padding:calc(16 * var(--gp-u, 1px))}', $out['css']);
     }
 
     public function test_list_settings_are_validated_item_by_item(): void
@@ -129,7 +129,7 @@ class WidgetLibraryTest extends TestCase
         $this->assertStringContainsString('https://maps.google.com/maps?q=Goma%2C%20RDC&amp;z=13&amp;output=embed', $html);
         $this->assertMatchesRegularExpression('/data-gp-countdown="[^"]+"/', $html);
 
-        $this->assertStringContainsString('#gp-gall000001 .gp-gallery__grid{grid-template-columns:repeat(2, minmax(0, 1fr));gap:12px}', $out['css']);
+        $this->assertStringContainsString('#gp-gall000001 .gp-gallery__grid{grid-template-columns:repeat(2, minmax(0, 1fr));gap:calc(12 * var(--gp-u, 1px))}', $out['css']);
         $this->assertMatchesRegularExpression('/@media \(max-width: 767px\) \{.*#gp-gall000001 \.gp-gallery__grid\{grid-template-columns:repeat\(1, minmax\(0, 1fr\)\)\}/s', $out['css']);
     }
 

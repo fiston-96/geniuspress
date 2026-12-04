@@ -69,7 +69,34 @@ export function at(s, key, device) {
 }
 
 /** Largeur d'écran (px) à laquelle la taille réglée pour l'ordinateur est atteinte (RenderContext::FLUID_WIDE). */
-export const FLUID_WIDE = 1440;
+export const FLUID_WIDE = 1920;
+
+/** Propriétés dont la valeur en px réglée pour l'ordinateur suit l'écran (RenderContext::FIT). */
+const FIT = new Set([
+    'font-size', 'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+    'margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+    'gap', 'row-gap', 'column-gap', 'min-height', 'height', 'width', 'max-width',
+]);
+
+const fitNumber = (v) => String(Number(v.toFixed(3)));
+
+/**
+ * Proportions de l'ordinateur sur les portables (RenderContext::fit) : une valeur en px devient
+ * « V × --gp-u » (1 px à 1920 px de large, 0,8 px à 1280 px et moins, voir site.css).
+ */
+export function fit(property, value) {
+    if (!FIT.has(property)) return value;
+    const tokens = String(value).trim().split(' ');
+    if (!tokens.every((t) => t === '0' || /^-?\d*\.?\d+px$/.test(t))) return value;
+    if (property === 'font-size') {
+        const v = parseFloat(value);
+        return tokens.length === 1 && v > 16 ? `max(16px, calc(${fitNumber(v)} * var(--gp-u, 1px)))` : value;
+    }
+    return tokens.map((t) => {
+        const v = parseFloat(t);
+        return Math.abs(v) > 8 ? `calc(${fitNumber(v)} * var(--gp-u, 1px))` : t;
+    }).join(' ');
+}
 
 /**
  * Taille de texte fluide entre deux appareils (RenderContext::fluid) : la taille glisse de celle
@@ -102,7 +129,7 @@ export class Sheet {
     add(device, selector, props) {
         const body = Object.entries(props)
             .filter(([, v]) => !empty(v))
-            .map(([k, v]) => `${k}:${cssValue(v)}`)
+            .map(([k, v]) => `${k}:${cssValue(device === 'desktop' ? fit(k, v) : v)}`)
             .join(';');
         if (body && this.css[device]) this.css[device].push(`${selector}{${body}}`);
     }

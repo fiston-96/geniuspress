@@ -88,7 +88,7 @@ class BuilderStudioTest extends TestCase
         $css = $out['css'];
         $this->assertStringContainsString('#gp-hero000001 > .gp-shape--bottom{color:var(--gp-primary)}', $css);
         $this->assertStringContainsString('#gp-hero000001 > .gp-shape--bottom svg{transform:translateX(-50%) rotateY(180deg)}', $css);
-        $this->assertStringContainsString('#gp-hero000001 > .gp-shape--bottom svg{height:120px}', $css);
+        $this->assertStringContainsString('#gp-hero000001 > .gp-shape--bottom svg{height:calc(120 * var(--gp-u, 1px))}', $css);
         $this->assertMatchesRegularExpression('/@media \(max-width: 767px\) \{.*#gp-hero000001 > \.gp-shape--bottom svg\{height:40px\}/s', $css);
         $this->assertStringContainsString('#gp-hero000002 > .gp-shape--top{z-index:2}', $css);
     }

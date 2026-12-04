@@ -77,6 +77,11 @@ class RenderContext
         if (! $props || ! isset($this->css[$device])) {
             return;
         }
+        if ($device === 'desktop') {
+            foreach ($props as $k => $v) {
+                $props[$k] = self::fit($k, (string) $v);
+            }
+        }
         $body = implode(';', array_map(fn ($k, $v) => $k.':'.self::value((string) $v), array_keys($props), $props));
         $this->css[$device][] = "#gp-{$id}{$suffix}{{$body}}";
     }
@@ -103,8 +108,53 @@ class RenderContext
         }
     }
 
-    /** Largeur d'écran (px) à laquelle la taille réglée pour l'ordinateur est atteinte. */
-    public const FLUID_WIDE = 1440;
+    /** Largeur d'écran (px) à laquelle la taille réglée pour l'ordinateur est atteinte (écran de 24 pouces). */
+    public const FLUID_WIDE = 1920;
+
+    /** Propriétés dont la valeur en px réglée pour l'ordinateur suit l'écran (voir fit()). */
+    public const FIT = [
+        'font-size', 'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+        'margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+        'gap', 'row-gap', 'column-gap', 'min-height', 'height', 'width', 'max-width',
+    ];
+
+    /**
+     * Proportions de l'ordinateur sur les portables : les tailles réglées pour l'ordinateur sont
+     * pensées pour un écran de 1920 px (24 pouces) ; un portable de 14 ou 15,6 pouces affiche
+     * 1280 à 1536 px, et les mêmes px y paraissent énormes. Une valeur en px devient
+     * « V × --gp-u », l'unité fluide de site.css (1 px à 1920 px de large, 0,8 px à 1280 px et
+     * moins), comme un zoom. Le texte ne descend pas sous 16 px ; les petites valeurs (8 px et
+     * moins : bordures, petits écarts) ne bougent pas. Sans site.css, --gp-u vaut 1 px.
+     * Miroir de fit() dans resources/js/builder/style.js.
+     */
+    public static function fit(string $property, string $value): string
+    {
+        if (! in_array($property, self::FIT, true)) {
+            return $value;
+        }
+        $tokens = explode(' ', trim($value));
+        foreach ($tokens as $t) {
+            if ($t !== '0' && ! preg_match('/^-?\d*\.?\d+px$/', $t)) {
+                return $value;
+            }
+        }
+        if ($property === 'font-size') {
+            $v = (float) $value;
+
+            return count($tokens) === 1 && $v > 16 ? 'max(16px, calc('.self::number($v).' * var(--gp-u, 1px)))' : $value;
+        }
+
+        return implode(' ', array_map(function (string $t) {
+            $v = (float) $t;
+
+            return abs($v) > 8 ? 'calc('.self::number($v).' * var(--gp-u, 1px))' : $t;
+        }, $tokens));
+    }
+
+    private static function number(float $v): string
+    {
+        return rtrim(rtrim(number_format($v, 3, '.', ''), '0'), '.');
+    }
 
     /**
      * Taille de texte fluide : quand une taille est réglée pour deux appareils (ordinateur et

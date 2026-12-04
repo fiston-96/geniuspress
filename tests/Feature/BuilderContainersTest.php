@@ -159,7 +159,7 @@ class BuilderContainersTest extends TestCase
         $css = $out['css'];
         $this->assertStringContainsString('#accueil{background-color:var(--gp-primary)', $css, 'Couleur globale et ancre.');
         $this->assertStringContainsString('#accueil:hover{background-color:#000000}', $css);
-        $this->assertStringContainsString('#accueil > .gp-con-inner{flex-direction:row;gap:30px;max-width:1140px}', $css);
+        $this->assertStringContainsString('#accueil > .gp-con-inner{flex-direction:row;gap:calc(30 * var(--gp-u, 1px));max-width:calc(1140 * var(--gp-u, 1px))}', $css);
         $this->assertStringContainsString('#gp-left000001{flex:0 1 calc(25% - 15px);width:auto}', $css, 'L’espace est réparti entre les colonnes.');
         $this->assertMatchesRegularExpression('/@media \(max-width: 1024px\) \{\n#accueil\{padding-top:10px\}/', $css);
         $this->assertMatchesRegularExpression('/@media \(max-width: 767px\) \{[^}]*#accueil > \.gp-con-inner\{flex-direction:column\}/', $css);

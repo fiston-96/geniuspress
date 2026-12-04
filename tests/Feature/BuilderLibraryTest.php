@@ -118,10 +118,10 @@ class BuilderLibraryTest extends TestCase
         $this->assertArrayNotHasKey('hover', $t['links']);
 
         $css = GlobalStyles::css(['typography' => $t]);
-        $this->assertStringContainsString('h1{font-size:clamp(36px, calc(36px + 28 * (100vw - 767px) / 673), 64px);font-weight:800;letter-spacing:-0.02em}', $css);
+        $this->assertStringContainsString('h1{font-size:clamp(36px, calc(36px + 28 * (100vw - 767px) / 1153), 64px);font-weight:800;letter-spacing:-0.02em}', $css);
         $this->assertStringContainsString('a{color:var(--gp-accent);text-decoration:none}a:hover{text-decoration:underline}', $css);
         $this->assertStringContainsString('.gp-btn{border-radius:999px;text-transform:uppercase;letter-spacing:.04em}', $css);
-        $this->assertStringContainsString('.gp-btn-md{padding:12px 24px;font-size:15px}', $css);
+        $this->assertStringContainsString('.gp-btn-md{padding:calc(12 * var(--gp-u, 1px)) calc(24 * var(--gp-u, 1px));font-size:15px}', $css);
         $this->assertStringContainsString('@media (max-width: 767px){h3{font-size:30px}}', $css);
         $this->assertSame('', GlobalStyles::css([]));
 
@@ -131,9 +131,9 @@ class BuilderLibraryTest extends TestCase
             'locales' => ['fr'], 'default_locale' => 'fr', 'typography' => ['h2' => ['size' => 44, 'weight' => '700']],
         ])->assertSessionHasNoErrors();
         $this->assertSame(['h2' => ['size' => 44, 'weight' => '700']], Setting::read('typography'));
-        $this->assertStringContainsString('h2{font-size:44px;font-weight:700}', DesignTokens::css(Setting::publicValues()));
+        $this->assertStringContainsString('h2{font-size:max(16px, calc(44 * var(--gp-u, 1px)));font-weight:700}', DesignTokens::css(Setting::publicValues()));
         Page::create(['title' => 'Accueil', 'slug' => 'accueil', 'is_home' => true, 'status' => 'published']);
-        $this->get('/')->assertSee('h2{font-size:44px;font-weight:700}', false);
+        $this->get('/')->assertSee('h2{font-size:max(16px, calc(44 * var(--gp-u, 1px)));font-weight:700}', false);
         $this->get(route('admin.settings.edit'))->assertOk()->assertSee('name="typography[h2][size]" value="44"', false);
     }
 }

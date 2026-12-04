@@ -74,7 +74,8 @@ final class GlobalStyles
         $rule = function (string $selector, array $props) use (&$rules) {
             $props = array_filter($props, fn ($v) => $v !== null && $v !== '');
             if ($props) {
-                $rules[] = $selector.'{'.implode(';', array_map(fn ($k, $v) => $k.':'.RenderContext::value((string) $v), array_keys($props), $props)).'}';
+                // Proportions de l'ordinateur sur les portables, comme les réglages des éléments.
+                $rules[] = $selector.'{'.implode(';', array_map(fn ($k, $v) => $k.':'.RenderContext::fit($k, RenderContext::value((string) $v)), array_keys($props), $props)).'}';
             }
         };
 
