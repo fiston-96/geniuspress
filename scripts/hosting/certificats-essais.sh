@@ -68,7 +68,7 @@ server {
     ssl_certificate_key $cert/privkey.pem;
     root $APP/public;
     index index.php;
-    client_max_body_size 20m;
+    client_max_body_size 32m;
     charset utf-8;
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy strict-origin-when-cross-origin always;

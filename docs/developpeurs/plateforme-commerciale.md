@@ -294,7 +294,7 @@ elle est servie **à la racine de son propre sous-domaine** (ex. `https://consol
 
        root /var/www/geniuspress/public;
        index index.php;
-       client_max_body_size 20m;
+       client_max_body_size 32m;
        charset utf-8;
 
        add_header X-Content-Type-Options nosniff always;
