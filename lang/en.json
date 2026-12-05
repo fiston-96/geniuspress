@@ -3313,5 +3313,17 @@
     "{1} Site prolongé d’un jour.|[2,*] Site prolongé de :count jours.": "{1} Site extended by one day.|[2,*] Site extended by :count days.",
     "{1} reste 1 jour|[2,*] reste :count jours": "{1} 1 day left|[2,*] :count days left",
     "{1} + 1 compte sans limite|[2,*] + :count comptes sans limite": "{1} + 1 account without limit|[2,*] + :count accounts without limit",
-    "L’assistant IA est inclus dans les offres payantes. Choisissez une offre pour l’utiliser.": "The AI assistant is included in the paid plans. Choose a plan to use it."
+    "L’assistant IA est inclus dans les offres payantes. Choisissez une offre pour l’utiliser.": "The AI assistant is included in the paid plans. Choose a plan to use it.",
+    "Démonstration du glisser-déposer": "Drag-and-drop demo",
+    "Coopérative du lac": "Lakeside Cooperative",
+    "Ajouter le bloc « :name »": "Add the “:name” block",
+    "Couleur :color": "Color :color",
+    "Bienvenue à la :name": "Welcome to :name",
+    "Nous accompagnons les familles du quartier : santé, école et petits métiers.": "We support local families: health, school and small trades.",
+    "Nous soutenir": "Support us",
+    "Glissez un bloc": "Drag a block",
+    "Blocs": "Blocks",
+    "Glissez un bloc ici, ou cliquez dessus à gauche.": "Drag a block here, or click it on the left.",
+    "À vous d’essayer": "Your turn to try",
+    "Revoir la démonstration": "Watch the demo again"
 }

@@ -132,11 +132,11 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
                 ]), 4, ['gap' => 32, 'gap_mobile' => 16, 'direction_mobile' => 'row']),
             ], ['background_color' => $creme, 'gap' => 64]),
 
-            // 3 bis. Le builder lui-même : vraie capture de l'éditeur (cette page, en cours de modification).
+            // 3 bis. Le builder lui-même : démonstration du glisser-déposer, que le visiteur peut essayer.
             K::section($theme, [
                 $intro($t('L’éditeur visuel', 'The visual editor'), $t('Vous voyez la page telle qu’elle sera publiée', 'You see the page exactly as it will be published'),
-                    $t('Cliquez sur un élément de la page et réglez-le à gauche : textes, couleurs, tailles, marges, animations. Cette page d’accueil a été construite avec ce même éditeur.', 'Click any element on the page and adjust it on the left: text, colors, sizes, spacing, animations. This very home page was built with the same editor.')),
-                S::builderShot($lang, ['entrance' => 'fade-up', 'entrance_duration' => 900]),
+                    $t('Glissez un bloc dans la page, cliquez dessus et réglez-le : textes, couleurs, tailles, marges, animations. Essayez ci-dessous, puis créez votre site avec le même éditeur.', 'Drag a block onto the page, click it and adjust it: text, colors, sizes, spacing, animations. Try it below, then build your website with the same editor.')),
+                K::w('platform-builder-demo', ['site_name' => $t('Coopérative du lac', 'Lakeside Cooperative'), 'try_url' => '/compte/inscription']),
                 K::grid(array_map(fn ($p) => K::box([
                     K::w('icon', ['icon' => 'lucide:'.$p[0], 'shape' => 'rounded', 'size' => 20, 'box' => 11, 'color' => 'global:primary', 'bg_color' => '#ffffff', 'align' => 'left']),
                     K::h($p[1], 'h3', ['font_size' => 21, 'font_weight' => '400', 'line_height' => '1.3', 'color' => $encre, 'margin' => ['t' => 4, 'r' => 0, 'b' => 0, 'l' => 0]]),

@@ -41,6 +41,9 @@ class PlatformServiceProvider extends ServiceProvider
             if (config('geniuspress.platform.enabled') && ! $registry->has(Website\OffersWidget::TYPE)) {
                 $registry->register(new Website\OffersWidget);
             }
+            if (config('geniuspress.platform.enabled') && ! $registry->has(Website\BuilderDemoWidget::TYPE)) {
+                $registry->register(new Website\BuilderDemoWidget);
+            }
         });
     }
 

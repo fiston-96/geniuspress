@@ -136,18 +136,6 @@ final class Showcase
         return self::window([self::browserBar(), self::shot($id, self::catalog()[$id], $lang)], $s);
     }
 
-    /**
-     * Capture de l'éditeur (dist/website/captures/builder.jpg, builder-en.jpg pour l'anglais) dans
-     * une fenêtre de navigateur ouverte sur l'administration.
-     */
-    public static function builderShot(string $lang, array $s = []): array
-    {
-        $slot = 'capture-builder'.($lang === 'fr' ? '' : '-'.$lang);
-        $alt = $lang === 'fr' ? 'Le builder GeniusPress : réglages du titre à gauche, page modifiée à droite' : 'The GeniusPress builder: heading settings on the left, the page being edited on the right';
-
-        return self::window([self::browserBar(self::$host.'/admin'), K::photo($slot, 'layout-template', $alt, ['border_radius' => 0])], $s);
-    }
-
     /** Cadre de fenêtre : coins arrondis, filet chaud, ombre douce. */
     private static function window(array $children, array $s = []): array
     {
