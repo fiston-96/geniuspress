@@ -34,6 +34,8 @@ class OffersWidget extends Widget
         return [
             // Types d'offres affichés, séparés par des virgules (hosting, web_hosting, mail, storage, ai_credits, option).
             'kinds' => 'string:120',
+            // « offers » : offres rangées par catégorie ; « domains » : recherche de domaine et prix par extension.
+            'part' => 'enum:offers,domains',
             'show_domains' => 'bool',
             'button_text' => 'string:60',
             'empty_text' => 'string:200',
@@ -64,8 +66,12 @@ class OffersWidget extends Widget
         $ctx->rule($id, ['display' => 'flex', 'align-items' => 'center', 'gap' => '12px', 'margin-left' => 'auto'], false, ' .gp-domain-search__side');
         $ctx->rule($id, ['color' => 'var(--gp-color-doux, #57534e)'], false, ' .gp-domain-search__taken');
         $ctx->rule($id, ['margin' => '0 0 26px', 'color' => '#b91c1c'], false, ' .gp-domain-search__error');
+        // Dans le bandeau de recherche de domaine : champ et résultats sur toute la largeur.
+        $ctx->rule($id, ['max-width' => 'none', 'margin' => '0'], false, ' .gp-domainfinder .gp-domain-search');
+        $ctx->rule($id, ['max-width' => 'none', 'margin' => '14px 0 0'], false, ' .gp-domainfinder .gp-domain-search__results');
+        $ctx->rule($id, ['margin' => '14px 0 0'], false, ' .gp-domainfinder .gp-domain-search__error');
         try {
-            return $this->offers($s);
+            return ($s['part'] ?? 'offers') === 'domains' ? $this->domainFinder() : $this->offers($s);
         } finally {
             app()->setLocale($previous);
         }
@@ -80,7 +86,10 @@ class OffersWidget extends Widget
         // Une catégorie par type d'offre, dans l'ordre demandé ; les domaines après le site GeniusPress.
         $groups = [];
         foreach ($kinds as $kind) {
-            $cards = $plans->where('kind', $kind)->map(fn (Plan $plan) => $this->planCard($plan, $button))->values()->all();
+            $group = $plans->where('kind', $kind)->values();
+            // Trois offres ou plus : celle du milieu est mise en avant (bandeau foncé).
+            $featured = $group->count() >= 3 ? intdiv($group->count() - 1, 2) : -1;
+            $cards = $group->map(fn (Plan $plan, int $i) => $this->planCard($plan, $button, $i === $featured))->all();
             // Site GeniusPress gratuit (sites sans limite) : en tête de sa catégorie.
             if ($kind === 'hosting' && config('hosting.enabled') && config('hosting.unlimited')) {
                 array_unshift($cards, $this->freeCard());
@@ -141,7 +150,7 @@ class OffersWidget extends Widget
             ], __('Créer mon site'), '/compte/inscription');
     }
 
-    private function planCard(Plan $plan, string $button): string
+    private function planCard(Plan $plan, string $button, bool $featured = false): string
     {
         $features = $plan->featureList();
         if ($plan->trial_days > 0) {
@@ -156,7 +165,7 @@ class OffersWidget extends Widget
             ? __('soit :amount par mois', ['amount' => Money::short((int) round($plan->price / 12), $plan->currency)]) : null;
 
         return $this->card(Labels::kind($plan->kind), $plan->label(), $this->amount($plan->price, $plan->currency), $plan->periodLabel(),
-            $plan->summary(), $features, $button, '/compte/offres#'.$plan->kind, null, $note, true);
+            $plan->summary(), $features, $button, '/compte/offres#'.$plan->kind, null, $note, true, $featured);
     }
 
     private function domainsCard(string $button): ?string
@@ -170,6 +179,27 @@ class OffersWidget extends Widget
 
         return $this->card(__('Nom de domaine'), __('Votre adresse sur internet'), $this->amount($cheapest->register_price, $cheapest->currency), __('par an'),
             __('Enregistré à votre nom, branché sur votre site en un clic.'), $lines, $button, '/compte/domaines', __('dès'), null, true);
+    }
+
+    /**
+     * Bandeau « Trouvez votre nom de domaine » : recherche de disponibilité puis prix de chaque
+     * extension. Rien n'est affiché tant qu'aucune extension n'a de prix (vente non ouverte).
+     */
+    private function domainFinder(): string
+    {
+        $tlds = TldPrice::query()->where('active', true)->orderBy('register_price')->limit(9)->get();
+        if ($tlds->isEmpty()) {
+            return '';
+        }
+        $prices = $tlds->map(fn (TldPrice $tld) => '<li><span class="gp-domainfinder__tld">.'.e($tld->tld).'</span>'
+            .'<span class="gp-domainfinder__price">'.e(Money::short($tld->register_price, $tld->currency)).'</span></li>')->implode('');
+
+        return '<div class="gp-domainfinder" id="domaine">'
+            .'<p class="gp-domainfinder__title">'.e(__('Trouvez votre nom de domaine.')).'</p>'
+            .$this->searchForm()
+            .'<p class="gp-domainfinder__label">'.e(__('Prix des domaines, par an')).'</p>'
+            .'<ul class="gp-domainfinder__prices">'.$prices.'</ul>'
+            .'</div>';
     }
 
     /**
@@ -211,15 +241,18 @@ class OffersWidget extends Widget
      *
      * @param  list<string>  $features
      */
-    private function card(string $badge, string $title, string $price, string $period, string $summary, array $features, string $button, string $url, ?string $prefix = null, ?string $note = null, bool $typeBadge = false): string
+    private function card(string $badge, string $title, string $price, string $period, string $summary, array $features, string $button, string $url, ?string $prefix = null, ?string $note = null, bool $typeBadge = false, bool $featured = false): string
     {
-        $html = '<div class="gp-price gp-offers__card">';
-        $html .= '<p class="gp-offers__kind'.($typeBadge ? ' gp-offers__kind--type' : '').'">'.e($badge).'</p>';
-        $html .= '<h3 class="gp-price__title">'.e($title).'</h3>';
+        // En-tête en bandeau (nom de l'offre, type), puis prix, description, avantages ligne à ligne et bouton pleine largeur.
+        $html = '<div class="gp-price gp-offers__card'.($featured ? ' is-featured' : '').'">';
+        $html .= '<div class="gp-offers__head"><h3 class="gp-price__title">'.e($title).'</h3>'
+            .'<p class="gp-offers__kind'.($typeBadge ? ' gp-offers__kind--type' : '').'">'.e($badge).'</p>'
+            .($featured ? '<span class="gp-offers__flag">'.e(__('Recommandé')).'</span>' : '').'</div>';
+        $html .= '<div class="gp-offers__body">';
         $html .= '<div class="gp-offers__pricing">'
             .($prefix ? '<span class="gp-price__from">'.e($prefix).'</span>' : '')
-            .'<p class="gp-price__amount">'.$price.'</p>'
-            .'<p class="gp-price__period">'.e($period).($note ? '<span class="gp-price__note">'.e($note).'</span>' : '').'</p>'
+            .'<p class="gp-price__amount">'.$price.'<span class="gp-price__period">'.e($period).'</span></p>'
+            .($note ? '<span class="gp-price__note">'.e($note).'</span>' : '')
             .'</div>';
         if ($summary !== '') {
             $html .= '<p class="gp-price__desc">'.e($summary).'</p>';
@@ -232,7 +265,7 @@ class OffersWidget extends Widget
             $html .= '</ul>';
         }
 
-        return $html.'<a class="gp-btn gp-btn-md gp-price__btn" href="'.e($url).'">'.e($button).'</a></div>';
+        return $html.'<a class="gp-btn gp-btn-md gp-price__btn" href="'.e($url).'">'.e($button).Icons::svg('lucide:arrow-right').'</a></div></div>';
     }
 
     /** Ordre des types tel qu'indiqué dans le réglage « kinds » (valeurs vérifiées contre Plan::KINDS). */

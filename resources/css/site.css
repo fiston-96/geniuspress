@@ -236,20 +236,49 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--gp-heading-font); }
 .gp-offers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 24px; align-items: stretch; }
 @media (max-width: 1100px) { .gp-offers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .gp-offers { grid-template-columns: 1fr; } }
-.gp-offers__kind { margin: 0; font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--gp-price-accent); }
-.gp-offers__card .gp-price__features { flex: 1 1 auto; }
-/* Prix des offres : symbole discret, grand nombre dans la police des titres, centimes en exposant,
-   période et équivalent mensuel en dessous (« $63 / par an · soit $5.25 par mois »). */
-.gp-offers-group .gp-offers__kind--type { display: none; }
-.gp-offers__pricing { align-self: stretch; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px 0 16px; border-top: 1px solid var(--gp-line, rgba(15, 23, 42, .08)); border-bottom: 1px solid var(--gp-line, rgba(15, 23, 42, .08)); }
-.gp-offers__card .gp-price__amount { display: flex; align-items: flex-start; gap: 2px; flex-wrap: nowrap; line-height: 1; color: var(--gp-color-titres, inherit); }
-.gp-offers__card .gp-price__value { font-family: var(--gp-heading-font, inherit); font-size: 2.75rem; font-weight: 700; letter-spacing: -.03em; line-height: .95; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
+/* Cartes d'offres de la vitrine : bandeau d'en-tête (nom, type), prix en grand, avantages ligne à ligne,
+   bouton pleine largeur ; l'offre du milieu d'une catégorie a un bandeau foncé. */
+.gp-price.gp-offers__card { align-items: stretch; gap: 0; padding: 0; overflow: hidden; border-radius: 16px; box-shadow: 0 18px 40px -34px rgba(28, 25, 23, .45); }
+.gp-offers__head { position: relative; padding: 22px 24px 18px; background: color-mix(in srgb, var(--gp-price-accent) 7%, #fff); border-bottom: 1px solid var(--gp-line, rgba(15, 23, 42, .08)); }
+.gp-offers__head .gp-price__title { margin: 0; padding-right: 92px; font-size: 1.35rem; line-height: 1.2; color: var(--gp-color-titres, inherit); }
+.gp-offers__kind { margin: 4px 0 0; font-size: .7rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--gp-price-accent); }
+.gp-offers__flag { position: absolute; top: 18px; right: 18px; padding: 3px 10px; border-radius: 999px; background: var(--gp-accent, #c9a227); color: var(--gp-secondary, #1c1917); font-size: .72rem; font-weight: 700; white-space: nowrap; }
+.gp-offers__card.is-featured { border: 1px solid var(--gp-secondary, #1c1917); box-shadow: 0 24px 50px -28px rgba(28, 25, 23, .55); }
+.gp-offers__card.is-featured .gp-offers__head { background: var(--gp-secondary, #1c1917); border-bottom-color: var(--gp-secondary, #1c1917); }
+.gp-offers__card.is-featured .gp-price__title { color: #fff; }
+.gp-offers__card.is-featured .gp-offers__kind { color: var(--gp-accent, #e5c76b); }
+.gp-offers__body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 16px; padding: 22px 24px 24px; }
+.gp-offers__card .gp-price__features { flex: 1 1 auto; gap: 0; }
+.gp-offers__card .gp-price__features li { padding: 9px 0; border-bottom: 1px solid var(--gp-line, rgba(15, 23, 42, .08)); font-size: .93rem; line-height: 1.45; }
+.gp-offers__card .gp-price__features li:first-child { border-top: 1px solid var(--gp-line, rgba(15, 23, 42, .08)); }
+.gp-offers-group .gp-offers__kind--type { display: block; }
+/* Prix : symbole discret, grand nombre dans la police des titres, centimes en exposant, période à droite. */
+.gp-offers__pricing { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.gp-offers__card .gp-price__amount { display: flex; align-items: flex-start; gap: 2px; flex-wrap: wrap; line-height: 1; color: var(--gp-color-titres, inherit); }
+.gp-offers__card .gp-price__value { font-family: var(--gp-heading-font, inherit); font-size: 2.6rem; font-weight: 700; letter-spacing: -.03em; line-height: .95; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
 .gp-offers__card .gp-price__symbol { font-size: 1.15rem; font-weight: 600; margin-top: .3em; opacity: .7; }
 .gp-offers__card .gp-price__value + .gp-price__symbol { margin-left: .25em; }
 .gp-offers__card .gp-price__cents { font-family: var(--gp-heading-font, inherit); font-size: 1.15rem; font-weight: 700; margin-top: .2em; }
-.gp-offers__card .gp-price__from { font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; opacity: .6; }
-.gp-offers__card .gp-price__period { margin: 0; font-size: .9rem; opacity: .65; }
-.gp-offers__card .gp-price__note { display: block; margin-top: 2px; font-size: .82rem; color: var(--gp-price-accent); opacity: 1; font-weight: 600; }
+.gp-offers__card .gp-price__from { font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; opacity: .6; }
+.gp-offers__card .gp-price__period { align-self: flex-end; margin: 0 0 .15em .5em; font-size: .95rem; font-weight: 500; opacity: .65; }
+.gp-offers__card .gp-price__note { display: block; font-size: .82rem; color: var(--gp-price-accent); font-weight: 600; }
+.gp-offers__card .gp-price__desc { font-size: .95rem; line-height: 1.55; }
+.gp-offers__card .gp-price__btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+.gp-offers__card .gp-price__btn .gp-ico { width: 16px; height: 16px; }
+/* Recherche de nom de domaine en bandeau, puis prix de chaque extension (vitrine, widget « platform-offers », part=domains). */
+.gp-domainfinder { padding: 28px 32px 0; border: 1px solid var(--gp-line, rgba(15, 23, 42, .1)); border-radius: 18px; background: #fff; box-shadow: 0 24px 50px -32px rgba(28, 25, 23, .4); overflow: hidden; }
+.gp-domainfinder__title { margin: 0 0 16px; font-family: var(--gp-heading-font, inherit); font-size: 1.55rem; line-height: 1.2; color: var(--gp-color-titres, inherit); }
+.gp-domainfinder__label { margin: 20px 0 0; font-size: .74rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--gp-color-doux, #57534e); }
+.gp-domainfinder__prices { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); margin: 12px -32px 0; padding: 0; list-style: none; border-top: 1px solid var(--gp-line, rgba(15, 23, 42, .08)); }
+.gp-domainfinder__prices li { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 8px; border-right: 1px solid var(--gp-line, rgba(15, 23, 42, .08)); }
+.gp-domainfinder__prices li:last-child { border-right: 0; }
+.gp-domainfinder__tld { font-family: var(--gp-heading-font, inherit); font-size: 1.2rem; font-weight: 700; color: var(--gp-secondary, #1c1917); }
+.gp-domainfinder__price { font-size: .85rem; color: var(--gp-color-doux, #57534e); white-space: nowrap; }
+@media (max-width: 767px) {
+    .gp-domainfinder { padding: 22px 18px 0; }
+    .gp-domainfinder__prices { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 12px -18px 0; }
+    .gp-domainfinder__prices li { border-bottom: 1px solid var(--gp-line, rgba(15, 23, 42, .08)); }
+}
 .gp-offers__empty { margin: 0; text-align: center; color: var(--gp-color-doux, #57534e); }
 .gp-price__features .is-out { opacity: .45; } .gp-price__features .is-out .gp-ico { color: inherit; }
 .gp-price__btn { margin-top: auto; background: var(--gp-price-accent); border-color: var(--gp-price-accent); }

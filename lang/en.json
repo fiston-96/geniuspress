@@ -3210,5 +3210,8 @@
     "Installer sur mon hébergement cPanel": "Install on my cPanel hosting",
     "Installer mon site GeniusPress ici": "Install my GeniusPress site here",
     "Votre site est installé sur :domain": "Your site is installed on :domain",
-    "Administration : :url/admin. Pour vous connecter, ouvrez la page de l’installation dans votre espace, ou utilisez « Mot de passe oublié » avec l’adresse :email.": "Administration: :url/admin. To log in, open the installation page in your account, or use “Forgot password” with the address :email."
+    "Administration : :url/admin. Pour vous connecter, ouvrez la page de l’installation dans votre espace, ou utilisez « Mot de passe oublié » avec l’adresse :email.": "Administration: :url/admin. To log in, open the installation page in your account, or use “Forgot password” with the address :email.",
+    "Recommandé": "Recommended",
+    "Trouvez votre nom de domaine.": "Find your domain name.",
+    "Prix des domaines, par an": "Domain prices, per year"
 }

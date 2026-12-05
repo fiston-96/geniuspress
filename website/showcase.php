@@ -471,56 +471,169 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
         ],
     ];
 
-    // ─── Hébergement : GeniusPress hébergeur (offres et prix en direct depuis la console) ───
+    // ─── Hébergement : présentation en bandeaux (héros, recherche de domaine, atouts numérotés,
+    // offres en direct depuis la console, parcours de commande, questions), comme les hébergeurs locaux ───
+    $offers = \App\Platform\Website\OffersWidget::TYPE;
+    $check = fn (array $items, string $color = 'global:primary', ?string $text = null) => K::w('icon-list', array_filter([
+        'items' => array_map(fn ($b) => ['icon' => 'lucide:check', 'text' => $b], $items), 'icon_color' => $color, 'icon_size' => 18, 'gap' => 12, 'text_color' => $text,
+    ]));
+    // Atout numéroté : « 01 », titre, texte.
+    $point = fn (string $n, string $title, string $text) => K::box([
+        K::h($n, 'p', ['font_size' => 15, 'font_family' => 'global:body', 'font_weight' => '700', 'letter_spacing' => '0.08em', 'color' => 'global:primary']),
+        K::h($title, 'h3', ['font_size' => 26, 'font_size_mobile' => 22, 'font_weight' => '400', 'line_height' => '1.25', 'color' => $encre]),
+        K::p('<p>'.$text.'</p>', ['font_size' => 16, 'line_height' => '1.7', 'color' => $doux]),
+    ], ['gap' => 10, 'padding' => ['t' => 26, 'r' => 0, 'b' => 8, 'l' => 0], 'border_style' => 'solid', 'border_width' => ['t' => 1, 'r' => 0, 'b' => 0, 'l' => 0], 'border_color' => $bord]);
+    // Catégorie d'hébergement : numéro, titre, texte, liens vers les offres.
+    $kind = fn (string $n, string $title, string $text, array $links) => $card([
+        K::h($n, 'p', ['font_size' => 15, 'font_family' => 'global:body', 'font_weight' => '700', 'letter_spacing' => '0.08em', 'color' => 'global:primary']),
+        K::h($title, 'h3', ['font_size' => 23, 'font_weight' => '400', 'line_height' => '1.25', 'color' => $encre]),
+        K::p('<p>'.$text.'</p>', ['font_size' => 15, 'line_height' => '1.65', 'color' => $doux]),
+        K::w('icon-list', ['items' => array_map(fn ($l) => ['icon' => 'lucide:arrow-right', 'text' => $l[0], 'url' => $l[1]], $links), 'icon_color' => 'global:primary', 'icon_size' => 16, 'gap' => 8, 'text_color' => $encre]),
+    ], ['gap' => 12, 'padding' => ['t' => 28, 'r' => 26, 'b' => 28, 'l' => 26]]);
+
     $pages['hosting'] = [
         'title' => $t('Hébergement', 'Hosting'),
-        'meta_title' => $t('Hébergement, domaines et mail pro · GeniusPress', 'Hosting, domains and business email · GeniusPress'),
+        'meta_title' => $t('Hébergement web, noms de domaine et mail pro · GeniusPress', 'Web hosting, domain names and business email · GeniusPress'),
         'meta_description' => $t(
-            'GeniusPress héberge votre site, où que vous soyez : site gratuit sur un sous-domaine, nom de domaine à votre nom, hébergement web, mail pro et stockage en ligne, payables en ligne dans votre devise.',
-            'GeniusPress hosts your website, wherever you are: a free site on a subdomain, a domain name in your name, web hosting, business email and online storage, payable online in your currency.'
+            'Hébergement web, site GeniusPress, nom de domaine à votre nom et adresses e-mail professionnelles : des offres claires, payées en ligne dans votre devise, Mobile Money compris.',
+            'Web hosting, GeniusPress website, a domain name in your name and professional email addresses: clear plans, paid online in your currency, Mobile Money included.'
         ),
         'elements' => [
-            $pageHead($t('GeniusPress est désormais hébergeur', 'GeniusPress is now a hosting provider'),
-                $t('Votre site, votre domaine, vos e-mails : au même endroit', 'Your website, your domain, your email: all in one place'),
-                $t('Créez votre site gratuitement sur votre adresse geniuspress.site, puis passez à votre propre nom de domaine, à des adresses e-mail professionnelles et à de l’espace de stockage. Tout se commande et se paie en ligne depuis votre espace client, dans votre devise.',
-                    'Build your website for free on your geniuspress.site address, then move to your own domain name, professional email addresses and storage space. Everything is ordered and paid online from your account, in your currency.')),
+            // 1. Héros : promesse, deux boutons, trois assurances ; aperçu d'un site en ligne ; puis la recherche de domaine.
             K::section($theme, [
-                $intro($t('Nos offres', 'Our offers'), $t('Des prix clairs, sans surprise', 'Clear prices, no surprises')),
-                K::w(\App\Platform\Website\OffersWidget::TYPE, [
-                    'kinds' => 'hosting,web_hosting,mail,storage', 'show_domains' => true,
-                    'button_text' => $t('Commander', 'Order'),
+                K::row([
+                    K::col([
+                        K::p($t('<p><a href="/">Accueil</a>  /  Hébergement</p>', '<p><a href="/en">Home</a>  /  Hosting</p>'), ['font_size' => 14, 'color' => $doux]),
+                        K::h($t('Hébergement web pour votre organisation. Une maison solide pour votre site.', 'Web hosting for your organization. A solid home for your website.'), 'h1', [
+                            'font_size' => 54, 'font_size_tablet' => 46, 'font_size_mobile' => 36, 'font_weight' => '400', 'line_height' => '1.08', 'letter_spacing' => '-0.02em', 'color' => $encre]),
+                        K::p($t(
+                            '<p>Du premier site de votre association à la plateforme d’une grande organisation, choisissez l’hébergement qui vous ressemble. Comparez nos offres annuelles, trouvez votre nom de domaine et payez en ligne, dans votre devise.</p>',
+                            '<p>From your association’s first website to a large organization’s platform, choose the hosting that fits you. Compare our annual plans, find your domain name and pay online, in your currency.</p>'
+                        ), ['font_size' => 19, 'font_size_mobile' => 17, 'line_height' => '1.7', 'color' => $doux]),
+                        K::buttons([
+                            K::btn($theme, $t('Comparer les offres →', 'Compare the plans →'), '#offres'),
+                            K::btn($theme, $t('Découvrir les détails ↓', 'Explore the details ↓'), '#details', 'outline'),
+                        ]),
+                        K::w('icon-list', ['items' => array_map(fn ($b) => ['icon' => 'lucide:check', 'text' => $b], [
+                            $t('Mobile Money ou carte', 'Mobile Money or card'),
+                            $t('Activé dès le paiement', 'Active once paid'),
+                            $t('Assistance FR et EN', 'Support in FR and EN'),
+                        ]), 'layout' => 'horizontal', 'icon_color' => 'global:primary', 'icon_size' => 16, 'gap' => 14, 'text_color' => $doux]),
+                    ], '58%', ['gap' => 22]),
+                    K::col([S::screen('ong-horizon', $lang)], '42%', ['hide_mobile' => true]),
+                ], ['gap' => 56, 'gap_tablet' => 32, 'align' => 'center', 'content_width' => 'boxed', 'max_width' => 1180]),
+                K::box([K::w($offers, ['part' => 'domains'])], ['content_width' => 'boxed', 'max_width' => 1180, 'padding' => $zero]),
+            ], ['background_color' => $creme, 'gap' => 56, 'gap_mobile' => 36, 'padding' => ['t' => 56, 'r' => 20, 'b' => 72, 'l' => 20], 'padding_mobile' => ['t' => 36, 'b' => 48]]),
+
+            // 2. Pourquoi nous : quatre atouts numérotés, puis la liste de ce qui est compris.
+            K::section($theme, [
+                K::row([
+                    K::col([
+                        K::eyebrow($t('Proche de vous. Des solutions concrètes.', 'Close to you. Practical solutions.'), ['font_size' => 13, 'color' => 'global:primary', 'font_family' => 'global:body']),
+                        K::h($t('Pourquoi héberger votre site chez GeniusPress ?', 'Why host your website with GeniusPress?'), 'h2', [
+                            'font_size' => 46, 'font_size_tablet' => 40, 'font_size_mobile' => 31, 'font_weight' => '400', 'line_height' => '1.14', 'letter_spacing' => '-0.015em', 'color' => $encre]),
+                    ], '45%', ['gap' => 16]),
+                    K::col([K::p($t(
+                        '<p>GeniusPress réunit au même endroit tout ce dont votre organisation a besoin pour exister en ligne : le site, le nom de domaine, les adresses e-mail et l’hébergement. Un seul espace client, un seul interlocuteur, des paiements que vous pouvez faire depuis votre téléphone.</p>',
+                        '<p>GeniusPress brings together everything your organization needs to exist online: the website, the domain name, the email addresses and the hosting. One account, one point of contact, payments you can make from your phone.</p>'
+                    ), ['font_size' => 18, 'line_height' => '1.75', 'color' => $doux])], '55%'),
+                ], ['gap' => 56, 'gap_tablet' => 28, 'align' => 'end', 'content_width' => 'boxed', 'max_width' => 1180]),
+                K::grid([
+                    $point('01', $t('Un hébergement fiable', 'Reliable hosting'), $t(
+                        'Certificat HTTPS gratuit, sauvegardes automatiques chaque jour, protection contre les intrusions et panneau cPanel pour gérer vos fichiers, bases de données et e-mails.',
+                        'Free HTTPS certificate, automatic daily backups, intrusion protection and a cPanel control panel to manage your files, databases and email.')),
+                    $point('02', $t('Payé comme vous le souhaitez', 'Paid the way you want'), $t(
+                        'Mobile Money ou carte bancaire, dans la devise de votre pays. Votre hébergement est activé dès que le paiement est confirmé, sans attendre une vérification à la main.',
+                        'Mobile Money or bank card, in your country’s currency. Your hosting is activated as soon as the payment is confirmed, with no manual check to wait for.')),
+                    $point('03', $t('Site, domaine et e-mails au même endroit', 'Website, domain and email in one place'), $t(
+                        'Créez votre site avec l’éditeur visuel, les modèles par secteur et l’assistant IA. Votre domaine et vos adresses e-mail sont reliés automatiquement, sans toucher aux réglages DNS.',
+                        'Build your website with the visual editor, sector templates and the AI assistant. Your domain and email addresses are connected automatically, without touching DNS settings.')),
+                    $point('04', $t('Installation et déménagement sans histoires', 'Hassle-free setup and moves'), $t(
+                        'Votre site GeniusPress s’installe sur votre hébergement en un clic, et l’ancien contenu est mis de côté, jamais supprimé. Vous suivez chaque étape depuis votre espace.',
+                        'Your GeniusPress website installs on your hosting in one click, and the old content is set aside, never deleted. You follow every step from your account.')),
+                ], 2, ['gap' => 36, 'gap_tablet' => 28, 'content_width' => 'boxed', 'max_width' => 1180]),
+                K::row([
+                    K::col([$check([
+                        $t('Certificat HTTPS gratuit sur chaque site', 'Free HTTPS certificate on every website'),
+                        $t('Sauvegardes automatiques chaque jour', 'Automatic daily backups'),
+                        $t('Panneau cPanel ouvert en un clic, sans mot de passe', 'cPanel opened in one click, no password'),
+                        $t('Adresses e-mail à votre nom de domaine', 'Email addresses on your domain name'),
+                    ])], '50%'),
+                    K::col([$check([
+                        $t('PHP, MySQL, WordPress et GeniusPress', 'PHP, MySQL, WordPress and GeniusPress'),
+                        $t('Paiement en ligne, Mobile Money compris', 'Online payment, Mobile Money included'),
+                        $t('Rappels avant chaque échéance', 'Reminders before each renewal'),
+                        $t('Assistance en français et en anglais', 'Support in French and English'),
+                    ])], '50%'),
+                ], ['gap' => 32, 'content_width' => 'boxed', 'max_width' => 1180, 'padding' => ['t' => 8, 'r' => 0, 'b' => 0, 'l' => 0]]),
+            ], ['css_id' => 'details', 'gap' => 48, 'gap_mobile' => 32, 'padding' => ['t' => 96, 'r' => 20, 'b' => 88, 'l' => 20], 'padding_mobile' => ['t' => 64, 'b' => 56]]),
+
+            // 3. Les offres, lues en direct depuis la console (prix, contenu), rangées par catégorie.
+            K::section($theme, [
+                K::box([
+                    K::h($t('Des offres claires pour votre site, vos e-mails et votre domaine.', 'Clear plans for your website, your email and your domain.'), 'h2', [
+                        'font_size' => 44, 'font_size_tablet' => 38, 'font_size_mobile' => 30, 'font_weight' => '400', 'line_height' => '1.15', 'letter_spacing' => '-0.015em', 'color' => $encre]),
+                    K::p($t(
+                        '<p>Comparez les offres publiées. Le nom de domaine se commande à part ; le total de la première année s’affiche avant le paiement, dans votre devise.</p>',
+                        '<p>Compare the published plans. The domain name is ordered separately; the first-year total is shown before payment, in your currency.</p>'
+                    ), ['font_size' => 17, 'line_height' => '1.7', 'color' => $doux]),
+                ], ['gap' => 14, 'content_width' => 'boxed', 'max_width' => 1180, 'padding' => $zero]),
+                K::box([K::w($offers, [
+                    'kinds' => 'hosting,web_hosting,mail,storage', 'show_domains' => false,
+                    'button_text' => $t('Choisir', 'Choose'),
                     'empty_text' => $t('Les offres arrivent très bientôt. Créez déjà votre site gratuit depuis votre espace client.', 'Offers are coming very soon. Build your free website from your account in the meantime.'),
-                ]),
-                K::buttons([K::btn($theme, $t('Créer mon espace gratuit', 'Create my free account'), '/compte/inscription')], 'center'),
-            ], ['gap' => 40, 'padding' => ['t' => 72, 'r' => 20, 'b' => 88, 'l' => 20], 'padding_mobile' => ['t' => 48, 'b' => 56]]),
-            B::features($theme, [
-                'eyebrow' => $t('Pourquoi chez nous', 'Why us'),
-                'title' => $t('Un hébergeur simple, où que vous soyez', 'Simple hosting, wherever you are'),
+                ])], ['content_width' => 'boxed', 'max_width' => 1180, 'padding' => $zero]),
+            ], ['css_id' => 'offres', 'background_color' => '#fbf8f3', 'gap' => 40, 'padding' => ['t' => 88, 'r' => 20, 'b' => 96, 'l' => 20], 'padding_mobile' => ['t' => 56, 'b' => 64]]),
+
+            // 4. Trouver l'hébergement adapté : quatre catégories.
+            K::section($theme, [
+                $intro($t('Trouvez ce qu’il vous faut', 'Find what you need'), $t('Votre projet, bien hébergé.', 'Your project, properly hosted.'),
+                    $t('Partez de ce que vous voulez mettre en ligne. Nous vous aidons à choisir si vous hésitez.', 'Start from what you want to put online. We help you choose if you are unsure.')),
+                K::grid([
+                    $kind('01', $t('Site GeniusPress', 'GeniusPress website'), $t('Le site de votre organisation avec l’éditeur visuel, les modèles et l’assistant IA, sans rien installer.', 'Your organization’s website with the visual editor, templates and AI assistant, nothing to install.'),
+                        [[$t('Voir les offres de site', 'See website plans'), '#offres-hosting'], [$t('Voir les modèles', 'See the templates'), $u('templates')]]),
+                    $kind('02', $t('Hébergement cPanel', 'cPanel hosting'), $t('Un espace complet sur votre nom de domaine : fichiers, bases de données, e-mails, WordPress ou GeniusPress.', 'A complete space on your domain name: files, databases, email, WordPress or GeniusPress.'),
+                        [[$t('Voir l’hébergement web', 'See web hosting'), '#offres-web_hosting']]),
+                    $kind('03', $t('Mail pro', 'Business email'), $t('Des adresses à votre nom (contact@votre-organisation.org) sur ordinateur et téléphone, pour inspirer confiance.', 'Addresses in your name (contact@your-organization.org) on computer and phone, to inspire trust.'),
+                        [[$t('Voir le mail pro', 'See business email'), '#offres-mail']]),
+                    $kind('04', $t('Nom de domaine', 'Domain name'), $t('Votre adresse sur internet, enregistrée à votre nom et reliée à votre site en un clic.', 'Your address on the internet, registered in your name and connected to your website in one click.'),
+                        [[$t('Chercher mon domaine', 'Search my domain'), '#domaine']]),
+                ], 4, ['gap' => 22, 'content_width' => 'boxed', 'max_width' => 1180]),
+            ], ['gap' => 48, 'padding' => ['t' => 96, 'r' => 20, 'b' => 88, 'l' => 20], 'padding_mobile' => ['t' => 64, 'b' => 56]]),
+
+            // 5. Commander sans histoires : le parcours en quatre étapes.
+            B::steps($theme, [
+                'eyebrow' => $t('Une commande claire', 'A clear order'),
+                'title' => $t('De la commande à votre site en ligne', 'From order to your website online'),
                 'bg' => 'light',
                 'items' => [
-                    ['globe', $t('Paiement en ligne, dans votre devise', 'Online payment, in your currency'), $t('Payez depuis votre espace client avec les moyens de paiement proposés dans votre pays.', 'Pay from your account with the payment methods available in your country.')],
-                    ['link', $t('Branché en un clic', 'Connected in one click'), $t('Votre nom de domaine est relié à votre site GeniusPress automatiquement, certificat HTTPS compris.', 'Your domain name is linked to your GeniusPress website automatically, HTTPS certificate included.')],
-                    ['shield-check', $t('Le domaine est à vous', 'The domain is yours'), $t('Il est enregistré à votre nom. Vous pouvez demander son code de transfert à tout moment.', 'It is registered in your name. You can request its transfer code at any time.')],
-                    ['mail', $t('Mail pro', 'Business email'), $t('Des adresses à votre nom de domaine (contact@votre-organisation.org) pour inspirer confiance.', 'Addresses on your domain name (contact@your-organization.org) that inspire trust.')],
-                    ['cloud', $t('Stockage en ligne', 'Online storage'), $t('De l’espace pour vos documents, photos et sauvegardes, de 100 Go à plusieurs téraoctets.', 'Space for your documents, photos and backups, from 100 GB to several terabytes.')],
-                    ['headphones', $t('Accompagnement en français et en anglais', 'Support in French and English'), $t('Une équipe qui vous répond dans votre langue et vous aide à mettre votre site en ligne.', 'A team that answers in your language and helps you get your website online.')],
+                    [$t('Choisissez', 'Choose'), $t('Une offre et votre nom de domaine, nouveau ou déjà à vous.', 'A plan and your domain name, new or already yours.')],
+                    [$t('Payez', 'Pay'), $t('En ligne, par Mobile Money ou carte, dans votre devise.', 'Online, by Mobile Money or card, in your currency.')],
+                    [$t('C’est prêt', 'It’s ready'), $t('Votre espace est créé automatiquement et vous êtes prévenu par e-mail.', 'Your space is created automatically and you are notified by email.')],
+                    [$t('Publiez', 'Publish'), $t('Installez votre site en un clic et reliez votre domaine depuis votre espace.', 'Install your website in one click and connect your domain from your account.')],
                 ],
             ]),
+
+            // 6. Questions fréquentes.
             B::faq($theme, [
                 'eyebrow' => $t('Questions fréquentes', 'Frequently asked questions'),
                 'title' => $t('Héberger son site chez GeniusPress', 'Hosting your website with GeniusPress'),
                 'items' => [
                     [$t('Le site sur geniuspress.site est-il vraiment gratuit ?', 'Is the website on geniuspress.site really free?'), $t('Oui. Créez votre espace, choisissez un modèle et publiez votre site sur votre-site.geniuspress.site, sans moyen de paiement.', 'Yes. Create your account, choose a template and publish your website on your-site.geniuspress.site, with no payment details.')],
-                    [$t('Puis-je utiliser mon propre nom de domaine ?', 'Can I use my own domain name?'), $t('Oui. Achetez-le dans votre espace client ou utilisez celui que vous avez déjà, puis branchez-le sur votre site.', 'Yes. Buy it from your account or use the one you already have, then connect it to your website.')],
-                    [$t('Comment payer ?', 'How do I pay?'), $t('En ligne, depuis votre espace client et dans votre devise, avec les moyens de paiement proposés dans votre pays. La commande est livrée dès que le paiement est confirmé.', 'Online, from your account and in your currency, with the payment methods available in your country. The order is delivered as soon as the payment is confirmed.')],
-                    [$t('Combien de temps pour avoir mes adresses e-mail ?', 'How long until I get my email addresses?'), $t('Notre équipe prépare votre mail pro après le paiement et vous prévient par e-mail dès qu’il est prêt, généralement dans la journée ouvrée.', 'Our team sets up your business email after payment and lets you know by email as soon as it is ready, usually within the business day.')],
+                    [$t('Comment payer ?', 'How do I pay?'), $t('En ligne, depuis votre espace client et dans votre devise, par Mobile Money ou carte bancaire selon votre pays. La commande est activée dès que le paiement est confirmé.', 'Online, from your account and in your currency, by Mobile Money or bank card depending on your country. The order is activated as soon as the payment is confirmed.')],
+                    [$t('Puis-je utiliser mon propre nom de domaine ?', 'Can I use my own domain name?'), $t('Oui. Achetez-le dans votre espace client ou utilisez celui que vous avez déjà, puis reliez-le à votre site ou à votre hébergement.', 'Yes. Buy it from your account or use the one you already have, then connect it to your website or your hosting.')],
+                    [$t('Mon site GeniusPress peut-il aller sur mon hébergement ?', 'Can my GeniusPress website go on my hosting?'), $t('Oui. Depuis votre espace, « Installer sur mon hébergement » copie votre site, ses pages, médias et réglages, sur votre hébergement cPanel, étape par étape. Ce qui s’y trouvait est mis de côté, jamais supprimé.', 'Yes. From your account, “Install on my hosting” copies your website, its pages, media and settings, to your cPanel hosting, step by step. Whatever was there is set aside, never deleted.')],
+                    [$t('Combien de temps pour avoir mes adresses e-mail ?', 'How long until I get my email addresses?'), $t('Avec un hébergement cPanel, vous créez vos adresses vous-même tout de suite. Le mail pro est préparé par notre équipe après le paiement, généralement dans la journée ouvrée.', 'With cPanel hosting, you create your addresses yourself right away. Business email is set up by our team after payment, usually within the business day.')],
                 ],
             ]),
-            B::cta($theme, [
-                'title' => $t('Lancez votre site aujourd’hui', 'Launch your website today'),
-                'text' => $t('Votre espace GeniusPress est gratuit : site, éditeur visuel et assistant IA compris.', 'Your GeniusPress account is free: website, visual editor and AI assistant included.'),
-                'buttons' => [[$t('Créer mon espace', 'Create my account'), '/compte/inscription'], [$t('Voir les modèles', 'See the templates'), $u('templates')]],
-            ]),
+
+            // 7. Votre nom, votre adresse.
+            K::section($theme, [K::box([
+                K::eyebrow($t('votre-organisation.org', 'your-organization.org'), ['align' => 'center', 'font_size' => 14, 'color' => 'global:accent', 'font_family' => 'global:body', 'text_transform' => 'none', 'letter_spacing' => '0.02em']),
+                K::h($t('Votre nom. Votre adresse sur internet.', 'Your name. Your own address online.'), 'h2', ['align' => 'center', 'font_size' => 46, 'font_size_mobile' => 31, 'font_weight' => '400', 'line_height' => '1.15', 'color' => '#ffffff']),
+                K::p($t('<p>Cherchez un nouveau nom de domaine ou reliez celui que vous avez déjà.</p>', '<p>Search for a new domain name or connect one you already own.</p>'), ['align' => 'center', 'font_size' => 18, 'color' => 'rgba(255,255,255,0.78)']),
+                K::buttons([K::btn($theme, $t('Trouver mon domaine ↑', 'Find my domain ↑'), '#domaine', 'accent'), K::btn($theme, $t('Créer mon espace gratuit', 'Create my free account'), '/compte/inscription', 'outline-light')], 'center'),
+            ], ['gap' => 18, 'content_width' => 'boxed', 'max_width' => 760, 'padding' => $zero])], ['background_color' => 'global:secondary', 'padding' => ['t' => 96, 'r' => 20, 'b' => 96, 'l' => 20], 'padding_mobile' => ['t' => 64, 'b' => 64]]),
         ],
     ];
 
