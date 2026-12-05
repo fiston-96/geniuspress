@@ -1,0 +1,674 @@
+// Caisse : catalogue (recherche, code-barres, catégories), panier, client, remise, règlements
+// multiples, monnaie rendue, vente à crédit, ticket. Une vente porte un identifiant créé ici :
+// si la connexion coupe, on renvoie la même vente sans risque de doublon.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { t } from '../builder/i18n';
+import { IconButton, UiIcon } from '../builder/ui';
+import { roundTo, totals, uuid } from './calc';
+
+const METHOD_ICONS = { cash: 'banknote', mobile_money: 'smartphone', card: 'credit-card', transfer: 'landmark', cheque: 'file-text', other: 'wallet' };
+
+function useMoney(boot) {
+    return useMemo(() => {
+        const f = new Intl.NumberFormat(boot.locale, { style: 'currency', currency: boot.currency, minimumFractionDigits: boot.decimals, maximumFractionDigits: boot.decimals });
+        const q = new Intl.NumberFormat(boot.locale, { maximumFractionDigits: 3 });
+        return { format: (v) => f.format(v || 0), qty: (v) => q.format(v || 0), round: (v) => roundTo(v, boot.decimals) };
+    }, [boot]);
+}
+
+async function request(url, { method = 'GET', body, csrf } = {}) {
+    const res = await fetch(url, {
+        method, credentials: 'same-origin',
+        headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}), ...(csrf ? { 'X-CSRF-TOKEN': csrf } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+    });
+    let data = null;
+    try { data = await res.json(); } catch { data = null; }
+    if (!res.ok) {
+        const message = data?.message || (data?.errors ? Object.values(data.errors).flat()[0] : null) || t('Erreur du serveur (:status).', { status: res.status });
+        const error = new Error(message);
+        error.status = res.status;
+        throw error;
+    }
+    return data;
+}
+
+/** Fenêtre modale simple (Échap ferme). */
+function Modal({ title, onClose, children, wide = false }) {
+    useEffect(() => {
+        const key = (e) => { if (e.key === 'Escape') onClose(); };
+        window.addEventListener('keydown', key);
+        return () => window.removeEventListener('keydown', key);
+    }, [onClose]);
+    return (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-night/50 p-4" role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+            <div className={`max-h-[92vh] w-full overflow-auto rounded-2xl bg-white shadow-2xl ${wide ? 'max-w-3xl' : 'max-w-lg'}`}>
+                <div className="flex items-center justify-between border-b border-line px-5 py-3">
+                    <h2 className="text-base font-semibold text-night">{title}</h2>
+                    <IconButton icon="x" label={t('Fermer')} onClick={onClose} className="h-8 w-8 text-slate-500 hover:bg-paper" />
+                </div>
+                <div className="p-5">{children}</div>
+            </div>
+        </div>
+    );
+}
+
+export default function Pos({ boot }) {
+    const money = useMoney(boot);
+    const { settings, urls, session, user } = boot;
+    const storageKey = `gp-pos-${session.id}`;
+    const [catalog, setCatalog] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [query, setQuery] = useState('');
+    const [remote, setRemote] = useState(null);
+    const [category, setCategory] = useState(null);
+    const [cart, setCart] = useState(() => ({ id: uuid(), lines: [], customer: null, discount: 0, invoice: false, note: '' }));
+    const [parked, setParked] = useState(() => { try { return JSON.parse(localStorage.getItem(`${storageKey}-parked`) || '[]'); } catch { return []; } });
+    const [modal, setModal] = useState(null); // 'pay' | 'customer' | 'discount' | 'parked' | {line} | {receipt}
+    const [toast, setToast] = useState(null);
+    const [online, setOnline] = useState(navigator.onLine);
+    const searchRef = useRef(null);
+
+    const notify = useCallback((message, tone = 'error') => {
+        setToast({ message, tone });
+        window.clearTimeout(notify.timer);
+        notify.timer = window.setTimeout(() => setToast(null), 4500);
+    }, []);
+
+    // Catalogue du magasin (jusqu'à 1 000 produits gardés ici ; au-delà, recherche sur le serveur).
+    const loadCatalog = useCallback(async () => {
+        try {
+            setCatalog(await request(urls.products));
+        } catch (e) {
+            notify(e.message);
+        } finally {
+            setLoading(false);
+        }
+    }, [urls.products, notify]);
+    useEffect(() => { loadCatalog(); }, [loadCatalog]);
+    useEffect(() => {
+        const on = () => setOnline(true);
+        const off = () => setOnline(false);
+        window.addEventListener('online', on);
+        window.addEventListener('offline', off);
+        return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+    }, []);
+    useEffect(() => { localStorage.setItem(`${storageKey}-parked`, JSON.stringify(parked)); }, [parked, storageKey]);
+
+    const big = catalog.length >= 1000;
+    useEffect(() => {
+        if (!big || query.trim().length < 2) { setRemote(null); return undefined; }
+        const timer = setTimeout(async () => {
+            try {
+                const url = new URL(urls.products, window.location.origin);
+                url.searchParams.set('q', query.trim());
+                setRemote(await request(url));
+            } catch (e) { notify(e.message); }
+        }, 250);
+        return () => clearTimeout(timer);
+    }, [big, query, urls.products, notify]);
+
+    const visible = useMemo(() => {
+        const q = query.trim().toLowerCase();
+        const source = remote ?? catalog;
+        return source.filter((p) => (category === null || p.category_id === category)
+            && (!q || p.name.toLowerCase().includes(q) || (p.sku || '').toLowerCase() === q || p.barcode === query.trim()
+                || p.packagings.some((k) => k.barcode === query.trim()))).slice(0, 120);
+    }, [catalog, remote, query, category]);
+
+    const usedCategories = useMemo(() => boot.categories.filter((c) => catalog.some((p) => p.category_id === c.id)), [boot.categories, catalog]);
+
+    // Quantité déjà dans le panier (en unités de base) pour un produit.
+    const inCart = (productId, lines = cart.lines) => lines.filter((l) => l.product.id === productId).reduce((a, l) => a + l.quantity * l.factor, 0);
+
+    const addProduct = useCallback((product, packaging = null) => {
+        setCart((c) => {
+            const factor = packaging ? packaging.quantity : 1;
+            if (product.track_stock && !settings.negative_stock && inCart(product.id, c.lines) + factor > product.stock + 1e-9) {
+                notify(t('Stock insuffisant pour « :product » : :available disponible(s).', { product: product.name, available: money.qty(product.stock) }));
+                return c;
+            }
+            const existing = c.lines.find((l) => l.product.id === product.id && (l.packaging?.id ?? null) === (packaging?.id ?? null) && !l.priceChanged);
+            if (existing) {
+                return { ...c, lines: c.lines.map((l) => (l === existing ? { ...l, quantity: roundTo(l.quantity + 1, 3) } : l)) };
+            }
+            return {
+                ...c,
+                lines: [...c.lines, {
+                    key: uuid(), product, packaging, factor, quantity: 1, unitPrice: packaging ? packaging.price : product.price,
+                    discount: 0, taxRate: product.tax_rate, priceChanged: false,
+                }],
+            };
+        });
+    }, [settings.negative_stock, money, notify]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Lecteur de code-barres ou « Entrée » : code exact (produit ou conditionnement), sinon résultat unique.
+    const onSearchKey = (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const code = query.trim();
+        if (!code) return;
+        const source = remote ?? catalog;
+        for (const p of source) {
+            const pack = p.packagings.find((k) => k.barcode && k.barcode === code);
+            if (pack) { addProduct(p, pack); setQuery(''); return; }
+            if ((p.barcode && p.barcode === code) || (p.sku && p.sku.toLowerCase() === code.toLowerCase())) { addProduct(p); setQuery(''); return; }
+        }
+        if (visible.length === 1) { addProduct(visible[0]); setQuery(''); return; }
+        notify(t('Aucun produit pour « :code ».', { code }));
+    };
+
+    const updateLine = (key, changes) => setCart((c) => ({ ...c, lines: c.lines.map((l) => (l.key === key ? { ...l, ...changes } : l)) }));
+    const removeLine = (key) => setCart((c) => ({ ...c, lines: c.lines.filter((l) => l.key !== key) }));
+    const setQuantity = (line, quantity) => {
+        const q = roundTo(Math.max(0, quantity), 3);
+        if (q <= 0) { removeLine(line.key); return; }
+        if (line.product.track_stock && !settings.negative_stock) {
+            const others = inCart(line.product.id) - line.quantity * line.factor;
+            if (others + q * line.factor > line.product.stock + 1e-9) {
+                notify(t('Stock insuffisant pour « :product » : :available disponible(s).', { product: line.product.name, available: money.qty(line.product.stock) }));
+                return;
+            }
+        }
+        updateLine(line.key, { quantity: q });
+    };
+
+    const calc = useMemo(() => totals(cart.lines, cart.discount, settings.prices_include_tax, boot.decimals), [cart.lines, cart.discount, settings.prices_include_tax, boot.decimals]);
+    const overDiscount = !user.manager && calc.rows.some((row, i) => {
+        const gross = cart.lines[i].quantity * cart.lines[i].unitPrice;
+        return gross > 0 && (row.discount / gross) * 100 > settings.max_discount + 0.001;
+    });
+
+    const newCart = () => setCart({ id: uuid(), lines: [], customer: null, discount: 0, invoice: false, note: '' });
+    const park = () => {
+        if (!cart.lines.length) return;
+        setParked((p) => [...p, { ...cart, parkedAt: new Date().toISOString() }]);
+        newCart();
+        notify(t('Vente mise en attente.'), 'ok');
+    };
+    const resume = (entry) => {
+        if (cart.lines.length) setParked((p) => [...p.filter((x) => x.id !== entry.id), { ...cart, parkedAt: new Date().toISOString() }]);
+        else setParked((p) => p.filter((x) => x.id !== entry.id));
+        setCart({ ...entry });
+        setModal(null);
+    };
+
+    // Raccourcis : F2 recherche, F4 client, F8 attente, F9 encaisser.
+    useEffect(() => {
+        const key = (e) => {
+            if (modal) return;
+            if (e.key === 'F2') { e.preventDefault(); searchRef.current?.focus(); }
+            if (e.key === 'F4') { e.preventDefault(); setModal('customer'); }
+            if (e.key === 'F8') { e.preventDefault(); park(); }
+            if (e.key === 'F9' && cart.lines.length) { e.preventDefault(); setModal('pay'); }
+        };
+        window.addEventListener('keydown', key);
+        return () => window.removeEventListener('keydown', key);
+    });
+    useEffect(() => { if (!modal) searchRef.current?.focus(); }, [modal]);
+
+    const submit = async ({ payments, forceCredit }) => {
+        const body = {
+            uuid: cart.id, customer_id: cart.customer?.id ?? null, invoice: cart.invoice, force_credit: forceCredit,
+            discount: cart.discount || 0, note: cart.note || null,
+            lines: cart.lines.map((l) => ({
+                product_id: l.product.id, packaging_id: l.packaging?.id ?? null, quantity: l.quantity, discount: l.discount || 0,
+                ...(l.priceChanged ? { unit_price: l.unitPrice } : {}),
+            })),
+            payments: payments.filter((p) => p.amount > 0).map((p) => ({ method: p.method, amount: p.amount, reference: p.reference || null })),
+        };
+        const result = await request(urls.sale, { method: 'POST', body, csrf: boot.csrf });
+        // Stock du catalogue mis à jour sans recharger.
+        setCatalog((list) => list.map((p) => {
+            const used = cart.lines.filter((l) => l.product.id === p.id).reduce((a, l) => a + l.quantity * l.factor, 0);
+            return used && p.track_stock ? { ...p, stock: roundTo(p.stock - used, 3) } : p;
+        }));
+        newCart();
+        setModal({ receipt: result });
+    };
+
+    const print = (url) => {
+        const win = window.open(url, 'gp-ticket', 'width=420,height=680');
+        if (!win) window.location.href = url;
+    };
+
+    const fullscreen = () => {
+        if (document.fullscreenElement) document.exitFullscreen?.();
+        else document.documentElement.requestFullscreen?.().catch(() => {});
+    };
+
+    return (
+        <div className="flex h-screen flex-col bg-paper text-night">
+            <header className="flex h-14 shrink-0 items-center gap-1 border-b border-line bg-white px-3 sm:gap-3 sm:px-4">
+                <UiIcon name="store" className="h-5 w-5 text-brand-600" />
+                <div className="min-w-0 flex-1 truncate text-sm">
+                    <span className="font-semibold">{boot.shop.name}</span>
+                    <span className="hidden text-slate-500 sm:inline"> · {session.location} · {session.register} · {user.name}</span>
+                </div>
+                {!online && <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">{t('Hors ligne')}</span>}
+                <span className="relative">
+                    <IconButton icon="circle-pause" label={t('Ventes en attente')} onClick={() => setModal('parked')} className="h-9 w-9 text-slate-600 hover:bg-paper" />
+                    {parked.length > 0 && <span className="pointer-events-none absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-brand-600 px-1 text-[10px] font-semibold text-white">{parked.length}</span>}
+                </span>
+                {urls.sales && <a href={urls.sales} title={t('Ventes')} aria-label={t('Ventes')} className="grid h-9 w-9 place-items-center rounded-md text-slate-600 hover:bg-paper"><UiIcon name="receipt" /></a>}
+                <a href={urls.session} title={t('Session de caisse et clôture')} aria-label={t('Session de caisse et clôture')} className="grid h-9 w-9 place-items-center rounded-md text-slate-600 hover:bg-paper"><UiIcon name="calculator" /></a>
+                <IconButton icon="maximize" label={t('Plein écran')} onClick={fullscreen} className="h-9 w-9 text-slate-600 hover:bg-paper" />
+                <a href={urls.exit} title={t('Quitter la caisse')} aria-label={t('Quitter la caisse')} className="grid h-9 w-9 place-items-center rounded-md text-slate-600 hover:bg-paper"><UiIcon name="log-out" /></a>
+            </header>
+
+            <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+                {/* Catalogue */}
+                <section className="flex min-h-[12rem] min-w-0 flex-1 flex-col lg:min-h-0">
+                    <div className="space-y-3 border-b border-line bg-white p-3">
+                        <div className="relative">
+                            <UiIcon name="scan-barcode" className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+                            <input ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onSearchKey} autoFocus
+                                placeholder={t('Nom, référence ou code-barres… (F2)')} aria-label={t('Rechercher un produit')}
+                                className="w-full rounded-xl border border-line py-3 pl-11 pr-3 text-base focus:border-brand-600 focus:outline-none" />
+                        </div>
+                        {usedCategories.length > 0 && (
+                            <div className="flex gap-2 overflow-x-auto pb-1">
+                                <button type="button" onClick={() => setCategory(null)} className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${category === null ? 'bg-night text-white' : 'bg-paper text-slate-700 hover:bg-line'}`}>{t('Tout')}</button>
+                                {usedCategories.map((c) => (
+                                    <button key={c.id} type="button" onClick={() => setCategory(c.id)} className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${category === c.id ? 'bg-night text-white' : 'bg-paper text-slate-700 hover:bg-line'}`}>{c.name}</button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                    <div className="min-h-0 flex-1 overflow-y-auto p-3">
+                        {loading ? <p className="p-6 text-center text-sm text-slate-500">{t('Chargement du catalogue…')}</p>
+                            : visible.length === 0 ? <p className="p-6 text-center text-sm text-slate-500">{t('Aucun produit trouvé.')}</p>
+                                : (
+                                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+                                        {visible.map((p) => {
+                                            const out = p.track_stock && p.stock - inCart(p.id) <= 0;
+                                            return (
+                                                <div key={p.id} className={`flex flex-col overflow-hidden rounded-xl border border-line bg-white ${out && !settings.negative_stock ? 'opacity-50' : ''}`}>
+                                                    <button type="button" onClick={() => addProduct(p)} className="flex flex-1 flex-col text-left hover:bg-paper/60">
+                                                        {p.image ? <img src={p.image} alt="" className="h-24 w-full object-cover" loading="lazy" />
+                                                            : <div className="grid h-24 w-full place-items-center bg-paper text-2xl font-semibold text-slate-400">{p.name.slice(0, 1).toUpperCase()}</div>}
+                                                        <span className="px-3 pt-2 text-sm font-medium leading-snug">{p.name}</span>
+                                                        <span className="mt-auto flex items-baseline justify-between gap-2 px-3 pb-2 pt-1">
+                                                            <span className="text-sm font-semibold">{money.format(p.price)}</span>
+                                                            {p.track_stock && <span className={`text-xs ${out ? 'text-red-700' : 'text-slate-500'}`}>{money.qty(p.stock)} {p.unit}</span>}
+                                                        </span>
+                                                    </button>
+                                                    {p.packagings.length > 0 && (
+                                                        <div className="flex flex-wrap gap-1 border-t border-line p-2">
+                                                            {p.packagings.map((k) => (
+                                                                <button key={k.id} type="button" onClick={() => addProduct(p, k)} title={`${k.name} · ${money.format(k.price)}`}
+                                                                    className="rounded-md bg-paper px-2 py-1 text-xs text-slate-700 hover:bg-line">{k.name}</button>
+                                                            ))}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+                    </div>
+                </section>
+
+                {/* Panier */}
+                <aside className="flex max-h-[55vh] min-h-0 w-full shrink-0 flex-col border-t border-line bg-white lg:max-h-none lg:w-[26rem] lg:border-l lg:border-t-0">
+                    <div className="flex items-center gap-2 border-b border-line p-3">
+                        <button type="button" onClick={() => setModal('customer')} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-line px-3 py-2 text-left text-sm hover:bg-paper" title={t('Choisir le client (F4)')}>
+                            <UiIcon name={cart.customer ? 'user-check' : 'user-search'} className="h-4 w-4 shrink-0 text-slate-500" />
+                            <span className="min-w-0 flex-1 truncate">{cart.customer ? cart.customer.name : t('Client de passage')}</span>
+                            {cart.customer?.balance > 0 && <span className="shrink-0 text-xs text-red-700">{t('doit :amount', { amount: money.format(cart.customer.balance) })}</span>}
+                        </button>
+                        {cart.customer && <IconButton icon="user-x" label={t('Retirer le client')} onClick={() => setCart((c) => ({ ...c, customer: null, invoice: false }))} className="h-9 w-9 text-slate-500 hover:bg-paper" />}
+                    </div>
+
+                    <div className="min-h-0 flex-1 overflow-y-auto">
+                        {cart.lines.length === 0 ? (
+                            <div className="grid h-full place-items-center p-6 text-center text-sm text-slate-500">
+                                <div><UiIcon name="shopping-cart" className="mx-auto mb-2 h-8 w-8 text-slate-300" />{t('Panier vide. Touchez un produit ou scannez un code-barres.')}</div>
+                            </div>
+                        ) : (
+                            <ul className="divide-y divide-line">
+                                {cart.lines.map((l, i) => (
+                                    <li key={l.key} className="px-3 py-2.5">
+                                        <div className="flex items-start gap-2">
+                                            <button type="button" onClick={() => setModal({ line: l.key })} className="min-w-0 flex-1 text-left">
+                                                <span className="block truncate text-sm font-medium">{l.product.name}{l.packaging ? ` — ${l.packaging.name}` : ''}</span>
+                                                <span className="block text-xs text-slate-500">
+                                                    {money.format(l.unitPrice)}{l.priceChanged ? ` (${t('prix modifié')})` : ''}{calc.rows[i]?.discount > 0 ? ` · ${t('remise')} ${money.format(calc.rows[i].discount)}` : ''}
+                                                </span>
+                                            </button>
+                                            <span className="shrink-0 text-sm font-semibold tabular-nums">{money.format(calc.rows[i]?.total)}</span>
+                                        </div>
+                                        <div className="mt-1.5 flex items-center gap-1">
+                                            <IconButton icon="minus" label={t('Retirer un')} onClick={() => setQuantity(l, l.quantity - 1)} className="h-8 w-8 rounded-lg border border-line text-slate-600 hover:bg-paper" />
+                                            <input type="number" value={l.quantity} min="0" step="any" onChange={(e) => setQuantity(l, parseFloat(e.target.value) || 0)} aria-label={t('Quantité')}
+                                                className="h-8 w-20 rounded-lg border border-line px-2 text-center text-sm tabular-nums" />
+                                            <IconButton icon="plus" label={t('Ajouter un')} onClick={() => setQuantity(l, l.quantity + 1)} className="h-8 w-8 rounded-lg border border-line text-slate-600 hover:bg-paper" />
+                                            <span className="ml-1 text-xs text-slate-500">{l.packaging ? l.packaging.name : l.product.unit}</span>
+                                            <IconButton icon="trash-2" label={t('Retirer la ligne')} onClick={() => removeLine(l.key)} className="ml-auto h-8 w-8 text-slate-400 hover:bg-red-50 hover:text-red-700" />
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
+
+                    <div className="space-y-1 border-t border-line p-3 text-sm">
+                        <div className="flex justify-between text-slate-600"><span>{t('Sous-total')}</span><span className="tabular-nums">{money.format(calc.gross)}</span></div>
+                        <button type="button" onClick={() => setModal('discount')} className="flex w-full justify-between text-slate-600 hover:text-night" disabled={!cart.lines.length}>
+                            <span className="inline-flex items-center gap-1"><UiIcon name="percent" className="h-3.5 w-3.5" />{t('Remises')}</span><span className="tabular-nums">{calc.discount > 0 ? `− ${money.format(calc.discount)}` : '—'}</span>
+                        </button>
+                        <div className="flex justify-between text-slate-600"><span>{settings.prices_include_tax ? t('Dont taxes') : t('Taxes')}</span><span className="tabular-nums">{money.format(calc.tax)}</span></div>
+                        <div className="flex justify-between pt-1 text-xl font-semibold"><span>{t('Total')}</span><span className="tabular-nums">{money.format(calc.total)}</span></div>
+                        {overDiscount && <p className="text-xs text-red-700">{t('Remise au-delà de :max % : un gérant doit valider la vente.', { max: settings.max_discount })}</p>}
+                        <div className="flex gap-2 pt-2">
+                            <IconButton icon="circle-pause" label={t('Mettre en attente')} shortcut="F8" onClick={park} disabled={!cart.lines.length} className="h-12 w-12 rounded-xl border border-line text-slate-600 hover:bg-paper" />
+                            <IconButton icon="trash-2" label={t('Vider le panier')} onClick={() => { if (window.confirm(t('Vider le panier ?'))) newCart(); }} disabled={!cart.lines.length} className="h-12 w-12 rounded-xl border border-line text-slate-600 hover:bg-red-50 hover:text-red-700" />
+                            <button type="button" onClick={() => setModal('pay')} disabled={!cart.lines.length || overDiscount}
+                                className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 text-base font-semibold text-white hover:bg-brand-700 disabled:opacity-40">
+                                <UiIcon name="hand-coins" className="h-5 w-5" />{t('Encaisser')} <span className="tabular-nums">{money.format(calc.total)}</span>
+                            </button>
+                        </div>
+                    </div>
+                </aside>
+            </div>
+
+            {toast && (
+                <div role="status" className={`fixed bottom-4 left-1/2 z-[60] -translate-x-1/2 rounded-xl px-4 py-3 text-sm font-medium shadow-lg ${toast.tone === 'ok' ? 'bg-night text-white' : 'bg-red-700 text-white'}`}>{toast.message}</div>
+            )}
+
+            {(modal === 'customer' || modal === 'customer-pay') && <CustomerModal boot={boot} money={money} onClose={() => setModal(modal === 'customer-pay' ? 'pay' : null)}
+                onPick={(c) => { setCart((x) => ({ ...x, customer: c })); setModal(modal === 'customer-pay' ? 'pay' : null); }} />}
+            {modal === 'discount' && <DiscountModal money={money} total={calc.gross} value={cart.discount} max={user.manager ? null : settings.max_discount} onClose={() => setModal(null)} onSave={(v) => { setCart((c) => ({ ...c, discount: v })); setModal(null); }} />}
+            {modal === 'parked' && (
+                <Modal title={t('Ventes en attente')} onClose={() => setModal(null)}>
+                    {parked.length === 0 ? <p className="text-sm text-slate-500">{t('Aucune vente en attente.')}</p> : (
+                        <ul className="divide-y divide-line">
+                            {parked.map((p) => (
+                                <li key={p.id} className="flex items-center gap-3 py-2.5 text-sm">
+                                    <div className="min-w-0 flex-1">
+                                        <p className="font-medium">{p.customer?.name ?? t('Client de passage')}</p>
+                                        <p className="text-xs text-slate-500">{new Date(p.parkedAt).toLocaleTimeString(boot.locale, { hour: '2-digit', minute: '2-digit' })} · {t(':count article(s)', { count: p.lines.length })} · {money.format(totals(p.lines, p.discount, settings.prices_include_tax, boot.decimals).total)}</p>
+                                    </div>
+                                    <button type="button" onClick={() => resume(p)} className="rounded-lg bg-night px-3 py-1.5 text-sm font-medium text-white">{t('Reprendre')}</button>
+                                    <IconButton icon="trash-2" label={t('Supprimer')} onClick={() => { if (window.confirm(t('Supprimer cette vente en attente ?'))) setParked((x) => x.filter((y) => y.id !== p.id)); }} className="h-8 w-8 text-slate-400 hover:bg-red-50 hover:text-red-700" />
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </Modal>
+            )}
+            {modal?.line && (() => {
+                const line = cart.lines.find((l) => l.key === modal.line);
+                return line ? <LineModal line={line} money={money} manager={user.manager} maxDiscount={settings.max_discount} onClose={() => setModal(null)}
+                    onSave={(changes) => { updateLine(line.key, changes); setModal(null); }} /> : null;
+            })()}
+            {modal === 'pay' && <PayModal boot={boot} money={money} cart={cart} total={calc.total} onClose={() => setModal(null)} onSubmit={submit}
+                onInvoice={(invoice) => setCart((c) => ({ ...c, invoice }))} onCustomer={() => setModal('customer-pay')} />}
+            {modal?.receipt && <ReceiptModal money={money} receipt={modal.receipt} onPrint={() => print(modal.receipt.print)} onClose={() => setModal(null)} />}
+        </div>
+    );
+}
+
+function CustomerModal({ boot, money, onClose, onPick }) {
+    const [q, setQ] = useState('');
+    const [items, setItems] = useState([]);
+    const [creating, setCreating] = useState(false);
+    const [form, setForm] = useState({ name: '', phone: '' });
+    const [error, setError] = useState(null);
+    useEffect(() => {
+        const timer = setTimeout(async () => {
+            try {
+                const url = new URL(boot.urls.customers, window.location.origin);
+                url.searchParams.set('q', q.trim());
+                setItems(await request(url));
+            } catch (e) { setError(e.message); }
+        }, q ? 200 : 0);
+        return () => clearTimeout(timer);
+    }, [q, boot.urls.customers]);
+    const create = async (e) => {
+        e.preventDefault();
+        try {
+            onPick(await request(boot.urls.customer, { method: 'POST', body: form, csrf: boot.csrf }));
+        } catch (err) { setError(err.message); }
+    };
+    return (
+        <Modal title={t('Client')} onClose={onClose}>
+            {creating ? (
+                <form onSubmit={create} className="space-y-3">
+                    <label className="block text-sm font-medium">{t('Nom')}
+                        <input autoFocus required maxLength={150} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal" />
+                    </label>
+                    <label className="block text-sm font-medium">{t('Téléphone')}
+                        <input maxLength={40} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal" />
+                    </label>
+                    {error && <p className="text-sm text-red-700">{error}</p>}
+                    <div className="flex gap-2">
+                        <button type="button" onClick={() => setCreating(false)} className="rounded-lg border border-line px-4 py-2 text-sm">{t('Retour')}</button>
+                        <button className="flex-1 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white">{t('Créer le client')}</button>
+                    </div>
+                </form>
+            ) : (
+                <>
+                    <div className="flex gap-2">
+                        <input autoFocus type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Nom, téléphone ou e-mail')} aria-label={t('Rechercher un client')}
+                            className="min-w-0 flex-1 rounded-lg border border-line px-3 py-2 text-sm" />
+                        <IconButton icon="user-plus" label={t('Nouveau client')} onClick={() => { setForm({ name: q, phone: '' }); setCreating(true); }} className="h-10 w-10 rounded-lg border border-line text-slate-600 hover:bg-paper" />
+                    </div>
+                    {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
+                    <ul className="mt-3 max-h-80 divide-y divide-line overflow-y-auto">
+                        {items.map((c) => (
+                            <li key={c.id}>
+                                <button type="button" onClick={() => onPick(c)} className="flex w-full items-center justify-between gap-3 px-2 py-2.5 text-left text-sm hover:bg-paper">
+                                    <span className="min-w-0"><span className="block truncate font-medium">{c.name}</span><span className="block text-xs text-slate-500">{c.phone || c.email || ''}</span></span>
+                                    {c.balance > 0 && <span className="shrink-0 text-xs text-red-700">{t('doit :amount', { amount: money.format(c.balance) })}</span>}
+                                    {c.balance < 0 && <span className="shrink-0 text-xs text-emerald-700">{t('avance :amount', { amount: money.format(-c.balance) })}</span>}
+                                </button>
+                            </li>
+                        ))}
+                        {items.length === 0 && <li className="px-2 py-4 text-center text-sm text-slate-500">{t('Aucun client trouvé.')}</li>}
+                    </ul>
+                </>
+            )}
+        </Modal>
+    );
+}
+
+function DiscountModal({ money, total, value, max, onClose, onSave }) {
+    const [mode, setMode] = useState('amount');
+    const [input, setInput] = useState(value ? String(value) : '');
+    const amount = mode === 'percent' ? money.round((total * (parseFloat(input) || 0)) / 100) : money.round(parseFloat(input) || 0);
+    const tooHigh = max !== null && total > 0 && (amount / total) * 100 > max + 0.001;
+    return (
+        <Modal title={t('Remise sur le panier')} onClose={onClose}>
+            <div className="flex gap-2">
+                <div className="flex rounded-lg border border-line p-0.5 text-sm">
+                    <button type="button" onClick={() => setMode('amount')} className={`rounded-md px-3 py-1.5 ${mode === 'amount' ? 'bg-night text-white' : ''}`}>{t('Montant')}</button>
+                    <button type="button" onClick={() => setMode('percent')} className={`rounded-md px-3 py-1.5 ${mode === 'percent' ? 'bg-night text-white' : ''}`}>%</button>
+                </div>
+                <input autoFocus type="number" min="0" step="0.01" value={input} onChange={(e) => setInput(e.target.value)} aria-label={t('Remise')}
+                    className="min-w-0 flex-1 rounded-lg border border-line px-3 py-2 text-right text-lg tabular-nums" />
+            </div>
+            <p className="mt-3 text-sm text-slate-600">{t('Remise')} : <strong>{money.format(amount)}</strong> · {t('Total après remise')} : <strong>{money.format(Math.max(0, total - amount))}</strong></p>
+            {tooHigh && <p className="mt-2 text-sm text-red-700">{t('Au plus :max % sans accord du gérant.', { max })}</p>}
+            <div className="mt-4 flex gap-2">
+                <button type="button" onClick={() => onSave(0)} className="rounded-lg border border-line px-4 py-2 text-sm">{t('Sans remise')}</button>
+                <button type="button" disabled={tooHigh} onClick={() => onSave(amount)} className="flex-1 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">{t('Appliquer')}</button>
+            </div>
+        </Modal>
+    );
+}
+
+function LineModal({ line, money, manager, maxDiscount, onClose, onSave }) {
+    const [price, setPrice] = useState(String(line.unitPrice));
+    const [discount, setDiscount] = useState(line.discount ? String(line.discount) : '');
+    const gross = line.quantity * (parseFloat(price) || 0);
+    const d = money.round(parseFloat(discount) || 0);
+    const tooHigh = !manager && gross > 0 && (d / gross) * 100 > maxDiscount + 0.001;
+    const catalog = line.packaging ? line.packaging.price : line.product.price;
+    return (
+        <Modal title={`${line.product.name}${line.packaging ? ` — ${line.packaging.name}` : ''}`} onClose={onClose}>
+            <div className="grid grid-cols-2 gap-3">
+                <label className="block text-sm font-medium">{t('Prix unitaire')}
+                    <input type="number" min="0" step="0.01" value={price} readOnly={!manager} onChange={(e) => setPrice(e.target.value)}
+                        className={`mt-1 block w-full rounded-lg border border-line px-3 py-2 text-right text-base font-normal tabular-nums ${manager ? '' : 'bg-paper'}`} />
+                    {!manager && <span className="mt-1 block text-xs font-normal text-slate-500">{t('Seul un gérant change un prix.')}</span>}
+                </label>
+                <label className="block text-sm font-medium">{t('Remise sur la ligne')}
+                    <input autoFocus type="number" min="0" step="0.01" value={discount} onChange={(e) => setDiscount(e.target.value)}
+                        className="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-right text-base font-normal tabular-nums" />
+                </label>
+            </div>
+            {tooHigh && <p className="mt-2 text-sm text-red-700">{t('Au plus :max % sans accord du gérant.', { max: maxDiscount })}</p>}
+            <button type="button" disabled={tooHigh} onClick={() => {
+                const p = money.round(parseFloat(price) || 0);
+                onSave({ unitPrice: p, discount: d, priceChanged: Math.abs(p - catalog) >= 0.005 });
+            }} className="mt-4 w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40">{t('Appliquer')}</button>
+        </Modal>
+    );
+}
+
+function PayModal({ boot, money, cart, total, onClose, onSubmit, onInvoice, onCustomer }) {
+    const methods = Object.entries(boot.methods);
+    const [payments, setPayments] = useState([]);
+    const [method, setMethod] = useState('cash');
+    const [amount, setAmount] = useState(String(total));
+    const [reference, setReference] = useState('');
+    const [forceCredit, setForceCredit] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState(null);
+    const inputRef = useRef(null);
+
+    const added = money.round(payments.reduce((a, p) => a + p.amount, 0));
+    const remaining = money.round(Math.max(0, total - added));
+    // Le montant saisi mais pas encore ajouté compte déjà dans le reçu affiché (il est ajouté à la validation).
+    const typed = remaining > 0 ? money.round(parseFloat(amount) || 0) : 0;
+    const tendered = money.round(added + typed);
+    const left = money.round(Math.max(0, total - tendered));
+    const cashIn = payments.filter((p) => p.method === 'cash').reduce((a, p) => a + p.amount, 0) + (method === 'cash' ? typed : 0);
+    const change = money.round(Math.max(0, tendered - total));
+    const tooMuch = change > cashIn + 0.004;
+    const credit = left > 0.004;
+
+    useEffect(() => { setAmount(remaining > 0 ? String(remaining) : ''); }, [remaining]);
+    useEffect(() => { inputRef.current?.focus(); inputRef.current?.select(); }, [method]);
+
+    const add = (value = parseFloat(amount)) => {
+        const v = money.round(value || 0);
+        if (v <= 0) return;
+        setPayments((list) => [...list, { method, amount: v, reference: reference.trim() }]);
+        setReference('');
+    };
+    // Billets ronds proposés pour un paiement en espèces.
+    const quick = useMemo(() => {
+        const due = remaining || total;
+        const steps = [1, 5, 10, 20, 50, 100, 500, 1000, 5000, 10000, 20000, 50000];
+        const out = new Set([due]);
+        steps.forEach((s) => { const v = Math.ceil(due / s) * s; if (v > due && v < due * 3 + s) out.add(v); });
+        return [...out].sort((a, b) => a - b).slice(0, 5);
+    }, [remaining, total]);
+
+    const validate = async () => {
+        if (busy) return;
+        setError(null);
+        // Montant saisi mais pas encore ajouté : on l'ajoute.
+        let list = payments;
+        const typed = money.round(parseFloat(amount) || 0);
+        if (typed > 0 && remaining > 0) list = [...payments, { method, amount: typed, reference: reference.trim() }];
+        const paid = list.reduce((a, p) => a + p.amount, 0);
+        if (paid + 0.004 < total && !cart.customer) { setPayments(list); setError(t('Une vente non réglée en totalité demande un client (vente à crédit).')); return; }
+        setBusy(true);
+        try {
+            await onSubmit({ payments: list, forceCredit });
+        } catch (e) {
+            setPayments(list);
+            setError(e.status ? e.message : t('Connexion impossible : la vente n’est pas enregistrée. Réessayez, elle ne sera pas comptée deux fois.'));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <Modal title={t('Encaissement')} onClose={busy ? () => {} : onClose} wide>
+            <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_16rem]">
+                <div className="min-w-0 space-y-4">
+                    <div className="grid grid-cols-3 gap-2">
+                        {methods.map(([key, label]) => (
+                            <button key={key} type="button" onClick={() => setMethod(key)} className={`flex flex-col items-center gap-1 rounded-xl border px-2 py-3 text-xs font-medium ${method === key ? 'border-brand-600 bg-brand-600/10 text-night' : 'border-line text-slate-600 hover:bg-paper'}`}>
+                                <UiIcon name={METHOD_ICONS[key] || 'wallet'} className="h-5 w-5" />{label}
+                            </button>
+                        ))}
+                    </div>
+                    <div className="flex gap-2">
+                        <input ref={inputRef} type="number" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={t('Montant reçu')}
+                            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (remaining > 0 && parseFloat(amount) > 0) add(); else validate(); } }}
+                            className="min-w-0 flex-1 rounded-xl border border-line px-4 py-3 text-right text-2xl font-semibold tabular-nums" />
+                        <button type="button" onClick={() => add()} className="rounded-xl border border-line px-4 text-sm font-medium hover:bg-paper">{t('Ajouter')}</button>
+                    </div>
+                    {method === 'cash' ? (
+                        <div className="flex flex-wrap gap-2">
+                            {quick.map((v) => <button key={v} type="button" onClick={() => add(v)} className="rounded-lg bg-paper px-3 py-2 text-sm font-medium tabular-nums hover:bg-line">{money.format(v)}</button>)}
+                        </div>
+                    ) : (
+                        <input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={80} placeholder={t('Référence (n° de transaction…)')} aria-label={t('Référence')}
+                            className="w-full rounded-lg border border-line px-3 py-2 text-sm" />
+                    )}
+                    {payments.length > 0 && (
+                        <ul className="divide-y divide-line rounded-xl border border-line text-sm">
+                            {payments.map((p, i) => (
+                                <li key={i} className="flex items-center justify-between gap-2 px-3 py-2">
+                                    <span>{boot.methods[p.method]}{p.reference ? ` · ${p.reference}` : ''}</span>
+                                    <span className="flex items-center gap-1"><span className="tabular-nums">{money.format(p.amount)}</span>
+                                        <IconButton icon="x" label={t('Retirer')} onClick={() => setPayments((l) => l.filter((_, j) => j !== i))} className="h-7 w-7 text-slate-400 hover:text-red-700" /></span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+                <div className="space-y-3 rounded-xl bg-paper p-4">
+                    <div className="flex justify-between text-sm"><span>{t('Total')}</span><span className="font-semibold tabular-nums">{money.format(total)}</span></div>
+                    <div className="flex justify-between text-sm"><span>{t('Reçu')}</span><span className="tabular-nums">{money.format(tendered)}</span></div>
+                    {credit
+                        ? <div className="flex justify-between text-lg font-semibold text-red-700"><span>{t('Reste')}</span><span className="tabular-nums">{money.format(left)}</span></div>
+                        : <div className="flex justify-between text-2xl font-semibold text-emerald-700"><span>{t('Rendu')}</span><span className="tabular-nums">{money.format(change)}</span></div>}
+                    {tooMuch && <p className="text-xs text-red-700">{t('Le montant reçu dépasse le total : seule une partie en espèces peut être rendue.')}</p>}
+                    <div className="space-y-2 border-t border-line pt-3 text-sm">
+                        <button type="button" onClick={onCustomer} className="flex w-full items-center gap-2 text-left hover:underline">
+                            <UiIcon name={cart.customer ? 'user-check' : 'user-search'} className="h-4 w-4" /><span className="truncate">{cart.customer?.name ?? t('Choisir un client')}</span>
+                        </button>
+                        {credit && cart.customer && <p className="text-xs text-slate-600">{t('Le reste sera ajouté à la dette du client.')}</p>}
+                        <label className={`flex items-center gap-2 ${cart.customer ? '' : 'opacity-50'}`}><input type="checkbox" checked={cart.invoice} disabled={!cart.customer} onChange={(e) => onInvoice(e.target.checked)} />{t('Faire une facture')}</label>
+                        {boot.user.manager && credit && <label className="flex items-center gap-2"><input type="checkbox" checked={forceCredit} onChange={(e) => setForceCredit(e.target.checked)} />{t('Accepter au-delà du plafond')}</label>}
+                    </div>
+                    {error && <p className="rounded-lg bg-red-50 p-2 text-sm text-red-700" role="alert">{error}</p>}
+                    <button type="button" onClick={validate} disabled={busy || tooMuch}
+                        className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 text-base font-semibold text-white hover:bg-brand-700 disabled:opacity-40">
+                        <UiIcon name="check" className="h-5 w-5" />{busy ? t('Enregistrement…') : credit ? t('Valider à crédit') : t('Valider la vente')}
+                    </button>
+                </div>
+            </div>
+        </Modal>
+    );
+}
+
+function ReceiptModal({ money, receipt, onPrint, onClose }) {
+    useEffect(() => {
+        const key = (e) => { if (e.key === 'Enter') { e.preventDefault(); onClose(); } };
+        window.addEventListener('keydown', key);
+        return () => window.removeEventListener('keydown', key);
+    }, [onClose]);
+    return (
+        <Modal title={t('Vente enregistrée')} onClose={onClose}>
+            <div className="text-center">
+                <UiIcon name="circle-check" className="mx-auto h-12 w-12 text-emerald-600" />
+                <p className="mt-2 text-sm text-slate-500">{receipt.number}</p>
+                <p className="text-3xl font-semibold tabular-nums">{money.format(receipt.total)}</p>
+                {receipt.change > 0 && <p className="mt-3 text-xl font-semibold text-emerald-700">{t('Rendu')} : {money.format(receipt.change)}</p>}
+                {receipt.due > 0 && <p className="mt-3 text-base font-medium text-red-700">{t('Reste dû par le client')} : {money.format(receipt.due)}</p>}
+            </div>
+            <div className="mt-6 flex gap-2">
+                <button type="button" onClick={onPrint} className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-line px-4 py-3 text-sm font-medium hover:bg-paper"><UiIcon name="printer" />{t('Imprimer le ticket')}</button>
+                <button type="button" autoFocus onClick={onClose} className="flex-1 rounded-xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white hover:bg-brand-700">{t('Nouvelle vente')}</button>
+            </div>
+        </Modal>
+    );
+}

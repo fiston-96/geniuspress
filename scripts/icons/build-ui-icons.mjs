@@ -33,6 +33,8 @@ const UI = [
     // Boutique (caisse, stock, achats)
     'boxes', 'warehouse', 'arrow-left-right', 'clipboard-list', 'scan-barcode', 'chart-column', 'printer', 'package-plus', 'folder-tree', 'ruler', 'shopping-cart',
     'circle-pause', 'circle-play', 'calendar-plus', 'hard-drive', 'user-plus', 'user-x', 'user-check', 'rotate-ccw', 'log-in', 'database', 'cloud-upload', 'user-cog', 'send',
+    // Ventes et caisse (phase 2)
+    'minus', 'calculator', 'file-plus', 'file-minus', 'hand-coins', 'user-search', 'maximize', 'minimize', 'delete', 'percent', 'ban', 'circle-x', 'notebook-pen', 'scroll-text', 'lock', 'lock-open', 'smartphone-nfc', 'landmark',
 ];
 
 /** Contenu du SVG (formes Lucide), sans l'enveloppe ni le commentaire de licence. */

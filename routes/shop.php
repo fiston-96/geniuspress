@@ -16,6 +16,11 @@ Route::prefix('boutique')->name('shop.')->group(function () {
     Route::middleware('can:shop')->group(function () {
         Route::get('/', Shop\DashboardController::class)->name('dashboard');
         Route::get('/produits/recherche', [Shop\ProductController::class, 'search'])->name('products.search');
+        // Clients : recherche et création rapide (caisse, factures).
+        Route::get('/clients/recherche', [Shop\CustomerController::class, 'search'])->name('customers.search');
+        Route::post('/clients/rapide', [Shop\CustomerController::class, 'quick'])->name('customers.quick');
+        // Impressions : chaque document vérifie lui-même le droit de le voir.
+        Route::get('/ventes/{sale}/imprimer', [Shop\SaleController::class, 'print'])->name('sales.print');
     });
 
     Route::middleware('can:shop.manage')->group(function () {
@@ -23,6 +28,51 @@ Route::prefix('boutique')->name('shop.')->group(function () {
         Route::put('/reglages', [Shop\SettingsController::class, 'update'])->name('settings.update');
         Route::post('/magasins', [Shop\LocationController::class, 'store'])->name('locations.store');
         Route::put('/magasins/{location}', [Shop\LocationController::class, 'update'])->name('locations.update');
+        Route::post('/caisses', [Shop\RegisterController::class, 'store'])->name('registers.store');
+        Route::put('/caisses/{register}', [Shop\RegisterController::class, 'update'])->name('registers.update');
+        Route::post('/reglements/{payment}/annuler', [Shop\PaymentController::class, 'cancel'])->name('payments.cancel');
+    });
+
+    // Caisse : ouverture, vente (JSON, idempotente), clôture et rapport de session.
+    Route::middleware('can:shop.pos')->group(function () {
+        Route::get('/caisse', [Shop\PosController::class, 'show'])->name('pos');
+        Route::post('/caisse/ouvrir', [Shop\PosController::class, 'open'])->name('pos.open');
+        Route::post('/caisse/vente', [Shop\PosController::class, 'sale'])->name('pos.sale');
+        Route::get('/caisse/produits', [Shop\PosController::class, 'products'])->name('pos.products');
+    });
+    Route::middleware('can:shop')->group(function () {
+        Route::get('/caisse/sessions', [Shop\RegisterController::class, 'sessions'])->name('registers.sessions');
+        Route::get('/caisse/sessions/{session}', [Shop\RegisterController::class, 'session'])->name('registers.session');
+        Route::post('/caisse/sessions/{session}/cloturer', [Shop\RegisterController::class, 'close'])->name('registers.close');
+    });
+
+    Route::middleware('can:shop.sales')->group(function () {
+        Route::get('/clients', [Shop\CustomerController::class, 'index'])->name('customers.index');
+        Route::get('/clients/nouveau', [Shop\CustomerController::class, 'create'])->name('customers.create');
+        Route::post('/clients', [Shop\CustomerController::class, 'store'])->name('customers.store');
+        Route::get('/clients/{customer}', [Shop\CustomerController::class, 'show'])->name('customers.show');
+        Route::get('/clients/{customer}/modifier', [Shop\CustomerController::class, 'edit'])->name('customers.edit');
+        Route::put('/clients/{customer}', [Shop\CustomerController::class, 'update'])->name('customers.update');
+        Route::post('/clients/{customer}/reglement', [Shop\CustomerController::class, 'pay'])->name('customers.pay');
+        Route::post('/clients/{customer}/relance', [Shop\CustomerController::class, 'remind'])->name('customers.remind');
+        Route::get('/clients/{customer}/releve', [Shop\CustomerController::class, 'statement'])->name('customers.statement');
+
+        Route::get('/ventes', [Shop\SaleController::class, 'index'])->name('sales.index');
+        Route::get('/ventes/nouvelle', [Shop\SaleController::class, 'create'])->name('sales.create');
+        Route::post('/ventes', [Shop\SaleController::class, 'store'])->name('sales.store');
+        Route::get('/ventes/{sale}', [Shop\SaleController::class, 'show'])->name('sales.show');
+        Route::get('/ventes/{sale}/modifier', [Shop\SaleController::class, 'edit'])->name('sales.edit');
+        Route::put('/ventes/{sale}', [Shop\SaleController::class, 'update'])->name('sales.update');
+        Route::post('/ventes/{sale}/valider', [Shop\SaleController::class, 'validateSale'])->name('sales.validate');
+        Route::post('/ventes/{sale}/reglement', [Shop\SaleController::class, 'pay'])->name('sales.pay');
+        Route::post('/ventes/{sale}/transformer', [Shop\SaleController::class, 'convert'])->name('sales.convert');
+        Route::post('/ventes/{sale}/annuler', [Shop\SaleController::class, 'cancel'])->name('sales.cancel');
+    });
+
+    // Avoirs, annulations de documents validés, remboursements.
+    Route::middleware('can:shop.refunds')->group(function () {
+        Route::get('/ventes/{sale}/avoir', [Shop\SaleController::class, 'creditForm'])->name('sales.credit');
+        Route::post('/ventes/{sale}/avoir', [Shop\SaleController::class, 'credit'])->name('sales.credit.store');
     });
 
     Route::middleware('can:shop.catalog')->group(function () {
@@ -74,5 +124,6 @@ Route::prefix('boutique')->name('shop.')->group(function () {
         Route::post('/achats/{purchase}/commander', [Shop\PurchaseController::class, 'order'])->name('purchases.order');
         Route::post('/achats/{purchase}/recevoir', [Shop\PurchaseController::class, 'receive'])->name('purchases.receive');
         Route::post('/achats/{purchase}/annuler', [Shop\PurchaseController::class, 'cancel'])->name('purchases.cancel');
+        Route::post('/achats/{purchase}/reglement', [Shop\PurchaseController::class, 'pay'])->name('purchases.pay');
     });
 });

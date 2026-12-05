@@ -33,6 +33,9 @@
     if (\App\Commerce\Commerce::canAccess($user)) {
         $groups[] = [__('Boutique'), array_values(array_filter([
             ['admin.shop.dashboard', __('Vue d’ensemble'), 'store', 'admin.shop.dashboard'],
+            $user->can('shop.pos') ? ['admin.shop.pos', __('Caisse'), 'shopping-cart', 'admin.shop.pos*'] : null,
+            $user->can('shop.sales') ? ['admin.shop.sales.index', __('Ventes'), 'receipt', 'admin.shop.sales.*|admin.shop.registers.*'] : null,
+            $user->can('shop.sales') ? ['admin.shop.customers.index', __('Clients'), 'users', 'admin.shop.customers.*'] : null,
             $user->can('shop.catalog') ? ['admin.shop.products.index', __('Produits'), 'package', 'admin.shop.products.*|admin.shop.categories.*'] : null,
             $user->can('shop.stock') ? ['admin.shop.stock.index', __('Stock'), 'boxes', 'admin.shop.stock.*|admin.shop.transfers.*|admin.shop.counts.*'] : null,
             $user->can('shop.purchases') ? ['admin.shop.purchases.index', __('Achats'), 'truck', 'admin.shop.purchases.*'] : null,

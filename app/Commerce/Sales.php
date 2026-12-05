@@ -1,0 +1,420 @@
+<?php
+
+namespace App\Commerce;
+
+use App\Commerce\Models\Customer;
+use App\Commerce\Models\Packaging;
+use App\Commerce\Models\Product;
+use App\Commerce\Models\RegisterSession;
+use App\Commerce\Models\Sale;
+use App\Commerce\Models\SaleLine;
+use App\Commerce\Models\ShopLog;
+use App\Commerce\Models\Stock as StockRow;
+use App\Commerce\Models\StockMovement;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * Documents de vente : calcul des lignes et des totaux (toujours côté serveur), brouillons,
+ * validation (numéro, sortie de stock, contrôle du crédit), vente en caisse, avoirs,
+ * annulation, devis transformé en facture.
+ */
+final class Sales
+{
+    /**
+     * Montants d'une ligne : prix × quantité − remise ; taxe extraite (prix taxes comprises)
+     * ou ajoutée (prix hors taxe).
+     *
+     * @return array{ht: float, tax: float, total: float}
+     */
+    public static function amounts(float $quantity, float $unitPrice, float $discount, float $rate, bool $inclusive): array
+    {
+        $net = max(0, Money::round(Money::round($quantity * $unitPrice) - $discount));
+        if ($inclusive) {
+            $tax = $rate > 0 ? Money::round($net - $net / (1 + $rate / 100)) : 0.0;
+
+            return ['ht' => Money::round($net - $tax), 'tax' => $tax, 'total' => $net];
+        }
+        $tax = Money::round($net * $rate / 100);
+
+        return ['ht' => $net, 'tax' => $tax, 'total' => Money::round($net + $tax)];
+    }
+
+    /**
+     * Lignes saisies → lignes calculées. Prix du catalogue (conditionnement compris) sauf pour un
+     * gérant ; remise plafonnée sans droit de gérant ; une remise globale est répartie sur les
+     * lignes au prorata (les taxes restent justes).
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     * @return array<int, array<string, mixed>>
+     */
+    public static function buildLines(array $rows, bool $inclusive, User $user, float $globalDiscount = 0, ?Sale $sale = null): array
+    {
+        $manager = $user->can('shop.manage');
+        $lines = [];
+        foreach ($rows as $row) {
+            $qty = round((float) ($row['quantity'] ?? 0), 3);
+            if ($qty <= 0) {
+                continue;
+            }
+            $product = ! empty($row['product_id']) ? Product::query()->with(['unit', 'packagings'])->find($row['product_id']) : null;
+            if (! $product && trim((string) ($row['label'] ?? '')) === '') {
+                continue;
+            }
+            $packaging = $product && ! empty($row['packaging_id']) ? $product->packagings->firstWhere('id', (int) $row['packaging_id']) : null;
+            $catalog = $packaging ? $packaging->price() : (float) ($product?->sale_price ?? 0);
+            $price = $catalog;
+            if (isset($row['unit_price']) && is_numeric($row['unit_price']) && ($manager || ! $product)) {
+                $price = Money::round(max(0, (float) $row['unit_price']));
+                if ($product && abs($price - $catalog) >= 0.005 && $sale) {
+                    ShopLog::record('sale.price_changed', $sale, ['product' => $product->name, 'catalog' => $catalog, 'price' => $price]);
+                }
+            }
+            $rate = $product ? (float) $product->tax_rate : max(0, min(100, (float) ($row['tax_rate'] ?? 0)));
+            $lines[] = [
+                'product_id' => $product?->id,
+                'packaging_id' => $packaging?->id,
+                'label' => $product ? ($packaging ? $product->name.' — '.$packaging->name : $product->name) : Str::limit(trim((string) $row['label']), 186),
+                'factor' => $packaging ? (float) $packaging->quantity : 1.0,
+                'quantity' => $qty,
+                'unit_price' => $price,
+                'discount' => Money::round(max(0, (float) ($row['discount'] ?? 0))),
+                'tax_rate' => $rate,
+                'unit_cost' => round((float) ($product?->cost_price ?? 0), 4),
+            ];
+        }
+        // Remise globale répartie au prorata du montant de chaque ligne.
+        $globalDiscount = Money::round(max(0, $globalDiscount));
+        if ($globalDiscount > 0 && $lines) {
+            $nets = array_map(fn ($l) => max(0, Money::round($l['quantity'] * $l['unit_price']) - $l['discount']), $lines);
+            $sum = array_sum($nets);
+            $globalDiscount = min($globalDiscount, $sum);
+            $left = $globalDiscount;
+            $last = array_key_last($lines);
+            foreach ($lines as $i => &$line) {
+                $share = $i === $last ? $left : Money::round($sum > 0 ? $globalDiscount * $nets[$i] / $sum : 0);
+                $share = min($share, $nets[$i]);
+                $line['discount'] = Money::round($line['discount'] + $share);
+                $left = Money::round($left - $share);
+            }
+            unset($line);
+        }
+        foreach ($lines as &$line) {
+            $gross = Money::round($line['quantity'] * $line['unit_price']);
+            $line['discount'] = min($line['discount'], $gross);
+            if (! $manager && $gross > 0 && $line['discount'] / $gross * 100 > Commerce::maxDiscount() + 0.001) {
+                throw new SaleException(__('Remise trop élevée sur « :label » : :max % au plus sans accord du gérant.', ['label' => $line['label'], 'max' => rtrim(rtrim(number_format(Commerce::maxDiscount(), 2, ',', ''), '0'), ',')]));
+            }
+            $line += self::amounts($line['quantity'], $line['unit_price'], $line['discount'], $line['tax_rate'], $inclusive);
+        }
+        unset($line);
+
+        return $lines;
+    }
+
+    /** Remplace les lignes d'un brouillon et recalcule ses totaux. */
+    public static function fill(Sale $sale, array $lines): void
+    {
+        $sale->lines()->delete();
+        $subtotal = $tax = $total = $discount = $cost = 0.0;
+        foreach ($lines as $line) {
+            $sale->lines()->create(array_intersect_key($line, array_flip(['product_id', 'packaging_id', 'source_line_id', 'label', 'factor', 'quantity', 'unit_price', 'discount', 'tax_rate', 'tax', 'total', 'unit_cost'])));
+            $subtotal += $line['ht'];
+            $tax += $line['tax'];
+            $total += $line['total'];
+            $discount += $line['discount'];
+            $cost += $line['quantity'] * $line['factor'] * $line['unit_cost'];
+        }
+        $sale->update([
+            'subtotal' => Money::round($subtotal), 'tax_total' => Money::round($tax), 'total' => Money::round($total),
+            'discount_total' => Money::round($discount), 'cost_total' => round($cost, 2),
+        ]);
+    }
+
+    /** Enregistre un brouillon (facture ou devis) depuis le formulaire. */
+    public static function saveDraft(Sale $sale, array $data, User $user): Sale
+    {
+        if ($sale->exists && ! $sale->isDraft()) {
+            throw new SaleException(__('Ce document est validé : il ne peut plus être modifié.'));
+        }
+
+        return DB::transaction(function () use ($sale, $data, $user) {
+            $sale->fill([
+                'type' => $data['type'] ?? $sale->type ?? Sale::INVOICE,
+                'customer_id' => $data['customer_id'] ?? null,
+                'location_id' => $data['location_id'],
+                'due_at' => $data['due_at'] ?? null,
+                'note' => $data['note'] ?? null,
+                'prices_include_tax' => Commerce::pricesIncludeTax(),
+            ]);
+            if (! $sale->exists) {
+                $sale->forceFill(['uuid' => (string) Str::uuid(), 'status' => Sale::DRAFT, 'user_id' => $user->id]);
+            }
+            $sale->save();
+            self::fill($sale, self::buildLines($data['lines'] ?? [], $sale->prices_include_tax, $user, (float) ($data['discount'] ?? 0), $sale));
+
+            return $sale->refresh();
+        });
+    }
+
+    /**
+     * Valide un brouillon : numéro, date, échéance, sortie de stock (ticket, facture), contrôle du
+     * plafond de crédit. $paidNow : montant réglé tout de suite (caisse).
+     */
+    public static function validate(Sale $sale, User $user, bool $forceCredit = false, float $paidNow = 0): Sale
+    {
+        return DB::transaction(function () use ($sale, $user, $forceCredit, $paidNow) {
+            $sale = Sale::query()->lockForUpdate()->findOrFail($sale->id);
+            if (! $sale->isDraft()) {
+                throw new SaleException(__('Ce document est déjà validé.'));
+            }
+            $lines = $sale->lines()->with('product')->get();
+            if ($lines->isEmpty()) {
+                throw new SaleException(__('Ajoutez au moins une ligne avant de valider.'));
+            }
+            $customer = $sale->customer_id ? Customer::query()->find($sale->customer_id) : null;
+            $selling = in_array($sale->type, [Sale::TICKET, Sale::INVOICE], true);
+            if ($selling) {
+                self::checkCredit($sale, $customer, Money::round((float) $sale->total - $paidNow), $user, $forceCredit);
+            }
+            $sale->forceFill([
+                'status' => Sale::VALIDATED,
+                'number' => Sequence::next($sale->type),
+                'issued_at' => now(),
+                'customer_name' => $customer?->name,
+                'due_at' => $sale->due_at ?? ($sale->type === Sale::INVOICE ? now()->addDays(Commerce::dueDays()) : now()),
+            ])->save();
+            if ($selling) {
+                self::takeStock($sale, $lines);
+            }
+
+            return $sale;
+        });
+    }
+
+    /** Plafond de crédit : une vente non réglée demande un client, et ne dépasse pas son plafond. */
+    private static function checkCredit(Sale $sale, ?Customer $customer, float $newDebt, User $user, bool $force): void
+    {
+        if ($newDebt <= 0.004) {
+            return;
+        }
+        if (! $customer) {
+            throw new SaleException(__('Une vente non réglée en totalité demande un client (vente à crédit).'));
+        }
+        if ($customer->credit_limit === null) {
+            return;
+        }
+        $balance = $customer->balance();
+        if ($balance + $newDebt <= (float) $customer->credit_limit + 0.004) {
+            return;
+        }
+        if ($force && $user->can('shop.manage')) {
+            ShopLog::record('sale.credit_forced', $sale, ['customer' => $customer->name, 'balance' => $balance, 'debt' => $newDebt, 'limit' => (float) $customer->credit_limit]);
+
+            return;
+        }
+        throw new SaleException(__('Plafond de crédit de :name dépassé : il doit déjà :balance pour un plafond de :limit.', [
+            'name' => $customer->name, 'balance' => Money::format($balance), 'limit' => Money::format($customer->credit_limit),
+        ]));
+    }
+
+    /** Sortie de stock d'une vente validée, en unités de base, après contrôle des quantités. */
+    private static function takeStock(Sale $sale, $lines): void
+    {
+        $needs = [];
+        foreach ($lines as $line) {
+            if ($line->product && $line->product->track_stock) {
+                $needs[$line->product_id] = ($needs[$line->product_id] ?? 0) + round($line->quantity * $line->factor, 3);
+            }
+        }
+        if (! Commerce::allowNegativeStock()) {
+            foreach ($needs as $productId => $qty) {
+                $available = (float) (StockRow::query()->where(['product_id' => $productId, 'location_id' => $sale->location_id])->lockForUpdate()->value('quantity') ?? 0);
+                if ($available + 0.0005 < $qty) {
+                    $name = $lines->firstWhere('product_id', $productId)->product->name;
+                    throw new StockException(__('Stock insuffisant pour « :product » : :available disponible(s).', ['product' => $name, 'available' => Money::quantity($available)]));
+                }
+            }
+        }
+        foreach ($lines as $line) {
+            if ($line->product && $line->product->track_stock) {
+                Stock::move($line->product, $sale->location_id, -round($line->quantity * $line->factor, 3), StockMovement::SALE, $sale, (float) $line->unit_cost);
+            }
+        }
+    }
+
+    /**
+     * Vente en caisse, en une fois : ticket (ou facture) validé et règlements. Idempotente :
+     * le même identifiant (uuid, créé par l'appareil) renvoie la vente déjà enregistrée.
+     *
+     * @return array{sale: Sale, change: float, created: bool}
+     */
+    public static function pos(array $data, User $user, RegisterSession $session): array
+    {
+        if ($existing = Sale::query()->where('uuid', $data['uuid'])->first()) {
+            return ['sale' => $existing, 'change' => 0.0, 'created' => false];
+        }
+        if (! $session->isOpen()) {
+            throw new SaleException(__('Cette session de caisse est clôturée.'));
+        }
+
+        return DB::transaction(function () use ($data, $user, $session) {
+            $sale = new Sale;
+            $sale->forceFill([
+                'uuid' => $data['uuid'], 'type' => ! empty($data['invoice']) ? Sale::INVOICE : Sale::TICKET, 'status' => Sale::DRAFT,
+                'customer_id' => $data['customer_id'] ?? null, 'location_id' => $session->register->location_id,
+                'register_session_id' => $session->id, 'user_id' => $user->id, 'note' => $data['note'] ?? null,
+                'prices_include_tax' => Commerce::pricesIncludeTax(),
+            ])->save();
+            $lines = self::buildLines($data['lines'] ?? [], $sale->prices_include_tax, $user, (float) ($data['discount'] ?? 0), $sale);
+            if ($lines === []) {
+                throw new SaleException(__('Ajoutez au moins une ligne avant de valider.'));
+            }
+            self::fill($sale, $lines);
+            $total = (float) $sale->total;
+
+            // Règlements : la monnaie rendue sort de l'espèce reçue.
+            $payments = collect($data['payments'] ?? [])->filter(fn ($p) => (float) ($p['amount'] ?? 0) > 0 && in_array($p['method'] ?? '', \App\Commerce\Models\Payment::METHODS, true))->values();
+            $tendered = Money::round($payments->sum(fn ($p) => (float) $p['amount']));
+            $change = max(0, Money::round($tendered - $total));
+            $cash = Money::round($payments->where('method', 'cash')->sum(fn ($p) => (float) $p['amount']));
+            if ($change > $cash + 0.004) {
+                throw new SaleException(__('Le montant reçu dépasse le total : seule une partie en espèces peut être rendue.'));
+            }
+            $paid = Money::round(min($tendered, $total));
+            self::validate($sale, $user, (bool) ($data['force_credit'] ?? false), $paid);
+            $sale->refresh();
+            $toReturn = $change;
+            foreach ($payments as $p) {
+                $amount = Money::round((float) $p['amount']);
+                if ($p['method'] === 'cash' && $toReturn > 0) {
+                    $back = min($amount, $toReturn);
+                    $amount = Money::round($amount - $back);
+                    $toReturn = Money::round($toReturn - $back);
+                }
+                if ($amount > 0) {
+                    Payments::forSale($sale, $amount, $p['method'], $user, $session, $p['reference'] ?? null);
+                    $sale->refresh();
+                }
+            }
+            if ($sale->customer_id) {
+                Payments::allocate($sale->customer);
+            }
+
+            return ['sale' => $sale->refresh(), 'change' => $change, 'created' => true];
+        });
+    }
+
+    /**
+     * Avoir sur une vente validée : quantités reprises par ligne, remise en stock au choix,
+     * remboursement au choix (dans la limite de ce que le client a payé en trop).
+     *
+     * @param  array<int, float>  $quantities  ligne d'origine → quantité reprise
+     */
+    public static function creditNote(Sale $sale, array $quantities, bool $restock, User $user, ?string $note = null, ?array $refund = null, ?RegisterSession $session = null): Sale
+    {
+        return DB::transaction(function () use ($sale, $quantities, $restock, $user, $note, $refund, $session) {
+            $sale = Sale::query()->lockForUpdate()->findOrFail($sale->id);
+            if (! $sale->isSale()) {
+                throw new SaleException(__('Un avoir ne se fait que sur un ticket ou une facture validés.'));
+            }
+            $rows = [];
+            foreach ($sale->lines()->lockForUpdate()->get() as $line) {
+                $qty = round(min((float) ($quantities[$line->id] ?? 0), $line->returnable()), 3);
+                if ($qty <= 0) {
+                    continue;
+                }
+                $discount = $line->quantity > 0 ? Money::round((float) $line->discount * $qty / $line->quantity) : 0.0;
+                $rows[] = ['line' => $line, 'qty' => $qty] + [
+                    'product_id' => $line->product_id, 'packaging_id' => $line->packaging_id, 'source_line_id' => $line->id,
+                    'label' => $line->label, 'factor' => $line->factor, 'quantity' => $qty, 'unit_price' => (float) $line->unit_price,
+                    'discount' => $discount, 'tax_rate' => (float) $line->tax_rate, 'unit_cost' => $line->unit_cost,
+                ] + self::amounts($qty, (float) $line->unit_price, $discount, (float) $line->tax_rate, $sale->prices_include_tax);
+            }
+            if ($rows === []) {
+                throw new SaleException(__('Indiquez au moins une quantité à reprendre.'));
+            }
+            $credit = new Sale;
+            $credit->forceFill([
+                'uuid' => (string) Str::uuid(), 'type' => Sale::CREDIT_NOTE, 'status' => Sale::DRAFT, 'customer_id' => $sale->customer_id,
+                'location_id' => $sale->location_id, 'parent_id' => $sale->id, 'user_id' => $user->id, 'note' => $note,
+                'prices_include_tax' => $sale->prices_include_tax, 'register_session_id' => $session?->id,
+            ])->save();
+            self::fill($credit, $rows);
+            $credit->forceFill(['status' => Sale::VALIDATED, 'number' => Sequence::next('credit_note'), 'issued_at' => now(), 'due_at' => now(), 'customer_name' => $sale->customer_name])->save();
+            foreach ($rows as $row) {
+                $row['line']->update(['returned_quantity' => round($row['line']->returned_quantity + $row['qty'], 3)]);
+                $product = $row['line']->product;
+                if ($restock && $product && $product->track_stock) {
+                    Stock::move($product, $sale->location_id, round($row['qty'] * $row['factor'], 3), StockMovement::RETURN, $credit, (float) $row['unit_cost']);
+                }
+            }
+            $sale->update(['credited_total' => Money::round((float) $sale->credited_total + (float) $credit->total)]);
+            ShopLog::record('sale.credit_note', $sale, ['credit_note' => $credit->number, 'total' => (float) $credit->total, 'restock' => $restock]);
+
+            if ($refund && (float) ($refund['amount'] ?? 0) > 0) {
+                $refundable = self::refundable($sale->refresh());
+                $amount = Money::round(min((float) $refund['amount'], $refundable, (float) $credit->total));
+                if ($amount > 0) {
+                    Payments::refund($credit, $amount, $refund['method'] ?? 'cash', $user, $session, $refund['reference'] ?? null);
+                }
+            }
+
+            return $credit->refresh();
+        });
+    }
+
+    /** Trop-perçu d'une vente (payé + avoirs − total − déjà remboursé) : ce qui peut être rendu au client. */
+    public static function refundable(Sale $sale): float
+    {
+        $refunded = (float) \App\Commerce\Models\Payment::query()->whereIn('sale_id', $sale->children()->where('type', Sale::CREDIT_NOTE)->select('id'))
+            ->where('direction', 'out')->whereNull('cancelled_at')->sum('amount');
+
+        return max(0, Money::round((float) $sale->paid_total + (float) $sale->credited_total - (float) $sale->total - $refunded));
+    }
+
+    /**
+     * Annule un document. Brouillon ou devis : simplement annulé. Ticket ou facture validés :
+     * avoir sur tout ce qui reste, marchandise remise en stock.
+     */
+    public static function cancel(Sale $sale, User $user, ?string $note = null): ?Sale
+    {
+        if ($sale->isDraft() || $sale->type === Sale::QUOTE) {
+            if (! in_array($sale->status, [Sale::DRAFT, Sale::VALIDATED], true)) {
+                throw new SaleException(__('Ce document ne peut plus être annulé.'));
+            }
+            $sale->update(['status' => Sale::CANCELLED]);
+            ShopLog::record('sale.cancelled', $sale, ['type' => $sale->type]);
+
+            return null;
+        }
+        $quantities = $sale->lines->mapWithKeys(fn (SaleLine $l) => [$l->id => $l->returnable()])->all();
+        $credit = self::creditNote($sale, $quantities, true, $user, $note ?? __('Annulation de :number', ['number' => $sale->number]));
+        ShopLog::record('sale.cancelled', $sale, ['credit_note' => $credit->number]);
+
+        return $credit;
+    }
+
+    /** Devis → facture brouillon (mêmes lignes et prix) ; le devis est marqué « transformé ». */
+    public static function convert(Sale $quote, User $user): Sale
+    {
+        if ($quote->type !== Sale::QUOTE || ! in_array($quote->status, [Sale::DRAFT, Sale::VALIDATED], true)) {
+            throw new SaleException(__('Seul un devis en cours peut être transformé en facture.'));
+        }
+
+        return DB::transaction(function () use ($quote, $user) {
+            $invoice = new Sale;
+            $invoice->forceFill([
+                'uuid' => (string) Str::uuid(), 'type' => Sale::INVOICE, 'status' => Sale::DRAFT, 'customer_id' => $quote->customer_id,
+                'location_id' => $quote->location_id, 'parent_id' => $quote->id, 'user_id' => $user->id, 'note' => $quote->note,
+                'prices_include_tax' => $quote->prices_include_tax,
+            ])->save();
+            self::fill($invoice, $quote->lines->map(fn (SaleLine $l) => $l->only(['product_id', 'packaging_id', 'label', 'factor', 'quantity', 'unit_price', 'discount', 'tax_rate', 'unit_cost'])
+                + self::amounts($l->quantity, (float) $l->unit_price, (float) $l->discount, (float) $l->tax_rate, $quote->prices_include_tax))->all());
+            $quote->update(['status' => Sale::CONVERTED]);
+
+            return $invoice;
+        });
+    }
+}

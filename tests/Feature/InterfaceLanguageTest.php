@@ -81,7 +81,7 @@ class InterfaceLanguageTest extends TestCase
         $string = "'((?:[^'\\\\]|\\\\.)*)'";
         $missing = [];
 
-        $files = Finder::create()->files()->in([app_path(), resource_path('views'), resource_path('js/builder')])
+        $files = Finder::create()->files()->in([app_path(), resource_path('views'), resource_path('js/builder'), resource_path('js/pos')])
             ->name(['*.php', '*.js', '*.jsx'])
             ->notName('MakePluginCommand.php'); // contient des modèles de plugin, pas des textes de l'interface
         foreach ($files as $file) {

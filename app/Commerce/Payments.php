@@ -1,0 +1,170 @@
+<?php
+
+namespace App\Commerce;
+
+use App\Commerce\Models\Customer;
+use App\Commerce\Models\Payment;
+use App\Commerce\Models\Purchase;
+use App\Commerce\Models\RegisterSession;
+use App\Commerce\Models\Sale;
+use App\Commerce\Models\ShopLog;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Règlements : encaissement d'une vente (total, partiel), règlement d'un client imputé sur ses
+ * dettes les plus anciennes (le reste devient une avance), remboursement d'un avoir, paiement
+ * d'un fournisseur, annulation d'un règlement saisi par erreur.
+ */
+final class Payments
+{
+    public static function forSale(Sale $sale, float $amount, string $method, User $user, ?RegisterSession $session = null, ?string $reference = null, ?string $note = null, $paidAt = null): Payment
+    {
+        return DB::transaction(function () use ($sale, $amount, $method, $user, $session, $reference, $note, $paidAt) {
+            $sale = Sale::query()->lockForUpdate()->findOrFail($sale->id);
+            self::check($amount, $method);
+            if (! $sale->isSale()) {
+                throw new SaleException(__('Seuls un ticket ou une facture validés peuvent être réglés.'));
+            }
+            $amount = Money::round($amount);
+            if ($amount > $sale->due() + 0.004) {
+                throw new SaleException(__('Le règlement (:amount) dépasse le reste à payer (:due).', ['amount' => Money::format($amount), 'due' => Money::format($sale->due())]));
+            }
+            $payment = Payment::create([
+                'direction' => Payment::IN, 'method' => $method, 'amount' => $amount, 'sale_id' => $sale->id, 'customer_id' => $sale->customer_id,
+                'register_session_id' => $session?->id, 'user_id' => $user->id, 'reference' => $reference, 'note' => $note, 'paid_at' => $paidAt ?? now(),
+            ]);
+            $sale->update(['paid_total' => Money::round((float) $sale->paid_total + $amount)]);
+
+            return $payment;
+        });
+    }
+
+    /** Règlement d'un client sans document précis : imputé sur ses dettes, de la plus ancienne à la plus récente. */
+    public static function fromCustomer(Customer $customer, float $amount, string $method, User $user, ?RegisterSession $session = null, ?string $reference = null, ?string $note = null): Payment
+    {
+        self::check($amount, $method);
+
+        return DB::transaction(function () use ($customer, $amount, $method, $user, $session, $reference, $note) {
+            $payment = Payment::create([
+                'direction' => Payment::IN, 'method' => $method, 'amount' => Money::round($amount), 'customer_id' => $customer->id,
+                'register_session_id' => $session?->id, 'user_id' => $user->id, 'reference' => $reference, 'note' => $note, 'paid_at' => now(),
+            ]);
+            self::allocate($customer);
+
+            return $payment;
+        });
+    }
+
+    /**
+     * Impute les règlements non affectés (avances) d'un client sur ses ventes non soldées, les plus
+     * anciennes d'abord. Un règlement plus grand qu'une dette est scindé ; le total ne change pas.
+     */
+    public static function allocate(Customer $customer): void
+    {
+        DB::transaction(function () use ($customer) {
+            $free = Payment::query()->where('customer_id', $customer->id)->whereNull('sale_id')->where('direction', Payment::IN)
+                ->whereNull('cancelled_at')->orderBy('id')->lockForUpdate()->get();
+            if ($free->isEmpty()) {
+                return;
+            }
+            $sales = Sale::query()->where('customer_id', $customer->id)->where('status', Sale::VALIDATED)
+                ->whereIn('type', [Sale::TICKET, Sale::INVOICE])->orderBy('issued_at')->orderBy('id')->lockForUpdate()->get()
+                ->filter(fn (Sale $s) => $s->due() > 0)->values();
+            foreach ($free as $payment) {
+                foreach ($sales as $sale) {
+                    $left = (float) $payment->amount;
+                    if ($left <= 0) {
+                        break;
+                    }
+                    $take = Money::round(min($left, $sale->due()));
+                    if ($take <= 0) {
+                        continue;
+                    }
+                    if ($take >= $left - 0.004) {
+                        $payment->update(['sale_id' => $sale->id]);
+                    } else {
+                        $payment->update(['amount' => Money::round($left - $take)]);
+                        $payment->replicate()->fill(['amount' => $take, 'sale_id' => $sale->id])->save();
+                    }
+                    $sale->paid_total = Money::round((float) $sale->paid_total + $take);
+                    $sale->save();
+                    if ($payment->sale_id) {
+                        break;
+                    }
+                }
+            }
+        });
+    }
+
+    /** Remboursement d'un avoir au client (sortie d'argent). */
+    public static function refund(Sale $creditNote, float $amount, string $method, User $user, ?RegisterSession $session = null, ?string $reference = null): Payment
+    {
+        self::check($amount, $method);
+
+        return Payment::create([
+            'direction' => Payment::OUT, 'method' => $method, 'amount' => Money::round($amount), 'sale_id' => $creditNote->id,
+            'customer_id' => $creditNote->customer_id, 'register_session_id' => $session?->id, 'user_id' => $user->id,
+            'reference' => $reference, 'note' => __('Remboursement de l’avoir :number', ['number' => $creditNote->number]), 'paid_at' => now(),
+        ]);
+    }
+
+    /** Paiement d'un fournisseur sur un achat (acompte avant réception compris). */
+    public static function toSupplier(Purchase $purchase, float $amount, string $method, User $user, ?string $reference = null, ?string $note = null): Payment
+    {
+        self::check($amount, $method);
+
+        return DB::transaction(function () use ($purchase, $amount, $method, $user, $reference, $note) {
+            $purchase = Purchase::query()->lockForUpdate()->findOrFail($purchase->id);
+            if ($purchase->status === Purchase::CANCELLED) {
+                throw new SaleException(__('Un achat annulé ne se règle pas.'));
+            }
+            $due = Money::round((float) $purchase->total - (float) $purchase->paid_total);
+            $amount = Money::round($amount);
+            if ($amount > $due + 0.004) {
+                throw new SaleException(__('Le règlement (:amount) dépasse le reste à payer (:due).', ['amount' => Money::format($amount), 'due' => Money::format($due)]));
+            }
+            $payment = Payment::create([
+                'direction' => Payment::OUT, 'method' => $method, 'amount' => $amount, 'purchase_id' => $purchase->id, 'supplier_id' => $purchase->supplier_id,
+                'user_id' => $user->id, 'reference' => $reference, 'note' => $note, 'paid_at' => now(),
+            ]);
+            $purchase->update(['paid_total' => Money::round((float) $purchase->paid_total + $amount)]);
+
+            return $payment;
+        });
+    }
+
+    /** Annule un règlement saisi par erreur : le document lié retrouve son reste à payer. */
+    public static function cancel(Payment $payment, User $user): void
+    {
+        DB::transaction(function () use ($payment, $user) {
+            $payment = Payment::query()->lockForUpdate()->findOrFail($payment->id);
+            if ($payment->isCancelled()) {
+                return;
+            }
+            if ($payment->register_session_id && $payment->method === Payment::CASH && $payment->sessionClosed()) {
+                throw new SaleException(__('Ce règlement en espèces appartient à une caisse clôturée : il ne peut plus être annulé.'));
+            }
+            $payment->update(['cancelled_at' => now(), 'cancelled_by' => $user->id]);
+            if ($payment->direction === Payment::IN && $payment->sale_id) {
+                $sale = Sale::query()->lockForUpdate()->find($payment->sale_id);
+                $sale?->update(['paid_total' => max(0, Money::round((float) $sale->paid_total - (float) $payment->amount))]);
+            }
+            if ($payment->purchase_id) {
+                $purchase = Purchase::query()->lockForUpdate()->find($payment->purchase_id);
+                $purchase?->update(['paid_total' => max(0, Money::round((float) $purchase->paid_total - (float) $payment->amount))]);
+            }
+            ShopLog::record('payment.cancelled', $payment, ['amount' => (float) $payment->amount, 'method' => $payment->method, 'sale_id' => $payment->sale_id, 'purchase_id' => $payment->purchase_id]);
+        });
+    }
+
+    private static function check(float $amount, string $method): void
+    {
+        if ($amount <= 0) {
+            throw new SaleException(__('Le montant doit être supérieur à zéro.'));
+        }
+        if (! in_array($method, Payment::METHODS, true)) {
+            throw new SaleException(__('Mode de règlement inconnu.'));
+        }
+    }
+}

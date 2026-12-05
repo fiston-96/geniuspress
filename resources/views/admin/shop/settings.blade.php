@@ -43,6 +43,26 @@
             </div>
         </section>
 
+        <section class="grid grid-cols-1 gap-4 rounded-2xl border border-line bg-white p-6 sm:grid-cols-2">
+            <h2 class="text-sm font-semibold text-night sm:col-span-2">{{ __('Ventes et caisse') }}</h2>
+            <label class="flex items-start gap-2 text-sm sm:col-span-2">
+                <input type="hidden" name="shop_prices_include_tax" value="0">
+                <input type="checkbox" name="shop_prices_include_tax" value="1" @checked(old('shop_prices_include_tax', $settings['shop_prices_include_tax'] ?? true)) class="mt-0.5">
+                <span><span class="font-medium text-night">{{ __('Prix de vente taxes comprises') }}</span><br><span class="text-xs text-slate-500">{{ __('Décochez si vos prix sont hors taxe : la taxe s’ajoute alors au prix.') }}</span></span>
+            </label>
+            <label class="flex items-start gap-2 text-sm sm:col-span-2">
+                <input type="hidden" name="shop_negative_stock" value="0">
+                <input type="checkbox" name="shop_negative_stock" value="1" @checked(old('shop_negative_stock', $settings['shop_negative_stock'] ?? false)) class="mt-0.5">
+                <span><span class="font-medium text-night">{{ __('Vendre même sans stock suffisant') }}</span><br><span class="text-xs text-slate-500">{{ __('Le stock peut devenir négatif ; à régulariser par un achat ou un inventaire.') }}</span></span>
+            </label>
+            <label class="block min-w-0 text-sm font-medium text-night">{{ __('Remise maximale sans gérant (%)') }}
+                <input type="number" name="shop_max_discount" value="{{ old('shop_max_discount', $settings['shop_max_discount'] ?? 10) }}" min="0" max="100" step="0.01" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
+            </label>
+            <label class="block min-w-0 text-sm font-medium text-night">{{ __('Délai de paiement des factures (jours)') }}
+                <input type="number" name="shop_due_days" value="{{ old('shop_due_days', $settings['shop_due_days'] ?? 30) }}" min="0" max="365" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
+            </label>
+        </section>
+
         @if (auth()->user()->isAdmin())
             <label class="flex items-start gap-3 rounded-2xl border border-line bg-white p-6 text-sm">
                 <input type="hidden" name="commerce_enabled" value="0">
@@ -81,6 +101,32 @@
                 </select>
                 <input name="address" maxlength="255" placeholder="{{ __('Adresse') }}" aria-label="{{ __('Adresse') }}" class="min-w-0 rounded-lg border border-line px-3 py-2 text-sm">
                 <input name="phone" maxlength="40" placeholder="{{ __('Téléphone') }}" aria-label="{{ __('Téléphone') }}" class="min-w-0 rounded-lg border border-line px-3 py-2 text-sm">
+                <button class="grid h-9 w-9 place-items-center rounded-lg bg-brand-600 text-white hover:bg-brand-700" title="{{ __('Ajouter') }}" aria-label="{{ __('Ajouter') }}"><x-icon name="plus" /></button>
+            </form>
+        </div>
+    </section>
+
+    <section class="mt-10 max-w-3xl">
+        <h2 class="text-lg font-semibold text-night">{{ __('Caisses') }}</h2>
+        <p class="mt-1 text-sm text-slate-500">{{ __('Une caisse par poste d’encaissement. Chacune s’ouvre avec un fond et se clôture avec le comptage des espèces.') }}</p>
+        <div class="mt-4 space-y-3">
+            @foreach ($registers as $register)
+                <form method="POST" action="{{ route('admin.shop.registers.update', $register) }}" class="grid grid-cols-1 gap-2 rounded-xl border border-line bg-white p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-center">
+                    @csrf @method('PUT')
+                    <input name="name" value="{{ $register->name }}" required maxlength="80" aria-label="{{ __('Nom') }}" class="min-w-0 rounded-lg border border-line px-3 py-2 text-sm">
+                    <span class="min-w-0 truncate text-sm text-slate-600">{{ $register->location?->name }}@if ($register->openSession) · <span class="text-emerald-700">{{ __('ouverte') }}</span>@endif</span>
+                    <div class="flex items-center gap-2">
+                        <label class="flex items-center gap-1.5 text-xs text-slate-600"><input type="checkbox" name="is_active" value="1" @checked($register->is_active)>{{ __('Active') }}</label>
+                        <button class="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-paper hover:text-night" title="{{ __('Enregistrer') }}" aria-label="{{ __('Enregistrer') }}"><x-icon name="check" /></button>
+                    </div>
+                </form>
+            @endforeach
+            <form method="POST" action="{{ route('admin.shop.registers.store') }}" class="grid grid-cols-1 gap-2 rounded-xl border border-dashed border-line bg-white/60 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-center">
+                @csrf
+                <input name="name" required maxlength="80" placeholder="{{ __('Nouvelle caisse') }}" aria-label="{{ __('Nom') }}" class="min-w-0 rounded-lg border border-line px-3 py-2 text-sm">
+                <select name="location_id" aria-label="{{ __('Magasin') }}" class="min-w-0 rounded-lg border border-line px-3 py-2 text-sm">
+                    @foreach ($locations->where('is_active', true) as $location)<option value="{{ $location->id }}">{{ $location->name }}</option>@endforeach
+                </select>
                 <button class="grid h-9 w-9 place-items-center rounded-lg bg-brand-600 text-white hover:bg-brand-700" title="{{ __('Ajouter') }}" aria-label="{{ __('Ajouter') }}"><x-icon name="plus" /></button>
             </form>
         </div>

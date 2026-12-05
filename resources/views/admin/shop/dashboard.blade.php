@@ -4,10 +4,26 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
         <h1 class="text-2xl font-semibold tracking-tight text-night">{{ \App\Models\Setting::read('shop_name') ?: __('Boutique') }}</h1>
         <div class="flex flex-wrap gap-2">
+            @can('shop.pos')<a href="{{ route('admin.shop.pos') }}" class="inline-flex items-center gap-2 rounded-lg bg-night px-3 py-2 text-sm font-semibold text-white hover:bg-night/90"><x-icon name="shopping-cart" class="h-4 w-4" />{{ __('Caisse') }}</a>@endcan
+            @can('shop.sales')<a href="{{ route('admin.shop.sales.create') }}" class="inline-flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-sm font-medium text-night hover:bg-paper"><x-icon name="file-plus" class="h-4 w-4" />{{ __('Nouvelle facture') }}</a>@endcan
             @can('shop.catalog')<a href="{{ route('admin.shop.products.create') }}" class="inline-flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-sm font-medium text-night hover:bg-paper"><x-icon name="package-plus" class="h-4 w-4" />{{ __('Nouveau produit') }}</a>@endcan
             @can('shop.purchases')<a href="{{ route('admin.shop.purchases.create') }}" class="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700"><x-icon name="truck" class="h-4 w-4" />{{ __('Nouvel achat') }}</a>@endcan
         </div>
     </div>
+
+    @if ($sales)
+        <div class="mt-6 grid gap-4 sm:grid-cols-3">
+            <div class="rounded-2xl border border-line bg-white p-5"><p class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ __('Ventes du jour') }}</p><p class="mt-2 text-2xl font-semibold text-night">{{ \App\Commerce\Money::format($sales['today']) }}</p><p class="text-xs text-slate-500">{{ trans_choice(':count vente|:count ventes', $sales['count'], ['count' => $sales['count']]) }}</p></div>
+            <a href="{{ auth()->user()->can('shop.sales') ? route('admin.shop.sales.index', ['filtre' => 'impayes']) : '#' }}" class="rounded-2xl border border-line bg-white p-5 hover:bg-paper/60"><p class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ __('Reste à encaisser') }}</p><p class="mt-2 text-2xl font-semibold {{ $sales['unpaid'] > 0 ? 'text-red-700' : 'text-night' }}">{{ \App\Commerce\Money::format($sales['unpaid']) }}</p><p class="text-xs text-slate-500">{{ __('Factures et tickets non soldés') }}</p></a>
+            <div class="rounded-2xl border border-line bg-white p-5"><p class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ __('Caisses ouvertes') }}</p>
+                @forelse ($sales['sessions'] as $open)
+                    <a href="{{ route('admin.shop.registers.session', $open) }}" class="mt-1 block truncate text-sm text-night hover:underline">{{ $open->register?->name }} · {{ $open->user?->name }}</a>
+                @empty
+                    <p class="mt-2 text-sm text-slate-500">{{ __('Aucune caisse ouverte.') }}</p>
+                @endforelse
+            </div>
+        </div>
+    @endif
 
     <div class="mt-6 grid gap-4 sm:grid-cols-3">
         @foreach ([[__('Produits actifs'), number_format($products, 0, ',', ' ')], [__('Valeur du stock (au coût)'), \App\Commerce\Money::format($stockValue)], [__('Magasins et dépôts'), $locations]] as [$label, $value])

@@ -162,6 +162,7 @@ final class Stock
             $source instanceof Transfer => 'transfer',
             $source instanceof StockCount => 'count',
             $source instanceof Location => 'location',
+            $source instanceof Models\Sale => 'sale',
             default => class_basename($source),
         };
     }

@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Commerce\Models;
+
+use App\Models\User;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/** Journal des actions sensibles de la boutique (avoir, annulation, remise forcée…). Jamais modifié. */
+#[Fillable(['user_id', 'action', 'subject_type', 'subject_id', 'data'])]
+class ShopLog extends Model
+{
+    public const UPDATED_AT = null;
+
+    protected $table = 'shop_logs';
+
+    protected function casts(): array
+    {
+        return ['data' => 'array'];
+    }
+
+    public static function record(string $action, ?Model $subject = null, array $data = []): self
+    {
+        return self::create([
+            'user_id' => auth()->id(), 'action' => $action,
+            'subject_type' => $subject ? class_basename($subject) : null, 'subject_id' => $subject?->getKey(),
+            'data' => $data ?: null,
+        ]);
+    }
+
+    public static function actionLabels(): array
+    {
+        return [
+            'sale.validated' => __('Vente validée'), 'sale.credit_note' => __('Avoir émis'), 'sale.cancelled' => __('Document annulé'),
+            'sale.discount_forced' => __('Remise au-delà du plafond'), 'sale.price_changed' => __('Prix modifié'),
+            'sale.credit_forced' => __('Plafond de crédit dépassé'), 'payment.cancelled' => __('Règlement annulé'),
+            'register.closed' => __('Caisse clôturée'),
+        ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+}

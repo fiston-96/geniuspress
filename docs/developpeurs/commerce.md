@@ -30,7 +30,8 @@ Les utilisateurs gardent leur rôle du site (`admin`, `editor`, `author`) et re�
 | `accountant` (comptable) | factures, paiements, comptes financiers, dépenses, rapports |
 
 Un administrateur du site a tous les droits. Portes (`Gate`) : `shop.manage`, `shop.catalog`,
-`shop.stock`, `shop.purchases`, `shop.pos`, `shop.sales`, `shop.finance`, `shop.reports`.
+`shop.stock`, `shop.purchases`, `shop.suppliers`, `shop.pos`, `shop.sales`, `shop.finance`,
+`shop.reports`, `shop.refunds` (avoirs, annulation d'un document validé : gérant et comptable).
 Un utilisateur rattaché à un magasin ne voit que ce magasin (caisse, stock, ventes).
 
 ## Données
@@ -63,19 +64,45 @@ de la boutique. Toute quantité stockée est en **unité de base** du produit.
 
 ### Phase 2 — caisse, clients, factures
 
-- `shop_customers` : client (téléphone, e-mail, adresse, n° fiscal, plafond de crédit). Données
-  personnelles : jamais dans un export de site.
-- `shop_registers` (caisses d'un magasin) et `shop_register_sessions` (ouverture avec fond de
-  caisse, clôture avec montant compté, écart).
-- `shop_sales` + `shop_sale_lines` : un seul modèle de document commercial, `type` ticket |
-  invoice (facture) | quote (devis) | credit_note (avoir) ; numérotation continue par type et par
-  année, jamais réutilisée ; une facture validée n'est plus modifiable (on fait un avoir).
-- `shop_payments` : règlements (espèces, Mobile Money, carte, virement, crédit client), liés à
-  une vente ou à un achat, imputés sur un compte financier. Vente à crédit = reste dû au client.
-- Caisse : écran plein format (React, `resources/js/pos/`), recherche et code-barres, choix du
-  conditionnement, remise, plusieurs règlements, ticket 80 mm imprimable, facture A4 PDF.
-  Conçue pour un mode hors ligne ultérieur : chaque vente a un identifiant créé sur l'appareil
-  (UUID), l'enregistrement est idempotent.
+Phase **2a livrée** (clients, documents, règlements, caisse) ; la phase **2b** ajoute les options
+du marchand (lots, variantes, double devise, tarifs, numéros de série), les étiquettes code-barres,
+l'import CSV et les retours fournisseurs.
+
+- `shop_customers` : client (téléphone, e-mail, adresse, n° fiscal, plafond de crédit `credit_limit` :
+  vide = sans limite, 0 = pas de crédit). Données personnelles : jamais dans un export de site.
+- `shop_registers` (caisses d'un magasin, une « Caisse 1 » créée d'office) et
+  `shop_register_sessions` (ouverture avec fond de caisse, rapport X en cours, clôture Z avec
+  montant compté et écart). `Registers::current($user)` : sa propre session ouverte, ou celle de son
+  magasin pour un utilisateur rattaché à un magasin ; un utilisateur sans magasin (admin, gérant)
+  n'entre jamais dans la session d'un caissier.
+- `shop_sales` + `shop_sale_lines` : un seul modèle de document, `type` ticket | invoice | quote
+  (devis) | credit_note (avoir) ; numéros `TK`, `FAC`, `DEV`, `AV` par `Sequence` (continus par type et
+  par année, jamais réutilisés). Brouillon modifiable → validation (stock sorti) ; un document validé
+  n'est plus modifié : l'annulation émet un avoir total, l'avoir partiel choisit les quantités, la
+  remise en stock et un remboursement éventuel (`Sales::refundable` : jamais plus que le trop-perçu).
+  Devis → facture en un clic.
+- `shop_payments` : règlements (espèces, Mobile Money, carte, virement, chèque…) entrants (client) ou
+  sortants (remboursement, fournisseur), liés à une vente, à un achat ou seulement au client
+  (**acompte**). Les acomptes sont imputés sur les documents ouverts, du plus ancien au plus récent
+  (`Payments::allocate`, découpage d'un règlement si besoin). Un règlement annulé reste au journal.
+  Solde client = ventes − avoirs − règlements reçus + remboursements.
+- `shop_logs` : journal d'audit (annulation, avoir, crédit forcé, prix modifié, remise au-delà du
+  plafond, règlement annulé, clôture de caisse).
+- Caisse (`/admin/boutique/caisse`) : écran plein format React (`resources/js/pos/`, `calc.js` miroir
+  de `Sales::amounts`), catalogue du magasin de la session, recherche et code-barres (produit ou
+  conditionnement), remise par ligne ou globale (%/montant), ventes en attente (stockées sur
+  l'appareil), client (recherche, création rapide), plusieurs règlements, monnaie rendue, ticket ou
+  facture, raccourcis F2/F4/F8/F9. Chaque vente porte un UUID créé sur l'appareil : l'envoi est
+  idempotent (même UUID = même vente), base du futur mode hors ligne.
+- Impressions (`sales.print`, HTML imprimable, « Enregistrer en PDF » du navigateur — pas de
+  bibliothèque PDF) : facture/devis/avoir A4, ticket 80 mm, bon de livraison sans prix, relevé de
+  compte client sur une période (solde d'ouverture et solde courant), rapport de caisse X/Z.
+- Relances : `ShopDebtReminder` par e-mail (documents dus, échéances, total) ; une erreur d'envoi
+  n'interrompt rien. Le SMS viendra avec la messagerie de la boutique.
+- Règlements fournisseurs : depuis la fiche d'achat (`purchases.pay`), partiels, reste dû recalculé.
+- Réglages « Ventes et caisse » : prix TTC ou HT (`shop_prices_include_tax`), stock négatif autorisé
+  (`shop_negative_stock`, refusé par défaut), remise maximale sans gérant (`shop_max_discount`, 10 %),
+  échéance des factures (`shop_due_days`) ; liste des caisses par magasin.
 
 ### Phase 3 — finances, dépenses, rapports
 
@@ -104,26 +131,27 @@ Fonctions de base, toujours présentes. ✅ = livré, sinon phase prévue.
 - ✅ Stock par magasin et dépôt, seuil d'alerte, ajustements (fixer, entrée, sortie, perte, retour)
 - ✅ Journal des mouvements immuable, contrôle `geniuspress:shop-stock --check`
 - ✅ Transferts entre magasins (vérification du stock disponible), inventaires (seuls les produits comptés changent)
-- Étiquettes code-barres imprimables, import/export CSV des produits (phase 2)
+- Étiquettes code-barres imprimables, import/export CSV des produits (phase 2b)
 
 **Fournisseurs et achats**
 - ✅ Fiche fournisseur, commandes, réceptions partielles ou totales, coût moyen pondéré, montant dû
-- Règlements fournisseurs partiels (phase 2, `shop_payments`), échéancier des dettes fournisseurs (phase 3)
-- Retour de marchandise au fournisseur (sortie de stock + avoir fournisseur) (phase 2)
+- ✅ Règlements fournisseurs partiels ; échéancier des dettes fournisseurs (phase 3)
+- Retour de marchandise au fournisseur (sortie de stock + avoir fournisseur) (phase 2b)
 
-**Ventes, factures, clients (phase 2)**
-- Devis → facture (conversion en un clic), bon de livraison, ticket de caisse
-- Facture en **brouillon modifiable** ; une fois validée, elle n'est plus modifiée : on l'annule par un
-  **avoir** (total ou partiel), qui remet le stock et réduit la dette du client. Numéros jamais réutilisés.
-- **Paiement total, partiel ou nul** : plusieurs règlements par facture (espèces, Mobile Money, carte,
-  virement), reste dû calculé ; acomptes (paiement avant facture) imputés ensuite.
-- **Dettes clients** : solde par client, plafond de crédit (vente bloquée ou avertie au-delà), factures
-  échues, **relances** par e-mail/SMS (si la messagerie est active), encaissement d'une dette depuis la fiche.
-- **Fiche client** : coordonnées, n° fiscal, historique des achats, factures, règlements, avoirs, solde,
-  **relevé de compte** imprimable (PDF) sur une période.
-- Retours clients : remboursement ou avoir, remise en stock (ou en perte si abîmé).
-- Remises par ligne ou sur le total (limite par rôle), taxes par ligne.
-- Caisse : sessions avec fond, clôture et écart, rapport de fin de journée (Z).
+**Ventes, factures, clients**
+- ✅ Devis → facture (conversion en un clic), bon de livraison, ticket de caisse
+- ✅ Facture en **brouillon modifiable** ; une fois validée, elle n'est plus modifiée : on l'annule par un
+  **avoir** (total ou partiel), qui remet le stock (au choix) et réduit la dette du client. Numéros jamais réutilisés.
+- ✅ **Paiement total, partiel ou nul** : plusieurs règlements par facture, reste dû calculé ; acomptes
+  imputés ensuite sur les documents ouverts.
+- ✅ **Dettes clients** : solde par client, plafond de crédit (vente refusée au-delà, crédit forcé par un
+  gérant, journalisé), factures échues, **relances** par e-mail, encaissement d'une dette depuis la fiche.
+  Relance par SMS : avec la messagerie (plus tard).
+- ✅ **Fiche client** : coordonnées, n° fiscal, documents, règlements, avoirs, solde, **relevé de compte**
+  imprimable sur une période.
+- ✅ Retours clients : avoir partiel, remise en stock ou non, remboursement limité au trop-perçu.
+- ✅ Remises par ligne ou sur le total (limite par rôle), taxes par ligne, prix modifiable par le gérant seulement.
+- ✅ Caisse : sessions avec fond, rapport X, clôture Z et écart.
 
 **Finances et rapports (phase 3)**
 - Comptes financiers, virements entre comptes, dépenses avec pièce jointe
@@ -141,11 +169,11 @@ sans perdre de données.
 
 | Option | Contenu | Phase |
 |---|---|---|
-| `lots` — Lots et péremption | n° de lot + date d'expiration à la réception, stock par lot, sortie du plus ancien d'abord (FEFO), alerte avant péremption, perte des lots expirés | 2 |
-| `variants` — Variantes | taille, couleur, parfum… : chaque variante a sa référence, son code-barres, son prix et son stock | 2 |
-| `dual_currency` — Double devise | prix dans la devise de la boutique, paiement aussi dans une seconde devise au taux du jour (saisi par le gérant), monnaie rendue dans l'une ou l'autre, caisse comptée par devise | 2 |
-| `price_lists` — Tarifs | listes de prix (détail, demi-gros, gros…), attribuées à un client ou à un groupe, prix par quantité | 2 |
-| `serials` — Numéros de série | saisis à la réception ou à la vente, retrouvés depuis la vente (garantie, SAV) | 2 |
+| `lots` — Lots et péremption | n° de lot + date d'expiration à la réception, stock par lot, sortie du plus ancien d'abord (FEFO), alerte avant péremption, perte des lots expirés | 2b |
+| `variants` — Variantes | taille, couleur, parfum… : chaque variante a sa référence, son code-barres, son prix et son stock | 2b |
+| `dual_currency` — Double devise | prix dans la devise de la boutique, paiement aussi dans une seconde devise au taux du jour (saisi par le gérant), monnaie rendue dans l'une ou l'autre, caisse comptée par devise | 2b |
+| `price_lists` — Tarifs | listes de prix (détail, demi-gros, gros…), attribuées à un client ou à un groupe, prix par quantité | 2b |
+| `serials` — Numéros de série | saisis à la réception ou à la vente, retrouvés depuis la vente (garantie, SAV) | 2b |
 | `loyalty` — Fidélité | points par montant acheté, utilisés comme remise, carte client à code-barres | 3 |
 | `commissions` — Commissions vendeurs | % par vendeur (ou par catégorie), calcul par période dans les rapports | 3 |
 

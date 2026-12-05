@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class Sequence
 {
-    public const PREFIXES = ['purchase' => 'ACH', 'transfer' => 'TRF', 'count' => 'INV'];
+    public const PREFIXES = ['purchase' => 'ACH', 'transfer' => 'TRF', 'count' => 'INV', 'ticket' => 'TK', 'invoice' => 'FAC', 'quote' => 'DEV', 'credit_note' => 'AV'];
 
     public static function next(string $key): string
     {

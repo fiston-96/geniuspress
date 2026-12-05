@@ -33,6 +33,7 @@ final class Commerce
         'shop.sales' => [self::MANAGER, self::CASHIER, self::ACCOUNTANT],
         'shop.finance' => [self::MANAGER, self::ACCOUNTANT],
         'shop.reports' => [self::MANAGER, self::ACCOUNTANT],
+        'shop.refunds' => [self::MANAGER, self::ACCOUNTANT], // avoirs, annulations, remboursements
     ];
 
     /** Devises proposées (code ISO → décimales affichées). */
@@ -74,6 +75,40 @@ final class Commerce
         $code = (string) Setting::read('shop_currency', 'USD');
 
         return array_key_exists($code, self::CURRENCIES) ? $code : 'USD';
+    }
+
+    /** Prix de vente affichés taxes comprises (sinon hors taxe, la taxe s'ajoute). */
+    public static function pricesIncludeTax(): bool
+    {
+        return (bool) Setting::read('shop_prices_include_tax', true);
+    }
+
+    /** Vendre un produit dont le stock du magasin est insuffisant (stock négatif). */
+    public static function allowNegativeStock(): bool
+    {
+        return (bool) Setting::read('shop_negative_stock', false);
+    }
+
+    /** Remise maximale (%) sans droit de gérant. */
+    public static function maxDiscount(): float
+    {
+        return max(0, min(100, (float) Setting::read('shop_max_discount', 10)));
+    }
+
+    /** Délai de paiement par défaut d'une facture, en jours. */
+    public static function dueDays(): int
+    {
+        return max(0, min(365, (int) Setting::read('shop_due_days', 30)));
+    }
+
+    /** Identité commerciale imprimée sur les tickets, factures et relevés. */
+    public static function identity(): array
+    {
+        return [
+            'name' => (string) (Setting::read('shop_name') ?: Setting::read('site_name', config('app.name'))),
+            'address' => Setting::read('shop_address'), 'phone' => Setting::read('shop_phone'),
+            'tax_id' => Setting::read('shop_tax_id'), 'footer' => Setting::read('shop_footer'),
+        ];
     }
 
     /** Taux de taxe nommés : [['name' => 'TVA 16 %', 'rate' => 16.0], …]. */

@@ -6,12 +6,14 @@ use App\Commerce\Commerce;
 use App\Commerce\Models\Location;
 use App\Commerce\Models\Product;
 use App\Commerce\Models\Purchase;
+use App\Commerce\Models\RegisterSession;
+use App\Commerce\Models\Sale;
 use App\Commerce\Models\Stock;
 use App\Commerce\Models\StockMovement;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 
-/** Accueil de la boutique : chiffres du stock, alertes, achats en cours, derniers mouvements. */
+/** Accueil de la boutique : ventes du jour, dettes, caisses ouvertes, chiffres du stock, alertes, achats en cours, derniers mouvements. */
 class DashboardController extends Controller
 {
     public function __invoke(Request $request)
@@ -27,7 +29,22 @@ class DashboardController extends Controller
             ->withSum(['stocks as on_hand' => fn ($q) => $q->when($location, fn ($q2, $id) => $q2->where('location_id', $id))], 'quantity')
             ->with('unit')->get()->filter(fn ($p) => (float) $p->on_hand <= (float) $p->min_stock)->sortBy('on_hand')->take(10);
 
+        // Ventes du jour et dettes des clients (périmètre du magasin de l'utilisateur).
+        $sales = null;
+        if ($user->can('shop.sales') || $user->can('shop.pos')) {
+            $valid = Sale::query()->where('status', Sale::VALIDATED)->whereIn('type', [Sale::TICKET, Sale::INVOICE])
+                ->when($location, fn ($q, $id) => $q->where('location_id', $id));
+            $sales = [
+                'today' => (float) (clone $valid)->where('issued_at', '>=', today())->sum('total'),
+                'count' => (clone $valid)->where('issued_at', '>=', today())->count(),
+                'unpaid' => (float) (clone $valid)->whereRaw('total - paid_total - credited_total > 0.004')->selectRaw('COALESCE(SUM(total - paid_total - credited_total), 0) as v')->value('v'),
+                'sessions' => RegisterSession::query()->whereNull('closed_at')->with(['register.location', 'user'])
+                    ->when($location, fn ($q, $id) => $q->whereHas('register', fn ($r) => $r->where('location_id', $id)))->get(),
+            ];
+        }
+
         return view('admin.shop.dashboard', [
+            'sales' => $sales,
             'products' => Product::query()->active()->count(),
             'locations' => Location::query()->active()->count(),
             'stockValue' => $value,

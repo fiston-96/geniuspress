@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Shop;
 
 use App\Commerce\Commerce;
 use App\Commerce\Models\Location;
+use App\Commerce\Models\Register;
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
 use Illuminate\Http\Request;
@@ -38,6 +39,7 @@ class SettingsController extends Controller
             'currencies' => array_keys(Commerce::CURRENCIES),
             'taxes' => Commerce::taxes(),
             'locations' => Location::query()->orderByDesc('is_active')->orderBy('name')->get(),
+            'registers' => Register::query()->with(['location', 'openSession'])->orderBy('location_id')->orderBy('name')->get(),
         ]);
     }
 
@@ -54,6 +56,10 @@ class SettingsController extends Controller
             'taxes.*.name' => ['nullable', 'string', 'max:40'],
             'taxes.*.rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'commerce_enabled' => ['nullable', 'boolean'],
+            'shop_prices_include_tax' => ['nullable', 'boolean'],
+            'shop_negative_stock' => ['nullable', 'boolean'],
+            'shop_max_discount' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'shop_due_days' => ['nullable', 'integer', 'min:0', 'max:365'],
         ]);
         $taxes = collect($data['taxes'] ?? [])
             ->filter(fn ($t) => trim((string) ($t['name'] ?? '')) !== '' && is_numeric($t['rate'] ?? null))
@@ -66,6 +72,10 @@ class SettingsController extends Controller
             'shop_phone' => trim((string) ($data['shop_phone'] ?? '')) ?: null,
             'shop_footer' => trim((string) ($data['shop_footer'] ?? '')) ?: null,
             'shop_taxes' => $taxes,
+            'shop_prices_include_tax' => $request->boolean('shop_prices_include_tax'),
+            'shop_negative_stock' => $request->boolean('shop_negative_stock'),
+            'shop_max_discount' => round((float) ($data['shop_max_discount'] ?? 0), 2),
+            'shop_due_days' => (int) ($data['shop_due_days'] ?? 0),
         ]);
         // Désactiver la boutique : réservé aux administrateurs du site ; les données sont gardées.
         if ($request->user()->isAdmin() && $request->has('commerce_enabled') && ! $request->boolean('commerce_enabled')) {

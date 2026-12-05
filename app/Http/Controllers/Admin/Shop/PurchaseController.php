@@ -5,10 +5,13 @@ namespace App\Http\Controllers\Admin\Shop;
 use App\Commerce\Commerce;
 use App\Commerce\Models\Location;
 use App\Commerce\Models\Packaging;
+use App\Commerce\Models\Payment;
 use App\Commerce\Models\Product;
 use App\Commerce\Models\Purchase;
 use App\Commerce\Models\Supplier;
 use App\Commerce\Money;
+use App\Commerce\Payments;
+use App\Commerce\SaleException;
 use App\Commerce\Sequence;
 use App\Commerce\Stock;
 use App\Commerce\StockException;
@@ -66,7 +69,10 @@ class PurchaseController extends Controller
     {
         $purchase->load(['supplier', 'location', 'user', 'lines.product.unit']);
 
-        return view('admin.shop.purchases.show', ['purchase' => $purchase]);
+        return view('admin.shop.purchases.show', [
+            'purchase' => $purchase,
+            'payments' => Payment::query()->where('purchase_id', $purchase->id)->with('user')->orderBy('id')->get(),
+        ]);
     }
 
     public function edit(Purchase $purchase)
@@ -123,6 +129,23 @@ class PurchaseController extends Controller
         $purchase->update(['status' => Purchase::CANCELLED]);
 
         return back()->with('status', __('Achat annulé.'));
+    }
+
+    /** Paiement du fournisseur (acompte compris) : le reste dû de l'achat diminue. */
+    public function pay(Request $request, Purchase $purchase)
+    {
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'gt:0', 'max:9999999999'],
+            'method' => ['required', Rule::in(Payment::METHODS)],
+            'reference' => ['nullable', 'string', 'max:80'],
+        ]);
+        try {
+            Payments::toSupplier($purchase, (float) $data['amount'], $data['method'], $request->user(), $data['reference'] ?? null);
+        } catch (SaleException $e) {
+            return back()->withErrors(['amount' => $e->getMessage()]);
+        }
+
+        return back()->with('status', __('Paiement du fournisseur enregistré.'));
     }
 
     private function formData(Purchase $purchase): array
