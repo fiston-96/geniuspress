@@ -1156,3 +1156,94 @@ html.gp-offcanvas-lock { overflow: hidden; }
 .gp-lottie--click { cursor: pointer; }
 .gp-deco { display: flex; justify-content: center; color: var(--gp-primary); }
 .gp-deco svg { display: block; width: 220px; max-width: 100%; height: auto; overflow: visible; }
+
+/* ─── Particules animées en fond de conteneur (resources/js/particles.js) ──
+   Sous le contenu, au-dessus du fond et du voile ; couleur principale du site, sauf réglage. */
+.gp-particles { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; border-radius: inherit; color: var(--gp-primary); }
+
+/* ─── Texte défilant (MarqueeWidget) ───────────────────────────────────── */
+.gp-marquee { --gp-marquee-duration: 30s; --gp-marquee-gap: 32px; overflow: hidden; padding-block: 12px; font-size: 48px; font-weight: 800; line-height: 1.15; }
+.gp-marquee__track { display: flex; width: max-content; animation: gp-marquee var(--gp-marquee-duration) linear infinite; }
+.gp-marquee--right .gp-marquee__track { animation-direction: reverse; }
+.gp-marquee--pause:hover .gp-marquee__track { animation-play-state: paused; }
+.gp-marquee__group { display: flex; flex-shrink: 0; align-items: center; gap: var(--gp-marquee-gap); list-style: none; margin: 0; padding: 0 var(--gp-marquee-gap) 0 0; white-space: nowrap; }
+.gp-marquee__group li { margin: 0; }
+.gp-marquee__sep { font-size: .55em; color: var(--gp-primary); }
+.gp-marquee--outline .gp-marquee__group li:not(.gp-marquee__sep) { -webkit-text-fill-color: transparent; -webkit-text-stroke: max(1px, .025em) currentColor; }
+@keyframes gp-marquee { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .gp-marquee__track { animation: none; } }
+
+/* ─── Articles : disposition « magazine » (un grand article, les autres à côté) ── */
+.gp-plist--magazine { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+.gp-plist--magazine .gp-plist__item:first-child .gp-plist__title { font-size: 1.7rem; }
+.gp-plist--magazine .gp-plist__item:not(:first-child) { flex-direction: row; align-items: stretch; }
+.gp-plist--magazine .gp-plist__item:not(:first-child) .gp-plist__media { flex: 0 0 38%; }
+.gp-plist--magazine .gp-plist__item:not(:first-child) .gp-plist__media img { height: 100%; }
+.gp-plist--magazine .gp-plist__item:not(:first-child) .gp-plist__body { padding: 14px 16px; gap: 6px; }
+.gp-plist--magazine .gp-plist__item:not(:first-child) .gp-plist__title { font-size: 1.05rem; }
+.gp-plist--magazine .gp-plist__item:not(:first-child) .gp-plist__excerpt { display: none; }
+.gp-plist--magazine.gp-plist--flat .gp-plist__item:not(:first-child) .gp-plist__body { padding: 0 0 0 14px; }
+@media (max-width: 767px) {
+    .gp-plist--magazine { grid-template-columns: minmax(0, 1fr); }
+    .gp-plist--magazine .gp-plist__item:first-child .gp-plist__title { font-size: 1.35rem; }
+}
+
+/* ─── Catégories et étiquettes : disposition « cartes » ───────────────── */
+.gp-terms--cards { display: grid; gap: 16px; }
+.gp-terms--cards .gp-terms__link { display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 20px 22px; border: 1px solid var(--gp-line, #e2e8f0); border-radius: 14px; background: #fff; }
+.gp-terms--cards .gp-terms__link:hover, .gp-terms--cards .gp-terms__link[aria-current] { border-color: var(--gp-terms-accent); box-shadow: 0 14px 30px -18px rgba(15, 23, 42, .35); }
+.gp-terms--cards .gp-terms__name { font-size: 1.1em; font-weight: 700; }
+.gp-terms__desc { color: var(--gp-color-doux, #475569); font-size: .9em; line-height: 1.5; }
+.gp-terms--cards .gp-terms__count { margin-top: auto; padding-top: 6px; color: var(--gp-terms-accent); font-size: .85em; font-weight: 600; }
+
+/* ─── Accordéon : recherche dans la FAQ ───────────────────────────────── */
+.gp-acc__search { position: relative; margin-bottom: 14px; }
+.gp-acc__search[hidden], .gp-acc__none[hidden], .gp-acc details[hidden] { display: none; }
+.gp-acc__search svg { position: absolute; left: 14px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); color: var(--gp-color-doux, #64748b); pointer-events: none; }
+.gp-acc__search input { font: inherit; width: 100%; padding: 12px 14px 12px 42px; border: 1px solid var(--gp-line-strong, #cbd5e1); border-radius: 12px; background: #fff; color: var(--gp-color-texte, #0f172a); }
+.gp-acc__search input:focus { outline: 2px solid var(--gp-primary); outline-offset: 1px; border-color: transparent; }
+.gp-acc__none { margin: 14px 0 0; color: var(--gp-color-doux, #64748b); text-align: center; }
+
+/* ─── Auteur de l'article (PostAuthorWidget) ──────────────────────────── */
+.gp-author { display: flex; align-items: flex-start; gap: 18px; padding: 24px; border-radius: 16px; background: var(--gp-tint, #f1f5f9); }
+.gp-author--center { flex-direction: column; align-items: center; text-align: center; }
+.gp-author__avatar { flex: 0 0 auto; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--gp-primary); color: #fff; font-size: 1.3rem; font-weight: 700; }
+.gp-author__body { min-width: 0; }
+.gp-author__body p { margin: 0; }
+.gp-author__label { color: var(--gp-color-doux, #64748b); font-size: .78rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.gp-author .gp-author__name { margin-top: 2px; font-size: 1.2rem; font-weight: 700; }
+.gp-author .gp-author__bio { margin-top: 8px; color: var(--gp-color-doux, #475569); line-height: 1.6; }
+
+/* ─── Parallaxe à couches (ParallaxLayersWidget, site.js) ─────────────── */
+.gp-layers { --gp-mx: 0; --gp-my: 0; --gp-ly: 0; position: relative; overflow: hidden; height: 480px; }
+.gp-layers__item { position: absolute; height: auto; max-width: none; translate: -50% -50%; pointer-events: none; user-select: none;
+    transform: translate3d(calc(var(--gp-mx) * var(--d, 0) * .4px), calc(var(--gp-my) * var(--d, 0) * .4px + var(--gp-ly) * var(--d, 0) * 1.2px), 0);
+    transition: transform .3s ease-out; will-change: transform; }
+@media (prefers-reduced-motion: reduce) { .gp-layers__item { transform: none; transition: none; } }
+
+/* ─── Page protégée par mot de passe ───────────────────────────────────── */
+.gp-protected { max-width: 460px; margin: clamp(40px, 10vh, 120px) auto; padding: 40px 32px; border-radius: 20px; background: #fff; box-shadow: 0 20px 50px -24px rgba(15, 23, 42, .35); color: var(--gp-color-texte, #0f172a); text-align: center; }
+.gp-protected__icon { display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--gp-tint, #f1f5f9); color: var(--gp-primary); }
+.gp-protected__icon svg { width: 26px; height: 26px; }
+.gp-protected__title { margin: 16px 0 8px; font-size: 1.6rem; }
+.gp-protected p { margin: 0; color: var(--gp-color-doux, #475569); }
+.gp-protected__form { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.gp-protected__form input { flex: 1 1 200px; min-width: 0; font: inherit; padding: 11px 13px; border: 1px solid var(--gp-line-strong, #cbd5e1); border-radius: 10px; }
+.gp-protected__form input:focus { outline: 2px solid var(--gp-primary); outline-offset: 1px; border-color: transparent; }
+.gp-protected__form .gp-btn { flex: 1 1 auto; }
+.gp-protected .gp-protected__error { margin-top: 12px; color: #dc2626; font-weight: 600; }
+
+/* ─── Commentaires des articles (PostCommentsWidget) ──────────────────── */
+.gp-comments { --gp-comments-accent: var(--gp-primary); }
+.gp-comments__title { margin: 0 0 20px; font-size: 1.5rem; }
+.gp-comments__list { display: grid; gap: 14px; list-style: none; margin: 0 0 32px; padding: 0; }
+.gp-comments__item { display: flex; gap: 14px; padding: 18px; border-radius: 14px; background: var(--gp-tint, #f1f5f9); }
+.gp-comments__avatar { flex: 0 0 auto; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--gp-comments-accent); color: #fff; font-size: .95rem; font-weight: 700; }
+.gp-comments__body { min-width: 0; }
+.gp-comments__meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0 0 4px; }
+.gp-comments__meta time { color: var(--gp-color-doux, #64748b); font-size: .85rem; }
+.gp-comments__text { line-height: 1.6; overflow-wrap: anywhere; }
+.gp-comments__empty { margin: 0 0 28px; color: var(--gp-color-doux, #64748b); }
+.gp-comments__form-title { margin: 0; font-size: 1.2rem; }
+.gp-comments__form .gp-btn { align-self: flex-start; }
+.gp-form__hint { color: var(--gp-color-doux, #64748b); font-size: .8rem; }

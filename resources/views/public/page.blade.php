@@ -63,6 +63,9 @@
     @if (! empty($preview) && empty($embedded))
         <div class="gp-preview-bar">{{ __('Aperçu — cette page n’est pas publiée') }}</div>
     @endif
+    @if (empty($embedded) && auth()->check() && \App\Site\Maintenance::active())
+        <div class="gp-preview-bar">{{ __('Mode maintenance : les visiteurs voient la page d’attente. Vous voyez le site parce que vous êtes connecté.') }}</div>
+    @endif
     @if ($themeHeader)
         <header class="gp-theme-header">{!! $themeHeader['html'] !!}</header>
     @elseif ($nav['header']['enabled'])

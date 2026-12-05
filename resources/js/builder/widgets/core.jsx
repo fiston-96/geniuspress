@@ -13,6 +13,9 @@ import { PRO2_WIDGETS } from './pro2';
 import { PRO2_IMPL } from './pro2-preview';
 import { PRO3_THEME_WIDGETS, PRO3_WIDGETS } from './pro3';
 import { PRO3_IMPL } from './pro3-preview';
+import { PRO4_THEME_WIDGETS, PRO4_WIDGETS } from './pro4';
+import { PRO4_IMPL } from './pro4-preview';
+import { safeUrl } from '../style';
 import { t } from '../i18n';
 import { STUDIO_HIDDEN_WIDGETS, STUDIO_THEME_WIDGETS, STUDIO_WIDGETS } from './studio';
 import { STUDIO_IMPL } from './studio-preview';
@@ -42,6 +45,20 @@ const IMPL = {
             responsive('align', (v) => ({ 'text-align': v }), ' > *');
             responsive('font_size', (v) => ({ 'font-size': `${v}px` }), ' > *');
             typography(' > *');
+            // HeadingWidget::render : image dans les lettres (background-clip: text).
+            const fill = safeUrl(o.fill_image);
+            if (fill) {
+                rule(`${sel} > *`, {
+                    'background-image': `url("${fill}")`,
+                    'background-size': 'cover',
+                    'background-position': 'center',
+                    'background-attachment': o.fill_fixed ? 'fixed' : null,
+                    '-webkit-background-clip': 'text',
+                    'background-clip': 'text',
+                    color: 'transparent',
+                    '-webkit-text-fill-color': 'transparent',
+                });
+            }
         },
     },
     text: {
@@ -155,12 +172,18 @@ export function registerCoreWidgets() {
     for (const [type, def] of Object.entries(PRO3_WIDGETS)) {
         registerWidget(type, { ...def, ...PRO3_IMPL[type], group: PRO_GROUP });
     }
+    for (const [type, def] of Object.entries(PRO4_WIDGETS)) {
+        registerWidget(type, { ...def, ...PRO4_IMPL[type], group: PRO_GROUP });
+    }
     // Widgets dynamiques (articles, archives, en-tête) : un groupe à part dans la palette.
     for (const [type, def] of Object.entries(THEME_WIDGETS)) {
         registerWidget(type, { ...def, ...THEME_IMPL[type], group: THEME_GROUP });
     }
     for (const [type, def] of Object.entries(PRO3_THEME_WIDGETS)) {
         registerWidget(type, { ...def, ...PRO3_IMPL[type], group: THEME_GROUP });
+    }
+    for (const [type, def] of Object.entries(PRO4_THEME_WIDGETS)) {
+        registerWidget(type, { ...def, ...PRO4_IMPL[type], group: THEME_GROUP });
     }
     for (const [type, def] of Object.entries(STUDIO_HIDDEN_WIDGETS)) {
         registerWidget(type, { ...def, ...STUDIO_IMPL[type] });

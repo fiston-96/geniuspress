@@ -29,6 +29,7 @@ export const CONTAINER_KEYS = {
     tag: '', content_width: '', max_width: 'r', direction: 'r', wrap: 'r', justify: 'r', align: 'r', gap: 'r',
     overlay_color: '', overlay_opacity: '',
     background_video: '', background_video_mobile: '',
+    particles: '', particles_color: '', particles_count: '', particles_speed: '',
     shape_top: '', shape_top_color: '', shape_top_height: 'r', shape_top_width: '', shape_top_flip: '', shape_top_front: '',
     shape_bottom: '', shape_bottom_color: '', shape_bottom_height: 'r', shape_bottom_width: '', shape_bottom_flip: '', shape_bottom_front: '',
 };

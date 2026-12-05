@@ -17,7 +17,9 @@ class TermsListWidget extends ThemeWidget
     {
         return [
             'taxonomy' => 'enum:category,tag',
-            'layout' => 'enum:list,inline,cloud',
+            'layout' => 'enum:list,inline,cloud,cards',
+            'columns' => 'int:1:6@r',
+            'show_description' => 'bool',
             'show_count' => 'bool',
             'hide_empty' => 'bool',
             'order' => 'enum:name,count',
@@ -54,6 +56,13 @@ class TermsListWidget extends ThemeWidget
         }
 
         $layout = $s['layout'] ?? 'list';
+        if ($layout === 'cards') {
+            $ctx->rule($id, ['grid-template-columns' => 'repeat('.($s['columns'] ?? 3).', minmax(0, 1fr))'], false, ' .gp-terms');
+            foreach (['tablet', 'mobile'] as $device) {
+                $cols = $s['columns_'.$device] ?? ($device === 'tablet' ? min(2, $s['columns'] ?? 3) : 1);
+                $ctx->rule($id, ['grid-template-columns' => 'repeat('.$cols.', minmax(0, 1fr))'], $device, ' .gp-terms');
+            }
+        }
         [$min, $max] = [$items->min('count'), $items->max('count')];
         $current = $ctx->site?->term;
         $html = '<ul class="gp-terms gp-terms--'.e($layout).'">';
@@ -63,7 +72,8 @@ class TermsListWidget extends ThemeWidget
             $isCurrent = $current && $current->id !== null && $current->id === $term->id;
             $html .= '<li><a class="gp-terms__link" href="'.e($term->url()).'"'.($isCurrent ? ' aria-current="page"' : '').$weight.'>'
                 .'<span class="gp-terms__name">'.e($term->name).'</span>'
-                .(($s['show_count'] ?? true) ? '<span class="gp-terms__count">'.$count.'</span>' : '')
+                .($layout === 'cards' && ($s['show_description'] ?? true) && trim((string) $term->description) !== '' ? '<span class="gp-terms__desc">'.e(\Illuminate\Support\Str::limit(trim((string) $term->description), 160)).'</span>' : '')
+                .(($s['show_count'] ?? true) ? '<span class="gp-terms__count">'.($layout === 'cards' ? e(trans_choice(':count article|:count articles', $count, [], $locale)) : $count).'</span>' : '')
                 .'</a></li>';
         }
 

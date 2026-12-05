@@ -41,6 +41,17 @@
                     <p class="mt-1 text-xs text-slate-500">{{ __('Entre 120 et 160 caractères.') }}</p>
                 </div>
             </fieldset>
+
+            <fieldset class="space-y-4 border-t border-slate-100 pt-5">
+                <legend class="text-sm font-semibold text-slate-900">{{ __('Accès') }}</legend>
+                <x-field name="access_password" type="password" :label="$page->isProtected() ? __('Nouveau mot de passe de la page') : __('Mot de passe de la page (facultatif)')" autocomplete="new-password" maxlength="100"
+                    :hint="$page->isProtected() ? __('Cette page est protégée. Laissez vide pour garder le mot de passe actuel.') : __('Les visiteurs devront le saisir pour voir la page. La page n’apparaît plus dans les moteurs de recherche.')" />
+                @if ($page->isProtected())
+                    <label class="flex items-center gap-2 text-sm text-slate-700">
+                        <input type="checkbox" name="remove_password" value="1" class="rounded border-slate-300"> {{ __('Retirer le mot de passe : la page redevient publique') }}
+                    </label>
+                @endif
+            </fieldset>
         @endif
 
         <div class="flex items-center gap-3 pt-2">

@@ -18,7 +18,14 @@ final class SiteResponder
 
     public function respond(SiteContext $site, int $status = 200): Response
     {
-        return response()->view('public.page', $this->viewData($site), $status);
+        $response = response()->view('public.page', $this->viewData($site), $status);
+        // Page protégée : ni cache partagé, ni indexation (même une fois déverrouillée).
+        if ($site->page?->isProtected()) {
+            $response->headers->set('Cache-Control', 'private, no-store');
+            $response->headers->set('X-Robots-Tag', 'noindex');
+        }
+
+        return $response;
     }
 
     /** Données de la vue public.page : contenu principal, gabarits d'en-tête et de pied de page. */
@@ -58,6 +65,9 @@ final class SiteResponder
             default => null,
         };
 
+        if ($site->kind === SiteContext::PAGE && $site->locked) {
+            return ['html' => view('public.partials.protected', ['site' => $site, 'page' => $site->page])->render(), 'css' => '', 'fonts' => []];
+        }
         if ($site->kind === SiteContext::PAGE) {
             return $this->renderer->render($site->page->content, $site->page->id, $site);
         }

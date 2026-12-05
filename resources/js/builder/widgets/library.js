@@ -170,6 +170,8 @@ export const LIBRARY_WIDGETS = {
             ] },
             { key: 'open_first', label: t('Première question ouverte'), type: 'toggle' },
             { key: 'faq_schema', label: t('Signaler une FAQ aux moteurs de recherche'), type: 'toggle' },
+            { key: 'search', label: t('Champ de recherche'), type: 'toggle' },
+            { key: 'search_placeholder', label: t('Texte du champ de recherche'), type: 'text', placeholder: t('Rechercher une question…'), when: (o) => !!o.search },
             { key: 'style', label: t('Présentation'), type: 'segmented', tab: 'style', options: [{ value: 'boxed', label: t('Encadrée') }, { value: 'plain', label: t('Simple') }] },
             { key: 'title_color', label: t('Couleur des questions'), type: 'color', tab: 'style' },
             { key: 'accent', label: t('Couleur d’accent'), type: 'color', tab: 'style' },

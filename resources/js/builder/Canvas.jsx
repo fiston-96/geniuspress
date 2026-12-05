@@ -1,6 +1,7 @@
 import { Component, createElement, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import DOMPurify from 'dompurify';
-import { buildCss, containerDefaults, safeUrl } from './style';
+import { buildCss, containerDefaults, cssValue, safeUrl } from './style';
+import { startParticles } from '../particles';
 import SHAPES from '../../builder/shapes.json';
 import { Placeholder } from './widgets/core';
 import { getState, setState, useStore } from './store';
@@ -322,6 +323,7 @@ function Layers({ s }) {
                 </div>
             )}
             {s.overlay_color && <div className="gp-overlay" />}
+            {s.particles && <Particles s={s} />}
             {['top', 'bottom'].map((side) => SHAPES[s[`shape_${side}`]] && (
                 <div key={side} className={`gp-shape gp-shape--${side}`} aria-hidden="true">
                     <svg viewBox="0 0 1000 100" preserveAspectRatio="none">
@@ -331,6 +333,14 @@ function Layers({ s }) {
             ))}
         </>
     );
+}
+
+/** Particules animées du conteneur (même moteur que le site : resources/js/particles.js). */
+function Particles({ s }) {
+    const ref = useRef(null);
+    const { particles: kind, particles_count: count = 60, particles_speed: speed = 3 } = s;
+    useEffect(() => (ref.current ? startParticles(ref.current, { kind, count, speed }) : undefined), [kind, count, speed, s.particles_color]);
+    return <canvas ref={ref} className="gp-particles" style={s.particles_color ? { color: cssValue(s.particles_color) } : undefined} aria-hidden="true" />;
 }
 
 /** Menu du clic droit : copier, coller, coller le style, dupliquer, envelopper, supprimer. */

@@ -15,6 +15,9 @@ class Page extends Model
 {
     use SoftDeletes, \App\Models\Concerns\ListsWithoutContent;
 
+    /** Mot de passe d'accès (haché) : jamais envoyé au navigateur ni exporté. */
+    protected $hidden = ['password'];
+
     public const STATUS_DRAFT = 'draft';
     public const STATUS_PUBLISHED = 'published';
 
@@ -81,6 +84,18 @@ class Page extends Model
     public function isPublished(): bool
     {
         return $this->status === self::STATUS_PUBLISHED;
+    }
+
+    /** Accès restreint : la page demande un mot de passe. */
+    public function isProtected(): bool
+    {
+        return filled($this->password);
+    }
+
+    /** Clé de session qui retient qu'un visiteur a déverrouillé la page (invalide si le mot de passe change). */
+    public function unlockKey(): string
+    {
+        return 'gp_unlocked.'.$this->id.'.'.substr(hash('sha256', (string) $this->password), 0, 16);
     }
 
     public function url(): string

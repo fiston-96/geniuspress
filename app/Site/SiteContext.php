@@ -37,6 +37,9 @@ final class SiteContext
         public readonly bool $preview = false,
     ) {}
 
+    /** Page protégée par mot de passe, pas encore déverrouillée : on affiche le formulaire d'accès. */
+    public bool $locked = false;
+
     /** @var (\Closure(): LengthAwarePaginator)|null liste des articles, chargée seulement si on s'en sert */
     private ?\Closure $postsResolver = null;
 

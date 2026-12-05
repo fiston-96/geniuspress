@@ -25,10 +25,11 @@ class AccountController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'string', 'email', 'max:190', Rule::unique('users', 'email')->ignore($user->id)],
+            'bio' => ['nullable', 'string', 'max:600'],
             'profile_password' => ['required', 'current_password'],
         ], [], ['profile_password' => __('mot de passe actuel')]);
 
-        $user->update(['name' => $data['name'], 'email' => Str::lower($data['email'])]);
+        $user->update(['name' => $data['name'], 'email' => Str::lower($data['email']), 'bio' => trim((string) ($data['bio'] ?? '')) ?: null]);
 
         return redirect()->route('admin.account.edit')->with('status', __('Votre profil est enregistré.'));
     }

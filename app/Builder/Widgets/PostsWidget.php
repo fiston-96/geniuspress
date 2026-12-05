@@ -22,7 +22,7 @@ class PostsWidget extends ThemeWidget
             'source' => 'enum:current,latest,category',
             'category' => 'int:0:2147483647',
             'count' => 'int:1:24',
-            'layout' => 'enum:grid,list,carousel',
+            'layout' => 'enum:grid,list,carousel,magazine',
             'columns' => 'int:1:4@r',
             'gap' => 'int:0:80',
             'style' => 'enum:shadow,border,flat',
@@ -90,6 +90,11 @@ class PostsWidget extends ThemeWidget
         }
         if ($carousel) {
             CarouselWidget::slidesCss($ctx, $id, ['per_view' => $s['columns'] ?? null, 'per_view_tablet' => $s['columns_tablet'] ?? null, 'per_view_mobile' => $s['columns_mobile'] ?? null, 'gap' => $s['gap'] ?? null], 3);
+        }
+        // Magazine : le premier article en grand, les suivants empilés à côté.
+        if ($layout === 'magazine') {
+            $ctx->rule($id, ['grid-row' => 'span '.max(1, $posts->count() - 1)], false, ' .gp-plist__item:first-child');
+            $ctx->rule($id, ['grid-row' => 'auto'], 'mobile', ' .gp-plist__item:first-child');
         }
         $ctx->rule($id, ['aspect-ratio' => str_replace(':', ' / ', $s['ratio'] ?? '16:9')], false, ' .gp-plist__media img');
         $ctx->responsive($id, $s, 'title_size', fn ($v) => ['font-size' => $v.'px'], ' .gp-plist__title');

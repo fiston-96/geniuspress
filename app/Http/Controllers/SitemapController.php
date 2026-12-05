@@ -14,7 +14,7 @@ class SitemapController extends Controller
     public function __invoke()
     {
         $urls = [];
-        $pages = Page::query()->withoutContent()->published()->get();
+        $pages = Page::query()->withoutContent()->published()->whereNull('password')->get();
         // Versions d'une même page dans les autres langues (hreflang), reliées par translation_group.
         $groups = $pages->groupBy('translation_group');
         foreach ($pages as $page) {

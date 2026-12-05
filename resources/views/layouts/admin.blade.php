@@ -15,6 +15,7 @@
     $isAdmin = $user->isAdmin();
     $unreadNotices = $user->unreadNotifications()->count();
     $unreadMessages = $isAdmin ? \App\Models\FormSubmission::query()->whereNull('read_at')->count() : 0;
+    $pendingComments = $isAdmin ? \App\Models\Comment::query()->where('status', \App\Models\Comment::PENDING)->count() : 0;
     $siteName = \App\Models\Setting::read('site_name');
 
     // Menu groupé : [nom de route, libellé, icône, motif de route actif ?, pastille ?]
@@ -25,6 +26,7 @@
             ['admin.posts.index', __('Articles'), 'newspaper', 'admin.posts.*|admin.terms.*'],
             ['admin.media.index', __('Médias'), 'image'],
             $isAdmin ? ['admin.messages.index', __('Messages'), 'inbox', null, $unreadMessages] : null,
+            $isAdmin ? ['admin.comments.index', __('Commentaires'), 'message-square', null, $pendingComments] : null,
         ]))],
     ];
     if ($isAdmin) {

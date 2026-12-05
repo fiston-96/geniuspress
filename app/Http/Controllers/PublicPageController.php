@@ -6,6 +6,7 @@ use App\Models\Page;
 use App\Models\Post;
 use App\Models\Setting;
 use App\Models\Term;
+use App\Site\Maintenance;
 use App\Site\Permalinks;
 use App\Site\SiteContext;
 use App\Site\SiteResponder;
@@ -31,6 +32,11 @@ class PublicPageController extends Controller
         }
         $loggedIn = (bool) $request->user();
 
+        // Mode maintenance : page d'attente pour les visiteurs, site normal pour les personnes connectées.
+        if (! $loggedIn && Maintenance::active()) {
+            return Maintenance::respond($responder, $locale);
+        }
+
         // Recherche : /?s=mot (ou /en?s=mot).
         if ($segments === [] && $request->filled('s')) {
             $q = mb_substr(trim((string) $request->query('s')), 0, 100);
@@ -46,6 +52,7 @@ class PublicPageController extends Controller
                 $page = Page::query()->where('locale', $locale)->where('slug', $segments[0])->first();
                 if ($page && ($page->isPublished() || $loggedIn)) {
                     $site = new SiteContext(SiteContext::PAGE, $locale, page: $page, preview: ! $page->isPublished());
+                    $site->locked = $this->locked($page, $request);
                     $site->postsUsing(fn () => $this->paginate(Post::query()->where('locale', $locale), $request));
 
                     return $responder->respond($site);
@@ -83,10 +90,17 @@ class PublicPageController extends Controller
         }
 
         $site = SiteContext::forPage($page, ! $page->isPublished());
+        $site->locked = $this->locked($page, $request);
         // Une grille d'articles posée sur une page affiche les derniers articles, paginés.
         $site->postsUsing(fn () => $this->paginate(Post::query()->where('locale', $locale), $request));
 
         return $responder->respond($site);
+    }
+
+    /** Page protégée que ce visiteur n'a pas encore déverrouillée (les personnes connectées passent). */
+    private function locked(Page $page, Request $request): bool
+    {
+        return $page->isProtected() && ! $request->user() && ! $request->session()->get($page->unlockKey());
     }
 
     /** Ajoute la liste paginée des articles de l'archive (blog, catégorie, étiquette, recherche). */

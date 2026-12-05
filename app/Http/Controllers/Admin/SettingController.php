@@ -25,6 +25,7 @@ class SettingController extends Controller
             'availableLocales' => self::AVAILABLE_LOCALES,
             'fonts' => self::FONTS,
             'aiConfigured' => app(\App\Ai\LlmGateway::class)->isConfigured(),
+            'maintenancePages' => \App\Models\Page::query()->withoutContent()->published()->whereNull('password')->orderBy('title')->get(['id', 'title', 'locale']),
             // Compte GeniusPress relié (nom, solde) ; jamais sur la plateforme elle-même.
             'platformConnect' => ! config('geniuspress.platform.enabled'),
             // Site hébergé par GeniusPress : licence posée à sa création (GP_LICENSE_KEY), IA incluse sur les crédits du client.
@@ -64,6 +65,10 @@ class SettingController extends Controller
             'gp_license_key' => ['nullable', 'string', 'max:100', 'regex:'.\App\Platform\LicenseKeys::PATTERN],
             'remove_license_key' => ['nullable', 'boolean'],
             'typography' => ['nullable', 'array'],
+            'maintenance_enabled' => ['nullable', 'boolean'],
+            'maintenance_page' => ['nullable', 'integer', 'exists:pages,id'],
+            'maintenance_title' => ['nullable', 'string', 'max:120'],
+            'maintenance_message' => ['nullable', 'string', 'max:1000'],
         ], [
             'anthropic_api_key.regex' => __('La clé API doit commencer par « sk-ant- ».'),
             'gp_license_key.regex' => __('La clé de licence doit commencer par « gpl_ » : copiez-la telle qu’elle est affichée dans votre espace client.'),
@@ -107,6 +112,13 @@ class SettingController extends Controller
         $data['search_engines'] = $request->has('search_engines') ? $request->boolean('search_engines') : (bool) Setting::read('search_engines', true);
         foreach (['og_image', 'google_site_verification', 'bing_site_verification'] as $key) {
             $data[$key] ??= null;
+        }
+        // Mode maintenance : champ absent (autre formulaire) = on garde l'état actuel.
+        if ($request->has('maintenance_enabled')) {
+            $data['maintenance_enabled'] = $request->boolean('maintenance_enabled');
+            foreach (['maintenance_page', 'maintenance_title', 'maintenance_message'] as $key) {
+                $data[$key] ??= null;
+            }
         }
         $data['custom_colors'] = \App\Builder\DesignTokens::customColors($request->input('custom_colors', []));
         // Styles globaux : champ absent (autre formulaire) = réglages actuels conservés.

@@ -105,6 +105,11 @@ class Schema
         // Fond vidéo (MP4/WebM, sans son, en boucle) : l'image de fond sert d'affiche et le remplace sur mobile.
         'background_video' => 'url',
         'background_video_mobile' => 'bool',
+        // Particules animées en fond (resources/js/particles.js, commun au site et au builder).
+        'particles' => 'enum:dots,links,snow,bubbles,stars',
+        'particles_color' => 'color',
+        'particles_count' => 'int:10:200',
+        'particles_speed' => 'int:1:10',
         // Séparateurs de formes (App\Builder\Shapes), en haut et en bas.
         'shape_top' => 'enum:tilt,triangle,triangle-asym,curve,curve-asym,arrow,split,wave,waves,zigzag,mountains',
         'shape_top_color' => 'color',

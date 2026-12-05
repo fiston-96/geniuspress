@@ -29,7 +29,8 @@ class Seo
      */
     public static function for(SiteContext $site, array $settings, array $languages, string $title, ?string $description, bool $preview = false): array
     {
-        $noindex = $preview || ! self::indexable($settings) || in_array($site->kind, [SiteContext::SEARCH, SiteContext::NOT_FOUND], true);
+        $noindex = $preview || ! self::indexable($settings) || in_array($site->kind, [SiteContext::SEARCH, SiteContext::NOT_FOUND], true)
+            || (bool) $site->page?->isProtected();
         $canonical = $preview || $site->kind === SiteContext::NOT_FOUND ? null : self::canonical();
         $image = self::image($site, $settings);
 

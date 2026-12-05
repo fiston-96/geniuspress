@@ -20,10 +20,12 @@ class AccordionWidget extends Widget
             'title_color' => 'color',
             'accent' => 'color',
             'faq_schema' => 'bool',
+            'search' => 'bool',
+            'search_placeholder' => 'string:80',
         ];
     }
 
-    public function translatable(): array { return ['items.*.title', 'items.*.html']; }
+    public function translatable(): array { return ['items.*.title', 'items.*.html', 'search_placeholder']; }
 
     public function aiHint(): ?string
     {
@@ -39,12 +41,24 @@ class AccordionWidget extends Widget
         $ctx->rule($id, ['color' => $s['title_color'] ?? null], false, ' summary');
         $ctx->rule($id, ['--gp-acc-accent' => $s['accent'] ?? null], false, ' .gp-acc');
 
-        $html = '<div class="gp-acc gp-acc--'.e($s['style'] ?? 'boxed').'">';
+        // Recherche dans les questions et les réponses (site.js) : cachée sans script.
+        $html = '';
+        if (! empty($s['search'])) {
+            $locale = $ctx->site?->locale ?? app()->getLocale();
+            $placeholder = trim((string) ($s['search_placeholder'] ?? '')) ?: __('Rechercher une question…', [], $locale);
+            $html .= '<div class="gp-acc__search" data-gp-acc-search hidden>'
+                .'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
+                .'<input type="search" placeholder="'.e($placeholder).'" aria-label="'.e($placeholder).'" autocomplete="off"></div>';
+        }
+        $html .= '<div class="gp-acc gp-acc--'.e($s['style'] ?? 'boxed').'">';
         foreach ($items as $i => $item) {
             $open = $i === 0 && ! empty($s['open_first']) ? ' open' : '';
             $html .= "<details{$open}><summary>".e($item['title'] ?? '').'</summary><div class="gp-acc__body">'.($item['html'] ?? '').'</div></details>';
         }
         $html .= '</div>';
+        if (! empty($s['search'])) {
+            $html .= '<p class="gp-acc__none" role="status" hidden>'.e(__('Aucune question ne correspond à votre recherche.', [], $locale)).'</p>';
+        }
 
         // Données structurées FAQ (schema.org) pour les moteurs de recherche.
         if (! empty($s['faq_schema'])) {

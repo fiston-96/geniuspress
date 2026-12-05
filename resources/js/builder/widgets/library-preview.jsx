@@ -174,7 +174,7 @@ export const LIBRARY_IMPL = {
         preview: (o) => {
             const items = o.items ?? [];
             if (!items.length) return <Ph>{t('Ajoutez des questions dans le panneau')}</Ph>;
-            return (
+            const list = (
                 <div className={`gp-acc gp-acc--${o.style ?? 'boxed'}`}>
                     {items.map((item, i) => (
                         <details key={i} open={i === 0 && !!o.open_first}>
@@ -183,6 +183,17 @@ export const LIBRARY_IMPL = {
                         </details>
                     ))}
                 </div>
+            );
+            if (!o.search) return list;
+            // AccordionWidget::render : champ de recherche (filtrage par site.js sur le site).
+            return (
+                <>
+                    <div className="gp-acc__search">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" /><path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+                        <input type="search" disabled placeholder={String(o.search_placeholder ?? '').trim() || t('Rechercher une question…')} />
+                    </div>
+                    {list}
+                </>
             );
         },
         css: (o, h) => {

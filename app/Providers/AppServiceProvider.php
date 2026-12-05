@@ -83,6 +83,8 @@ class AppServiceProvider extends ServiceProvider
         Widgets\DonationWidget::class,
         Widgets\LottieWidget::class,
         Widgets\DecorWidget::class,
+        Widgets\MarqueeWidget::class,
+        Widgets\ParallaxLayersWidget::class,
         // Widgets dynamiques du thème (articles, archives, en-tête)
         Widgets\PostTitleWidget::class,
         Widgets\PostContentWidget::class,
@@ -98,6 +100,8 @@ class AppServiceProvider extends ServiceProvider
         Widgets\NavMenuWidget::class,
         Widgets\TermsListWidget::class,
         Widgets\OffcanvasWidget::class,
+        Widgets\PostAuthorWidget::class,
+        Widgets\PostCommentsWidget::class,
     ];
 
     public function register(): void

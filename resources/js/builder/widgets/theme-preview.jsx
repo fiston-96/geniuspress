@@ -173,6 +173,12 @@ export const THEME_IMPL = {
                 h.tablet(`${h.sel} .gp-slides`, { '--gp-per': String(o.columns_tablet ?? Math.min(2, o.columns ?? 3)) });
                 h.mobile(`${h.sel} .gp-slides`, { '--gp-per': String(o.columns_mobile ?? 1) });
             }
+            if (layout === 'magazine') {
+                const list = sample().posts;
+                const count = (o.source ?? 'current') === 'current' ? list.length : Math.min(o.count ?? 6, list.length);
+                h.rule(`${h.sel} .gp-plist__item:first-child`, { 'grid-row': `span ${Math.max(1, count - 1)}` });
+                h.mobile(`${h.sel} .gp-plist__item:first-child`, { 'grid-row': 'auto' });
+            }
             h.rule(`${h.sel} .gp-plist__media img`, { 'aspect-ratio': (o.ratio ?? '16:9').replace(':', ' / ') });
             h.responsive('title_size', (v) => ({ 'font-size': `${v}px` }), ' .gp-plist__title');
         },
@@ -278,7 +284,8 @@ export const THEME_IMPL = {
                         <li key={k}>
                             <a className="gp-terms__link" style={layout === 'cloud' ? { '--gp-w': max > min ? Math.round(((i.count - min) / (max - min)) * 100) / 100 : 0.5 } : undefined}>
                                 <span className="gp-terms__name">{i.name}</span>
-                                {o.show_count !== false && <span className="gp-terms__count">{i.count}</span>}
+                                {layout === 'cards' && o.show_description !== false && i.description && <span className="gp-terms__desc">{i.description.length > 160 ? `${i.description.slice(0, 160)}...` : i.description}</span>}
+                                {o.show_count !== false && <span className="gp-terms__count">{layout === 'cards' ? (i.count === 1 ? t(':count article', { count: 1 }) : t(':count articles', { count: i.count })) : i.count}</span>}
                             </a>
                         </li>
                     ))}
@@ -289,6 +296,12 @@ export const THEME_IMPL = {
             h.rule(`${h.sel} .gp-terms`, { '--gp-terms-accent': o.accent, color: o.color });
             h.responsive('align', (v) => ({ 'justify-content': JUSTIFY[v], 'text-align': v }), ' .gp-terms');
             h.responsive('font_size', (v) => ({ 'font-size': `${v}px` }), ' .gp-terms');
+            if (o.layout === 'cards') {
+                // TermsListWidget::render
+                h.rule(`${h.sel} .gp-terms`, { 'grid-template-columns': `repeat(${o.columns ?? 3}, minmax(0, 1fr))` });
+                h.tablet(`${h.sel} .gp-terms`, { 'grid-template-columns': `repeat(${o.columns_tablet ?? Math.min(2, o.columns ?? 3)}, minmax(0, 1fr))` });
+                h.mobile(`${h.sel} .gp-terms`, { 'grid-template-columns': `repeat(${o.columns_mobile ?? 1}, minmax(0, 1fr))` });
+            }
         },
     },
 };

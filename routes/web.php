@@ -157,6 +157,11 @@ Route::prefix('admin')->name('admin.')->middleware('auth')->group(function () {
         Route::get('/messages/{message}', [MessageController::class, 'show'])->name('messages.show');
         Route::delete('/messages/{message}', [MessageController::class, 'destroy'])->name('messages.destroy');
 
+        // Commentaires des articles : modération (à relire, publiés, indésirables).
+        Route::get('/commentaires', [\App\Http\Controllers\Admin\CommentController::class, 'index'])->name('comments.index');
+        Route::put('/commentaires/{comment}', [\App\Http\Controllers\Admin\CommentController::class, 'update'])->name('comments.update');
+        Route::delete('/commentaires/{comment}', [\App\Http\Controllers\Admin\CommentController::class, 'destroy'])->name('comments.destroy');
+
         // Newsletter : abonnés et campagnes (données personnelles : administrateurs seulement).
         Route::prefix('newsletter')->name('newsletter.')->group(function () {
             Route::get('/', [AdminNewsletterController::class, 'index'])->name('index');
@@ -228,6 +233,12 @@ Route::get('/catalogue/v1/{file}', \App\Http\Controllers\CatalogFileController::
 // Démonstrations des modèles du catalogue (en local, et sur geniuspress.site)
 Route::get('/catalogue/{template}/media/{file}', [CatalogDemoController::class, 'media'])->name('catalog.media');
 Route::get('/catalogue/{template}/{path?}', [CatalogDemoController::class, 'show'])->where('path', '.*')->name('catalog.demo');
+
+// Pages protégées par mot de passe : déverrouillage pour la session du visiteur.
+Route::post('/page-protegee/{page}', [\App\Http\Controllers\ProtectedPageController::class, 'unlock'])->whereNumber('page')->middleware('throttle:10,1')->name('page.unlock');
+
+// Commentaires des articles (toujours en attente de relecture)
+Route::post('/commentaires', [\App\Http\Controllers\CommentController::class, 'store'])->middleware('throttle:forms')->name('comments.store');
 
 // Formulaires de contact du site public
 Route::post('/formulaire', [FormController::class, 'submit'])->middleware('throttle:forms')->name('forms.submit');

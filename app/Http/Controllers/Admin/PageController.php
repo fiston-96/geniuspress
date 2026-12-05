@@ -10,6 +10,7 @@ use App\Models\PageRevision;
 use App\Models\Setting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -43,6 +44,7 @@ class PageController extends Controller
     public function store(Request $request)
     {
         $data = $this->validated($request);
+        unset($data['access_password'], $data['remove_password']);
         $data['author_id'] = $request->user()->id;
         $data['status'] = Page::STATUS_DRAFT;
 
@@ -65,7 +67,15 @@ class PageController extends Controller
             if ($request->boolean('is_home')) {
                 Page::query()->where('locale', $data['locale'])->where('id', '!=', $page->id)->update(['is_home' => false]);
             }
-            $page->fill($data + ['status' => $status, 'is_home' => $request->boolean('is_home')]);
+            // Mot de passe d'accès : haché, remplacé seulement s'il est saisi, retiré sur demande.
+            $password = $data['access_password'] ?? null;
+            unset($data['access_password'], $data['remove_password']);
+            if ($request->boolean('remove_password')) {
+                $data['password'] = null;
+            } elseif ($password !== null && $password !== '') {
+                $data['password'] = Hash::make($password);
+            }
+            $page->forceFill($data + ['status' => $status, 'is_home' => $request->boolean('is_home')]);
             if ($status === Page::STATUS_PUBLISHED && ! $page->published_at) {
                 $page->published_at = now();
             }
@@ -194,6 +204,8 @@ class PageController extends Controller
             'locale' => ['required', Rule::in($this->locales())],
             'meta_title' => ['nullable', 'string', 'max:190'],
             'meta_description' => ['nullable', 'string', 'max:320'],
+            'access_password' => ['nullable', 'string', 'min:4', 'max:100'],
+            'remove_password' => ['nullable', 'boolean'],
         ], [
             'slug.unique' => __('Une autre page utilise déjà cette adresse.'),
             'slug.not_in' => __('Cette adresse est réservée.'),

@@ -816,3 +816,82 @@ if (lotties.length) {
         });
     }).catch(() => {});
 }
+
+// ─── Accordéon (FAQ) : recherche dans les questions et les réponses ────────
+// Sans script, le champ reste caché et toutes les questions sont visibles.
+// Comparaison sans accents ni majuscules (« evenement » trouve « Événement »).
+const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+document.querySelectorAll('[data-gp-acc-search]').forEach((box) => {
+    const scope = box.parentElement;
+    const input = box.querySelector('input');
+    const items = [...(scope.querySelector('.gp-acc')?.querySelectorAll(':scope > details') ?? [])];
+    const none = scope.querySelector('.gp-acc__none');
+    if (!input || !items.length) return;
+    const texts = items.map((item) => fold(item.textContent ?? ''));
+    box.hidden = false;
+    input.addEventListener('input', () => {
+        const words = fold(input.value).split(/\s+/).filter(Boolean);
+        let shown = 0;
+        items.forEach((item, i) => {
+            const match = words.every((w) => texts[i].includes(w));
+            item.hidden = !match;
+            if (match) shown++;
+        });
+        if (none) none.hidden = shown > 0;
+    });
+});
+
+// ─── Parallaxe à couches (ParallaxLayersWidget) ────────────────────────────
+// Chaque image se décale selon sa profondeur (--d) : au défilement (--gp-ly, de -1 à 1)
+// et/ou avec la souris (--gp-mx, --gp-my). Mouvement réduit : rien ne bouge.
+const layerScenes = reduceMotion ? [] : [...document.querySelectorAll('[data-gp-layers]')];
+if (layerScenes.length) {
+    const onScroll = layerScenes.filter((el) => el.dataset.gpLayers !== 'mouse');
+    let ticking = false;
+    const update = () => {
+        ticking = false;
+        const vh = window.innerHeight;
+        for (const el of onScroll) {
+            const r = el.getBoundingClientRect();
+            if (r.bottom < -100 || r.top > vh + 100) continue;
+            const p = (vh / 2 - (r.top + r.height / 2)) / ((vh + r.height) / 2);
+            el.style.setProperty('--gp-ly', Math.max(-1, Math.min(1, p)).toFixed(3));
+        }
+    };
+    if (onScroll.length) {
+        const schedule = () => {
+            if (!ticking) {
+                ticking = true;
+                requestAnimationFrame(update);
+            }
+        };
+        window.addEventListener('scroll', schedule, { passive: true });
+        window.addEventListener('resize', schedule);
+        update();
+    }
+    layerScenes.filter((el) => el.dataset.gpLayers !== 'scroll').forEach((el) => {
+        el.addEventListener('pointermove', (e) => {
+            if (e.pointerType === 'touch') return;
+            const r = el.getBoundingClientRect();
+            el.style.setProperty('--gp-mx', (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3));
+            el.style.setProperty('--gp-my', (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3));
+        });
+        el.addEventListener('pointerleave', () => {
+            el.style.setProperty('--gp-mx', '0');
+            el.style.setProperty('--gp-my', '0');
+        });
+    });
+}
+
+// ─── Particules animées en fond de conteneur (réglage « particles ») ───────
+// Moteur chargé seulement si la page en contient (resources/js/particles.js).
+const particleCanvases = [...document.querySelectorAll('canvas[data-gp-particles]')];
+if (particleCanvases.length) {
+    import('./particles').then(({ startParticles }) => {
+        particleCanvases.forEach((canvas) => startParticles(canvas, {
+            kind: canvas.dataset.gpParticles,
+            count: Number(canvas.dataset.count) || 60,
+            speed: Number(canvas.dataset.speed) || 3,
+        }));
+    }).catch(() => {});
+}

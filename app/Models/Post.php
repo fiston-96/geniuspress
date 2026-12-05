@@ -107,6 +107,12 @@ class Post extends Model
         return max(1, (int) ceil(str_word_count($this->plainText()) / 200));
     }
 
+    /** Commentaires (tous statuts ; le site n'affiche que ceux approuvés). */
+    public function comments(): HasMany
+    {
+        return $this->hasMany(Comment::class);
+    }
+
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'author_id');

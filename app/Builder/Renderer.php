@@ -46,14 +46,14 @@ class Renderer
         }
     }
 
-    /** Charge en une requête tous les médias référencés par un réglage « media_id ». */
+    /** Charge en une requête tous les médias référencés par un réglage « media_id » (ou « cover_media_id »…). */
     private function preloadMedia(array $elements): array
     {
         $ids = [];
         // « media_id » peut aussi se trouver dans une liste (images d'une galerie, photos d'une équipe…).
         $collect = function (array $values) use (&$collect, &$ids) {
             foreach ($values as $key => $value) {
-                if ($key === 'media_id' && is_int($value) && $value > 0) {
+                if (is_string($key) && str_ends_with($key, 'media_id') && is_int($value) && $value > 0) {
                     $ids[] = $value;
                 } elseif (is_array($value)) {
                     $collect($value);
@@ -89,6 +89,11 @@ class Renderer
         if (isset($o['background_video']) && preg_match('#^(https?://|/(?!/))#i', $o['background_video'])) {
             $overlay = '<div class="gp-bg-video'.(empty($o['background_video_mobile']) ? ' gp-bg-video--no-mobile' : '').'" aria-hidden="true">'
                 .'<video src="'.e($o['background_video']).'" autoplay muted loop playsinline preload="metadata"></video></div>'.$overlay;
+        }
+        if (isset($o['particles'])) {
+            // Toile dessinée par site.js ; la couleur passe par « color » (couleurs globales comprises).
+            $overlay .= '<canvas class="gp-particles" data-gp-particles="'.e($o['particles']).'" data-count="'.($o['particles_count'] ?? 60).'" data-speed="'.($o['particles_speed'] ?? 3).'"'
+                .(isset($o['particles_color']) ? ' style="color:'.e(RenderContext::value($o['particles_color'])).'"' : '').' aria-hidden="true"></canvas>';
         }
         foreach (['top', 'bottom'] as $side) {
             if (isset($o['shape_'.$side])) {

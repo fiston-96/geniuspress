@@ -166,6 +166,30 @@
         </section>
 
         <section class="space-y-4 rounded-xl border border-slate-200 bg-white p-6">
+            <h2 class="font-semibold">{{ __('Mode maintenance') }}</h2>
+            <label class="flex items-start gap-3 text-sm text-slate-700">
+                <input type="hidden" name="maintenance_enabled" value="0">
+                <input type="checkbox" name="maintenance_enabled" value="1" class="mt-0.5 rounded border-slate-300" @checked(old('maintenance_enabled', $settings['maintenance_enabled'] ?? false))>
+                <span><span class="font-medium">{{ __('Afficher « Bientôt disponible » aux visiteurs') }}</span><br>
+                <span class="text-xs text-slate-500">{{ __('Les visiteurs voient une page d’attente ; vous, connecté, voyez le site normalement. Les moteurs de recherche comprennent que c’est temporaire.') }}</span></span>
+            </label>
+            <label class="block text-sm font-medium text-slate-700">{{ __('Page d’attente') }}
+                <select name="maintenance_page" class="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    <option value="">{{ __('Écran simple (titre et message ci-dessous)') }}</option>
+                    @foreach ($maintenancePages as $p)
+                        <option value="{{ $p->id }}" @selected((int) old('maintenance_page', $settings['maintenance_page'] ?? 0) === $p->id)>{{ $p->title }} ({{ strtoupper($p->locale) }})</option>
+                    @endforeach
+                </select>
+                <span class="mt-1 block text-xs font-normal text-slate-500">{{ __('Créez une page dans le builder (compte à rebours, inscription à la newsletter…) et choisissez-la ici.') }}</span>
+            </label>
+            <x-field name="maintenance_title" :label="__('Titre de l’écran simple')" :value="$settings['maintenance_title'] ?? ''" maxlength="120" :placeholder="__('Bientôt disponible')" />
+            <div>
+                <label for="maintenance_message" class="mb-1.5 block text-sm font-medium text-slate-700">{{ __('Message de l’écran simple') }}</label>
+                <textarea id="maintenance_message" name="maintenance_message" rows="2" maxlength="1000" class="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="{{ __('Notre site est en préparation. Revenez très bientôt !') }}">{{ old('maintenance_message', $settings['maintenance_message'] ?? '') }}</textarea>
+            </div>
+        </section>
+
+        <section class="space-y-4 rounded-xl border border-slate-200 bg-white p-6">
             <h2 class="font-semibold">{{ __('Langues') }}</h2>
             <label class="block text-sm font-medium text-slate-700">{{ __('Langue par défaut') }}
                 <select name="default_locale" class="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">

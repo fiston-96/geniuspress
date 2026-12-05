@@ -47,6 +47,9 @@ export const CORE_WIDGETS = {
             { key: 'font_size', label: t('Taille (px)'), type: 'slider', min: 8, max: 160, tab: 'style', responsive: true },
             heading(t('Typographie')),
             ...typographyControls(),
+            heading(t('Image dans le texte')),
+            { key: 'fill_image', label: t('Image qui remplit les lettres'), type: 'image', mediaKey: 'fill_media_id', tab: 'style' },
+            { key: 'fill_fixed', label: t('Image fixe au défilement'), type: 'toggle', tab: 'style', when: (o) => !!o.fill_image },
         ],
     },
     text: {
@@ -172,6 +175,14 @@ export const CONTAINER_CONTROLS = [
     heading(t('Fond vidéo'), 'style'),
     { key: 'background_video', label: t('Vidéo de fond (MP4 ou WebM, sans son)'), type: 'video', tab: 'style' },
     { key: 'background_video_mobile', label: t('Lire aussi sur mobile (sinon l’image de fond la remplace)'), type: 'toggle', tab: 'style', when: (s) => !!s.background_video },
+    heading(t('Particules animées'), 'style'),
+    { key: 'particles', label: t('Effet'), type: 'select', tab: 'style', options: [
+        { value: '', label: t('Aucun') }, { value: 'dots', label: t('Points flottants') }, { value: 'links', label: t('Constellation') },
+        { value: 'snow', label: t('Neige') }, { value: 'bubbles', label: t('Bulles') }, { value: 'stars', label: t('Étoiles scintillantes') },
+    ] },
+    { key: 'particles_color', label: t('Couleur des particules'), type: 'color', tab: 'style', when: (s) => !!s.particles },
+    { key: 'particles_count', label: t('Nombre de particules'), type: 'slider', min: 10, max: 200, default: 60, tab: 'style', when: (s) => !!s.particles },
+    { key: 'particles_speed', label: t('Vitesse'), type: 'slider', min: 1, max: 10, default: 3, tab: 'style', when: (s) => !!s.particles },
     ...shapeControls('top', t('Séparateur du haut')),
     ...shapeControls('bottom', t('Séparateur du bas')),
 ];
