@@ -11,6 +11,8 @@ import { PRO_GROUP, PRO_WIDGETS } from './pro';
 import { PRO_IMPL } from './pro-preview';
 import { PRO2_WIDGETS } from './pro2';
 import { PRO2_IMPL } from './pro2-preview';
+import { PRO3_THEME_WIDGETS, PRO3_WIDGETS } from './pro3';
+import { PRO3_IMPL } from './pro3-preview';
 import { t } from '../i18n';
 import { STUDIO_HIDDEN_WIDGETS, STUDIO_THEME_WIDGETS, STUDIO_WIDGETS } from './studio';
 import { STUDIO_IMPL } from './studio-preview';
@@ -150,9 +152,15 @@ export function registerCoreWidgets() {
     for (const [type, def] of Object.entries(PRO2_WIDGETS)) {
         registerWidget(type, { ...def, ...PRO2_IMPL[type], group: PRO_GROUP });
     }
+    for (const [type, def] of Object.entries(PRO3_WIDGETS)) {
+        registerWidget(type, { ...def, ...PRO3_IMPL[type], group: PRO_GROUP });
+    }
     // Widgets dynamiques (articles, archives, en-tête) : un groupe à part dans la palette.
     for (const [type, def] of Object.entries(THEME_WIDGETS)) {
         registerWidget(type, { ...def, ...THEME_IMPL[type], group: THEME_GROUP });
+    }
+    for (const [type, def] of Object.entries(PRO3_THEME_WIDGETS)) {
+        registerWidget(type, { ...def, ...PRO3_IMPL[type], group: THEME_GROUP });
     }
     for (const [type, def] of Object.entries(STUDIO_HIDDEN_WIDGETS)) {
         registerWidget(type, { ...def, ...STUDIO_IMPL[type] });

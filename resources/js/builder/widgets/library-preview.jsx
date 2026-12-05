@@ -211,22 +211,37 @@ export const LIBRARY_IMPL = {
         preview: (o) => {
             const images = (o.images ?? []).filter((img) => img.url);
             if (!images.length) return <Ph>{t('Ajoutez des images dans le panneau')}</Ph>;
+            // GalleryWidget::render : filtres seulement si au moins une photo a une catégorie.
+            const categories = [...new Set(images.map((img) => String(img.category ?? '').trim()).filter(Boolean))];
+            const filters = !!o.filters && categories.length > 0;
             return (
-                <div className="gp-gallery__grid">
-                    {images.map((img, i) => (
-                        <figure key={i}><img src={img.url} alt={img.alt ?? ''} draggable={false} />{o.captions && img.caption && <figcaption>{img.caption}</figcaption>}</figure>
-                    ))}
-                </div>
+                <>
+                    {filters && (
+                        <div className="gp-gallery__filters" role="group">
+                            <button type="button" tabIndex={-1} aria-pressed="true">{String(o.all_label ?? '').trim() || t('Tout')}</button>
+                            {categories.map((c) => <button key={c} type="button" tabIndex={-1} aria-pressed="false">{c}</button>)}
+                        </div>
+                    )}
+                    <div className={`gp-gallery__grid${o.layout === 'masonry' ? ' gp-gallery__grid--masonry' : ''}`}>
+                        {images.map((img, i) => (
+                            <figure key={i}><img src={img.url} alt={img.alt ?? ''} draggable={false} />{o.captions && img.caption && <figcaption>{img.caption}</figcaption>}</figure>
+                        ))}
+                    </div>
+                </>
             );
         },
         css: (o, h) => {
             if (!(o.images ?? []).some((img) => img.url)) return;
-            h.rule(`${h.sel} .gp-gallery__grid`, { 'grid-template-columns': `repeat(${o.columns ?? 3}, minmax(0, 1fr))`, gap: `${o.gap ?? 12}px` });
+            const masonry = o.layout === 'masonry';
+            const gap = `${o.gap ?? 12}px`;
+            const columns = (n) => (masonry ? { 'column-count': String(n) } : { 'grid-template-columns': `repeat(${n}, minmax(0, 1fr))` });
+            h.rule(`${h.sel} .gp-gallery__grid`, { ...columns(o.columns ?? 3), ...(masonry ? { 'column-gap': gap } : { gap }) });
             for (const device of ['tablet', 'mobile']) {
                 const v = o[`columns_${device}`];
-                if (v !== undefined && v !== null) h[device](`${h.sel} .gp-gallery__grid`, { 'grid-template-columns': `repeat(${v}, minmax(0, 1fr))` });
+                if (v !== undefined && v !== null) h[device](`${h.sel} .gp-gallery__grid`, columns(v));
             }
-            h.rule(`${h.sel} .gp-gallery__grid img`, { 'aspect-ratio': ratio(o.ratio, '1:1') ?? 'auto', 'border-radius': o.radius !== undefined ? `${o.radius}px` : null });
+            if (masonry) h.rule(`${h.sel} .gp-gallery__grid figure`, { 'margin-bottom': gap });
+            h.rule(`${h.sel} .gp-gallery__grid img`, { 'aspect-ratio': masonry ? 'auto' : (ratio(o.ratio, '1:1') ?? 'auto'), 'border-radius': o.radius !== undefined ? `${o.radius}px` : null });
         },
     },
     pricing: {

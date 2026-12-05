@@ -77,6 +77,12 @@ class AppServiceProvider extends ServiceProvider
         Widgets\PageNavWidget::class,
         Widgets\ChartWidget::class,
         Widgets\AnimatedHeadingWidget::class,
+        Widgets\AudioWidget::class,
+        Widgets\EmbedWidget::class,
+        Widgets\DocumentsWidget::class,
+        Widgets\DonationWidget::class,
+        Widgets\LottieWidget::class,
+        Widgets\DecorWidget::class,
         // Widgets dynamiques du thème (articles, archives, en-tête)
         Widgets\PostTitleWidget::class,
         Widgets\PostContentWidget::class,
@@ -91,6 +97,7 @@ class AppServiceProvider extends ServiceProvider
         Widgets\SiteLogoWidget::class,
         Widgets\NavMenuWidget::class,
         Widgets\TermsListWidget::class,
+        Widgets\OffcanvasWidget::class,
     ];
 
     public function register(): void

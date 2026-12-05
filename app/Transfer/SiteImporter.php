@@ -33,9 +33,9 @@ use ZipArchive;
  */
 class SiteImporter
 {
-    private const MEDIA_TYPES = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'pdf'];
+    private const MEDIA_TYPES = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp', 'mp4', 'webm', 'mp3', 'm4a', 'ogg', 'wav', 'json'];
     private const MAX_JSON_BYTES = 20 * 1024 * 1024;
-    private const MAX_MEDIA_BYTES = 20 * 1024 * 1024;
+    private const MAX_MEDIA_BYTES = 30 * 1024 * 1024;
     private const MAX_PAGES = 5000;
     private const MAX_MEDIA = 10000;
 
@@ -506,7 +506,8 @@ class SiteImporter
 
             return $value;
         }
-        if ($key === 'media_id' && is_numeric($value)) {
+        // « media_id », mais aussi « cover_media_id », « before_media_id »… : tous les numéros de médias.
+        if ($key !== null && str_ends_with($key, 'media_id') && is_numeric($value)) {
             return $mediaIds[(int) $value] ?? null;
         }
         if (is_string($value) && $urlMap) {

@@ -5,15 +5,21 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Media;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Symfony\Component\Mime\MimeTypes;
 
 class MediaController extends Controller
 {
-    private const MIMES = 'jpg,jpeg,png,gif,webp,svg,pdf,mp4,webm';
+    /**
+     * Images, documents (PDF, bureautique), vidéos, sons (lecteur audio) et animations
+     * Lottie (JSON). Même liste à l'import d'un site (SiteImporter::MEDIA_TYPES).
+     */
+    public const MIMES = 'jpg,jpeg,png,gif,webp,svg,pdf,doc,docx,xls,xlsx,ppt,pptx,odt,ods,odp,mp4,webm,mp3,m4a,ogg,wav,json';
 
-    /** Vidéos (fonds vidéo des conteneurs) : jusqu'à 30 Mo ; images et documents : 10 Mo. */
-    private const VIDEOS = ['mp4', 'webm'];
+    /** Vidéos et sons : jusqu'à 30 Mo ; images et documents : 10 Mo. */
+    private const LARGE = ['mp4', 'webm', 'mp3', 'm4a', 'ogg', 'wav'];
 
     public function index(Request $request)
     {
@@ -29,14 +35,18 @@ class MediaController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'file' => ['required', 'file', 'max:30720', 'mimes:'.self::MIMES],
+            'file' => ['required', 'file', 'max:30720', 'extensions:'.self::MIMES],
             'alt' => ['nullable', 'string', 'max:300'],
         ]);
 
         $file = $request->file('file');
-        $ext = strtolower($file->guessExtension() ?: $file->getClientOriginalExtension());
+        $ext = self::extension($file);
         abort_unless(in_array($ext, explode(',', self::MIMES), true), 422, __('Type de fichier non autorisé.'));
-        abort_if(! in_array($ext, self::VIDEOS, true) && $file->getSize() > 10 * 1024 * 1024, 422, __('Les images et documents sont limités à 10 Mo.'));
+        abort_if(! in_array($ext, self::LARGE, true) && $file->getSize() > 10 * 1024 * 1024, 422, __('Les images et documents sont limités à 10 Mo.'));
+        // Animation Lottie : un JSON valide qui décrit une animation (« layers »), rien d'autre.
+        if ($ext === 'json' && ! is_array(json_decode((string) file_get_contents($file->getRealPath()), true)['layers'] ?? null)) {
+            abort(422, __('Ce fichier JSON n’est pas une animation Lottie.'));
+        }
 
         // Les SVG peuvent contenir du JavaScript : on refuse ceux qui en contiennent.
         if ($ext === 'svg' && preg_match('/<script|on\w+\s*=|javascript:/i', (string) file_get_contents($file->getRealPath()))) {
@@ -63,6 +73,22 @@ class MediaController extends Controller
         return $request->wantsJson()
             ? response()->json($media, 201)
             : back()->with('status', __('Fichier ajouté.'));
+    }
+
+    /**
+     * Extension enregistrée : celle du fichier envoyé quand son contenu la confirme
+     * (« .mp3 » plutôt que « .mpga », « .json » d'un texte), sinon celle devinée du contenu.
+     */
+    private static function extension(UploadedFile $file): string
+    {
+        $client = strtolower($file->getClientOriginalExtension());
+        $guess = strtolower((string) $file->guessExtension());
+        $mime = (string) $file->getMimeType();
+        $matches = $client === $guess
+            || in_array($mime, MimeTypes::getDefault()->getMimeTypes($client), true)
+            || ($client === 'json' && in_array($mime, ['text/plain', 'application/json'], true));
+
+        return $client !== '' && $matches ? $client : ($guess ?: $client);
     }
 
     public function update(Request $request, Media $media)

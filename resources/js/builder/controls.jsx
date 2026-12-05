@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { cleanHtml } from './html';
-import MediaPicker from './MediaPicker';
+import MediaPicker, { fileExtension } from './MediaPicker';
 import { t } from './i18n';
 import { getState, useStore } from './store';
 import { ICONS, Icon, brandTitle } from './icons';
@@ -187,6 +187,10 @@ export function Control({ control, value, onChange, urls, placeholder, extra }) 
         case 'image':
         case 'video':
             return <ImageControl control={control} value={value} onChange={onChange} urls={urls} />;
+        case 'audio':
+        case 'file':
+        case 'lottie':
+            return <FileControl control={control} value={value} onChange={onChange} urls={urls} />;
         case 'richtext':
             return <RichText label={control.label} value={value ?? ''} onChange={set} />;
         case 'links':
@@ -543,6 +547,44 @@ function ImageControl({ control, value, onChange, urls }) {
                     onChange(control.key, m.url);
                     setMedia(m.id);
                     if (control.key === 'url' && m.alt) onChange('alt', m.alt);
+                    setOpen(false);
+                }} />
+            )}
+        </div>
+    );
+}
+
+/** Sorte de fichier de la médiathèque pour chaque contrôle « fichier ». */
+const FILE_KINDS = { audio: 'audio', file: 'document', lottie: 'lottie' };
+
+/**
+ * Fichier de la médiathèque (son, document, animation Lottie) ou adresse collée.
+ * Comme pour les images, le numéro du média va dans « media_id » (ou control.mediaKey)
+ * pour que l'export et l'import réécrivent l'adresse.
+ */
+function FileControl({ control, value, onChange, urls }) {
+    const [open, setOpen] = useState(false);
+    const mediaKey = control.mediaKey ?? (control.key === 'url' ? 'media_id' : null);
+    const setMedia = (id) => { if (mediaKey) onChange(mediaKey, id); };
+    const name = value ? decodeURIComponent(String(value).split('?')[0].split('/').pop() ?? '') : '';
+    const placeholder = { audio: t('ou collez l’adresse d’un son ou d’une radio en direct'), lottie: t('ou collez l’adresse d’une animation .json') }[control.type] ?? t('ou collez l’adresse d’un fichier');
+    return (
+        <div>
+            <Label hasValue={!!value} onReset={() => { onChange(control.key, null); setMedia(null); }}>{control.label}</Label>
+            <button onClick={() => setOpen(true)} className="flex w-full items-center gap-2 rounded-md border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-left text-xs text-slate-500 hover:border-brand-400">
+                {value ? (
+                    <>
+                        <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-brand-700 shadow-sm">{fileExtension(value) || '?'}</span>
+                        <span className="min-w-0 flex-1 truncate text-slate-700">{name}</span>
+                    </>
+                ) : <span className="flex-1 text-center">{{ audio: t('Choisir un son'), lottie: t('Choisir une animation') }[control.type] ?? t('Choisir un document')}</span>}
+            </button>
+            <input className={`${inputCls} mt-1.5`} value={value ?? ''} placeholder={placeholder} onChange={(e) => { onChange(control.key, e.target.value); setMedia(null); }} />
+            {open && (
+                <MediaPicker urls={urls} kind={FILE_KINDS[control.type]} onClose={() => setOpen(false)} onPick={(m) => {
+                    onChange(control.key, m.url);
+                    setMedia(m.id);
+                    if (control.nameKey && m.original_name) onChange(control.nameKey, m.original_name.replace(/\.[a-z0-9]{1,5}$/i, ''));
                     setOpen(false);
                 }} />
             )}

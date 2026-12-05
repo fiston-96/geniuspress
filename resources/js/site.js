@@ -105,10 +105,12 @@ document.querySelectorAll('[data-gp-tabs]').forEach((root, n) => {
 
 // ─── Galerie : visionneuse plein écran ───────────────────────────────────
 document.querySelectorAll('[data-gp-lightbox]').forEach((gallery) => {
-    const links = [...gallery.querySelectorAll('a')];
-    links.forEach((link, start) => link.addEventListener('click', (e) => {
+    const all = [...gallery.querySelectorAll('a')];
+    all.forEach((link) => link.addEventListener('click', (e) => {
         e.preventDefault();
-        let index = start;
+        // Seulement les photos visibles (filtres de la galerie).
+        const links = all.filter((a) => !a.closest('figure')?.hidden);
+        let index = Math.max(0, links.indexOf(link));
         const opener = document.activeElement;
         const box = document.createElement('div');
         box.className = 'gp-lightbox';
@@ -661,3 +663,156 @@ document.querySelectorAll('[data-gp-domain-search]').forEach((form) => {
         }
     });
 });
+
+// ─── Galerie : filtres par catégorie ─────────────────────────────────────
+// Sans script, les boutons restent cachés et toutes les photos sont visibles.
+document.querySelectorAll('[data-gp-filters]').forEach((bar) => {
+    const grid = bar.nextElementSibling;
+    if (!grid) return;
+    const figures = [...grid.querySelectorAll('figure')];
+    bar.hidden = false;
+    bar.addEventListener('click', (e) => {
+        const button = e.target.closest('button[data-filter]');
+        if (!button) return;
+        const filter = button.dataset.filter;
+        bar.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+        figures.forEach((fig) => { fig.hidden = filter !== '' && fig.dataset.category !== filter; });
+    });
+});
+
+// ─── Lecteur audio : commandes aux couleurs du site ──────────────────────
+// Sans script, le lecteur natif du navigateur reste affiché.
+const audioPlayers = [];
+const clock = (seconds) => {
+    if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+    const s = Math.floor(seconds);
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const pad = (n) => String(n).padStart(2, '0');
+    return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
+};
+document.querySelectorAll('[data-gp-audio]').forEach((root) => {
+    const audio = root.querySelector('audio');
+    const ui = root.querySelector('.gp-audio__ui');
+    const play = ui?.querySelector('.gp-audio__play');
+    if (!audio || !ui || !play) return;
+    const seek = ui.querySelector('.gp-audio__seek');
+    const time = ui.querySelector('.gp-audio__time');
+    const live = root.classList.contains('gp-audio--live');
+    const src = audio.getAttribute('src');
+    audio.controls = false;
+    audio.hidden = true;
+    ui.hidden = false;
+    audioPlayers.push(audio);
+
+    const sync = () => {
+        const playing = !audio.paused;
+        root.classList.toggle('is-playing', playing);
+        play.setAttribute('aria-label', playing ? play.dataset.pause : play.dataset.play);
+    };
+    const progress = () => {
+        if (live || !seek) return;
+        const d = audio.duration;
+        const ratio = Number.isFinite(d) && d > 0 ? audio.currentTime / d : 0;
+        if (document.activeElement !== seek) seek.value = String(Math.round(ratio * 1000));
+        seek.style.setProperty('--gp-audio-progress', `${ratio * 100}%`);
+        seek.setAttribute('aria-valuetext', clock(audio.currentTime));
+        time.textContent = Number.isFinite(d) ? `${clock(audio.currentTime)} / ${clock(d)}` : clock(audio.currentTime);
+    };
+    play.addEventListener('click', () => {
+        if (!audio.paused) { audio.pause(); return; }
+        // Radio : reprendre au direct, pas là où l'écoute s'était arrêtée.
+        if (live && audio.currentTime > 0) audio.src = src;
+        audio.play().catch(() => root.classList.add('is-error'));
+    });
+    seek?.addEventListener('input', () => {
+        const d = audio.duration;
+        if (Number.isFinite(d) && d > 0) audio.currentTime = (Number(seek.value) / 1000) * d;
+        progress();
+    });
+    audio.addEventListener('play', () => {
+        root.classList.remove('is-error');
+        audioPlayers.forEach((other) => { if (other !== audio) other.pause(); });
+        sync();
+    });
+    ['pause', 'ended'].forEach((ev) => audio.addEventListener(ev, sync));
+    ['timeupdate', 'loadedmetadata', 'durationchange'].forEach((ev) => audio.addEventListener(ev, progress));
+    audio.addEventListener('error', () => { root.classList.add('is-error'); sync(); });
+});
+
+// ─── Menu latéral : Échap, focus, défilement bloqué ──────────────────────
+// Sans script, la case à cocher ouvre et ferme déjà le panneau (site.css).
+document.querySelectorAll('[data-gp-offcanvas]').forEach((root) => {
+    const toggle = root.querySelector('.gp-offcanvas__toggle');
+    const opener = root.querySelector('.gp-offcanvas__open');
+    const panel = root.querySelector('.gp-offcanvas__panel');
+    if (!toggle || !opener || !panel) return;
+    const focusable = () => [...panel.querySelectorAll('a[href], [role="button"][tabindex="0"]')];
+    const sync = () => {
+        const open = toggle.checked;
+        opener.setAttribute('aria-expanded', String(open));
+        document.documentElement.classList.toggle('gp-offcanvas-lock', open);
+        if (open) {
+            (panel.querySelector('.gp-offcanvas__list a') ?? focusable()[0])?.focus({ preventScroll: true });
+        } else if (panel.contains(document.activeElement)) {
+            opener.focus({ preventScroll: true });
+        }
+    };
+    const setOpen = (open) => { toggle.checked = open; sync(); };
+    toggle.addEventListener('change', sync);
+    root.querySelectorAll('label[role="button"]').forEach((label) => label.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(!toggle.checked); }
+    }));
+    root.addEventListener('keydown', (e) => {
+        if (!toggle.checked) return;
+        if (e.key === 'Escape') { setOpen(false); return; }
+        if (e.key !== 'Tab') return;
+        const items = focusable();
+        if (!items.length) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+    // Un lien vers une ancre de la page ferme le panneau.
+    panel.querySelectorAll('a[href^="#"]').forEach((a) => a.addEventListener('click', () => setOpen(false)));
+});
+
+// ─── Animations Lottie : lecteur léger chargé seulement s'il y en a ───────
+const lotties = [...document.querySelectorAll('[data-gp-lottie]')];
+if (lotties.length) {
+    import('lottie-web/build/player/lottie_light').then(({ default: lottie }) => {
+        lotties.forEach(async (el) => {
+            let data;
+            try {
+                data = await (await fetch(el.dataset.src)).json();
+            } catch {
+                return;
+            }
+            if (!data || !Array.isArray(data.layers)) return;
+            if (data.w && data.h) el.style.aspectRatio = `${data.w} / ${data.h}`;
+            const loop = el.dataset.loop === '1';
+            const anim = lottie.loadAnimation({ container: el, renderer: 'svg', loop, autoplay: false, animationData: data });
+            anim.setSpeed(Number(el.dataset.speed) || 1);
+            // Mouvements réduits : la première image, immobile.
+            if (reduceMotion) { anim.goToAndStop(0, true); return; }
+            const target = el.closest('a') ?? el;
+            const trigger = el.dataset.trigger;
+            if (trigger === 'load') {
+                anim.play();
+            } else if (trigger === 'hover') {
+                target.addEventListener('mouseenter', () => { anim.setDirection(1); anim.play(); });
+                target.addEventListener('mouseleave', () => { if (loop) anim.pause(); else { anim.setDirection(-1); anim.play(); } });
+            } else if (trigger === 'click') {
+                el.classList.add('gp-lottie--click');
+                target.addEventListener('click', () => anim.goToAndPlay(0, true));
+            } else if ('IntersectionObserver' in window) {
+                new IntersectionObserver((entries) => entries.forEach((entry) => {
+                    if (entry.isIntersecting) anim.play(); else anim.pause();
+                }), { threshold: 0.25 }).observe(el);
+            } else {
+                anim.play();
+            }
+        });
+    }).catch(() => {});
+}
