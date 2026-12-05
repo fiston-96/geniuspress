@@ -491,6 +491,10 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
         K::w('icon-list', ['items' => array_map(fn ($l) => ['icon' => 'lucide:arrow-right', 'text' => $l[0], 'url' => $l[1]], $links), 'icon_color' => 'global:primary', 'icon_size' => 16, 'gap' => 8, 'text_color' => $encre]),
     ], ['gap' => 12, 'padding' => ['t' => 28, 'r' => 26, 'b' => 28, 'l' => 26]]);
 
+    // Prix de départ du site GeniusPress (offre Essentiel réglée dans la console), relu à chaque construction de la vitrine.
+    $essential = rescue(fn () => \App\Platform\Models\Plan::query()->where('slug', 'site-essentiel')->where('active', true)->value('price'), null, false);
+    $essential = $essential ? rtrim(rtrim(number_format($essential / 100, 2, '.', ''), '0'), '.') : '24';
+
     $pages['hosting'] = [
         'title' => $t('Hébergement', 'Hosting'),
         'meta_title' => $t('Hébergement web, noms de domaine et mail pro · GeniusPress', 'Web hosting, domain names and business email · GeniusPress'),
@@ -600,6 +604,29 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
                         [[$t('Chercher mon domaine', 'Search my domain'), '#domaine']]),
                 ], 4, ['gap' => 22, 'content_width' => 'boxed', 'max_width' => 1180]),
             ], ['gap' => 48, 'padding' => ['t' => 96, 'r' => 20, 'b' => 88, 'l' => 20], 'padding_mobile' => ['t' => 64, 'b' => 56]]),
+
+            // 4 bis. GeniusPress ou Wix : seulement des faits vérifiables, sources datées sous le tableau.
+            K::section($theme, [
+                $intro($t('Comparaison', 'Comparison'), $t('GeniusPress ou Wix ?', 'GeniusPress or Wix?'),
+                    $t('Pour un site soigné à votre nom, GeniusPress coûte bien moins cher, et votre site vous appartient : vous pouvez l’emporter quand vous voulez.', 'For a polished website in your own name, GeniusPress costs far less, and your website belongs to you: you can take it with you whenever you like.')),
+                K::box([
+                    K::w('data-table', [
+                        'data' => implode("\n", [
+                            $t(' | GeniusPress | Wix', ' | GeniusPress | Wix'),
+                            $t('Site à votre nom de domaine, dès | '.$essential.' $ par an | 204 $ par an (17 $ par mois)', 'Website on your domain name, from | $'.$essential.' per year | $204 per year ($17 per month)'),
+                            $t('Pour commencer | Essai de 14 jours, sans publicité | Forfait gratuit avec publicités Wix', 'To get started | 14-day trial, no ads | Free plan with Wix ads'),
+                            $t('Emporter son site ailleurs | Export complet en un fichier, installable sur tout hébergement | Impossible : le site reste sur les serveurs de Wix', 'Moving your website elsewhere | Full export in one file, installable on any hosting | Not possible: the website stays on Wix servers'),
+                            $t('Logiciel | Libre (AGPL), installable chez vous | Propriétaire, en ligne seulement', 'Software | Open source (AGPL), installable on your own server | Proprietary, online only'),
+                            $t('Modèles | '.$templates.' par secteur, 8 pages déjà rédigées en français et en anglais | Plus de 2 000, généralistes', 'Templates | '.$templates.' by sector, 8 pages already written in French and English | Over 2,000, general-purpose'),
+                        ]),
+                        'header' => true, 'striped' => true, 'header_bg' => 'global:secondary', 'header_color' => '#ffffff', 'border_color' => $bord, 'font_size' => 16, 'font_size_mobile' => 14,
+                    ]),
+                    K::p($t(
+                        '<p>Prix publics de Wix relevés en décembre 2026 : forfait Light payé à l’année, hors taxes. Hébergement hors de Wix : <a href="https://support.wix.com/en/article/exporting-or-embedding-your-wix-site-elsewhere" target="_blank" rel="noopener">centre d’aide Wix</a>. Wix est une marque de Wix.com Ltd., sans lien avec GeniusPress.</p>',
+                        '<p>Wix public prices as of December 2026: Light plan billed yearly, before tax. Hosting outside Wix: <a href="https://support.wix.com/en/article/exporting-or-embedding-your-wix-site-elsewhere" target="_blank" rel="noopener">Wix Help Center</a>. Wix is a trademark of Wix.com Ltd., not affiliated with GeniusPress.</p>'
+                    ), ['font_size' => 13, 'line_height' => '1.6', 'color' => $doux, 'align' => 'center']),
+                ], ['gap' => 16, 'content_width' => 'boxed', 'max_width' => 940, 'padding' => $zero]),
+            ], ['background_color' => $creme, 'gap' => 48, 'padding' => ['t' => 88, 'r' => 20, 'b' => 88, 'l' => 20], 'padding_mobile' => ['t' => 56, 'b' => 56]]),
 
             // 5. Commander sans histoires : le parcours en quatre étapes.
             B::steps($theme, [
