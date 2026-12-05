@@ -153,6 +153,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('pages', fn (User $user) => $user->canEditSite());
         // Un auteur ne modifie que ses propres articles.
         Gate::define('edit-post', fn (User $user, \App\Models\Post $post) => $user->canEditSite() || $post->author_id === $user->id);
+        // Boutique (app/Commerce) : droits selon le rôle boutique de l'utilisateur.
+        \App\Commerce\Commerce::registerGates();
         // Dernière connexion (liste des utilisateurs).
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, function ($event) {
             if ($event->user instanceof User) {

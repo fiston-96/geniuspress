@@ -35,6 +35,34 @@
             @error('role')<p class="mt-2 text-xs text-red-700">{{ $message }}</p>@enderror
         </fieldset>
 
+        @isset($shopRoles)
+            <fieldset class="rounded-2xl border border-line bg-white p-6">
+                <legend class="px-1 text-sm font-semibold text-night">{{ __('Boutique') }}</legend>
+                <p class="text-xs text-slate-500">{{ __('Accès à la caisse, au stock et aux finances. Un administrateur a tous les droits de la boutique.') }}</p>
+                <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                    <label class="flex cursor-pointer flex-col rounded-xl border border-line p-4 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50/40">
+                        <span class="flex items-center gap-2 text-sm font-semibold text-night"><input type="radio" name="shop_role" value="" @checked(! old('shop_role', $user->shop_role)) class="text-brand-600">{{ __('Aucun accès') }}</span>
+                    </label>
+                    @foreach ($shopRoles as $key => $label)
+                        <label class="flex cursor-pointer flex-col rounded-xl border border-line p-4 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50/40">
+                            <span class="flex items-center gap-2 text-sm font-semibold text-night"><input type="radio" name="shop_role" value="{{ $key }}" @checked(old('shop_role', $user->shop_role) === $key) class="text-brand-600">{{ $label }}</span>
+                            <span class="mt-1 text-xs text-slate-500">{{ $shopHelp[$key] }}</span>
+                        </label>
+                    @endforeach
+                </div>
+                @error('shop_role')<p class="mt-2 text-xs text-red-700">{{ $message }}</p>@enderror
+                <label class="mt-4 block text-sm font-medium text-night">{{ __('Magasin') }}
+                    <select name="shop_location_id" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
+                        <option value="">{{ __('Tous les magasins') }}</option>
+                        @foreach ($shopLocations as $id => $name)
+                            <option value="{{ $id }}" @selected((int) old('shop_location_id', $user->shop_location_id) === $id)>{{ $name }}</option>
+                        @endforeach
+                    </select>
+                    <span class="mt-1 block text-xs font-normal text-slate-500">{{ __('Caissier, magasinier ou comptable rattaché à un magasin : il ne voit que celui-ci.') }}</span>
+                </label>
+            </fieldset>
+        @endisset
+
         @unless ($editing)
             <fieldset class="space-y-4 rounded-2xl border border-line bg-white p-6">
                 <legend class="px-1 text-sm font-semibold text-night">{{ __('Mot de passe') }}</legend>

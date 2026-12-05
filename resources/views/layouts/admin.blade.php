@@ -29,6 +29,17 @@
             $isAdmin ? ['admin.comments.index', __('Commentaires'), 'message-square', null, $pendingComments] : null,
         ]))],
     ];
+    // Boutique (app/Commerce) : selon les droits du rôle boutique ; lien d'activation pour les administrateurs.
+    if (\App\Commerce\Commerce::canAccess($user)) {
+        $groups[] = [__('Boutique'), array_values(array_filter([
+            ['admin.shop.dashboard', __('Vue d’ensemble'), 'store', 'admin.shop.dashboard'],
+            $user->can('shop.catalog') ? ['admin.shop.products.index', __('Produits'), 'package', 'admin.shop.products.*|admin.shop.categories.*'] : null,
+            $user->can('shop.stock') ? ['admin.shop.stock.index', __('Stock'), 'boxes', 'admin.shop.stock.*|admin.shop.transfers.*|admin.shop.counts.*'] : null,
+            $user->can('shop.purchases') ? ['admin.shop.purchases.index', __('Achats'), 'truck', 'admin.shop.purchases.*'] : null,
+            $user->can('shop.suppliers') ? ['admin.shop.suppliers.index', __('Fournisseurs'), 'warehouse', 'admin.shop.suppliers.*'] : null,
+            $user->can('shop.manage') ? ['admin.shop.settings', __('Réglages de la boutique'), 'settings-2', 'admin.shop.settings*'] : null,
+        ]))];
+    }
     if ($isAdmin) {
         $groups[] = [__('Design'), [
             ['admin.templates.index', __('Modèles'), 'layout-template'],
@@ -38,12 +49,13 @@
         $groups[] = [__('Marketing'), [
             ['admin.newsletter.index', __('Newsletter'), 'mail'],
         ]];
-        $groups[] = [__('Système'), [
+        $groups[] = [__('Système'), array_values(array_filter([
             ['admin.plugins.index', __('Plugins'), 'puzzle'],
             ['admin.transfer.index', __('Sauvegarde'), 'hard-drive-download'],
+            ! \App\Commerce\Commerce::enabled() && \App\Commerce\Commerce::available() ? ['admin.shop.activation', __('Boutique'), 'store', 'admin.shop.activation'] : null,
             ['admin.users.index', __('Utilisateurs'), 'users'],
             ['admin.settings.edit', __('Réglages'), 'settings'],
-        ]];
+        ]))];
     }
     // L'exploitation de la plateforme (clients, offres, paiements) n'est pas ici : console /console, comptes à part.
     // Les plugins peuvent ajouter des entrées : [nom de route, libellé, tracé SVG].

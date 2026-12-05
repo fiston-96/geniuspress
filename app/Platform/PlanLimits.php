@@ -23,7 +23,7 @@ final class PlanLimits
 {
     public const NUMERIC = ['sites', 'pages', 'posts', 'media_mb', 'ai_requests'];
 
-    public const FLAGS = ['custom_domain'];
+    public const FLAGS = ['custom_domain', 'commerce'];
 
     /** Jours de grâce après l'échéance avant que le site passe en lecture seule. */
     public const GRACE_DAYS = 3;
@@ -37,10 +37,11 @@ final class PlanLimits
             'media_mb' => __('Médias par site (Mo)'),
             'ai_requests' => __('Demandes IA par site'),
             'custom_domain' => __('Domaine personnalisé'),
+            'commerce' => __('Boutique et gestion commerciale'),
         ];
     }
 
-    /** @return array{sites: ?int, pages: ?int, posts: ?int, media_mb: ?int, ai_requests: ?int, custom_domain: bool} */
+    /** @return array{sites: ?int, pages: ?int, posts: ?int, media_mb: ?int, ai_requests: ?int, custom_domain: bool, commerce: bool} */
     public static function of(Plan $plan): array
     {
         $f = (array) $plan->features;
@@ -49,6 +50,8 @@ final class PlanLimits
             $out[$key] = isset($f[$key]) && is_numeric($f[$key]) ? max(0, (int) $f[$key]) : null;
         }
         $out['custom_domain'] = ! array_key_exists('custom_domain', $f) || (bool) $f['custom_domain'];
+        // Boutique : seulement dans les offres qui la comprennent.
+        $out['commerce'] = (bool) ($f['commerce'] ?? false);
 
         return $out;
     }
@@ -65,6 +68,7 @@ final class PlanLimits
             }
         }
         $out['custom_domain'] = ! empty($input['custom_domain']);
+        $out['commerce'] = ! empty($input['commerce']);
 
         return $out;
     }
@@ -82,6 +86,7 @@ final class PlanLimits
             $l['media_mb'] === null ? __('médias illimités') : __(':count Mo de médias', ['count' => number_format($l['media_mb'], 0, ',', ' ')]),
             $l['ai_requests'] === null ? null : __(':count demandes IA', ['count' => number_format($l['ai_requests'], 0, ',', ' ')]),
             $l['custom_domain'] ? __('domaine personnalisé') : null,
+            $l['commerce'] ? __('boutique') : null,
         ]));
     }
 
@@ -107,6 +112,7 @@ final class PlanLimits
             $out[$key] = $values->contains(null) ? null : ($key === 'sites' ? (int) $values->sum() : (int) $values->max());
         }
         $out['custom_domain'] = $plans->contains(fn ($l) => $l['custom_domain']);
+        $out['commerce'] = $plans->contains(fn ($l) => $l['commerce']);
 
         return $out;
     }
@@ -128,6 +134,7 @@ final class PlanLimits
             'ai_requests' => $limits['ai_requests'],
             // Jetons : pas de plafond propre aux offres payantes (l'IA consomme les crédits du compte).
             'ai_tokens' => null,
+            'commerce' => $limits['commerce'] ? null : 0,
         ]);
     }
 

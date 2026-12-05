@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Page;
 use App\Models\Post;
+use App\Commerce\Commerce;
+use App\Commerce\Models\Location;
 use App\Models\User;
 use App\Notifications\UserInvitation;
 use Illuminate\Http\Request;
@@ -41,7 +43,7 @@ class UserController extends Controller
 
     public function create()
     {
-        return view('admin.users.form', ['user' => new User(['role' => User::ROLE_EDITOR]), 'roles' => User::roleLabels(), 'help' => User::roleHelp()]);
+        return view('admin.users.form', ['user' => new User(['role' => User::ROLE_EDITOR]), 'roles' => User::roleLabels(), 'help' => User::roleHelp()] + $this->shopOptions());
     }
 
     public function store(Request $request)
@@ -52,14 +54,14 @@ class UserController extends Controller
             'role' => ['required', Rule::in(User::ROLES)],
             'invite' => ['nullable', 'boolean'],
             'password' => [$request->boolean('invite') ? 'nullable' : 'required', 'nullable', 'confirmed', PasswordRule::min(10)->letters()->numbers()],
-        ]);
+        ] + $this->shopRules());
         $user = User::create([
             'name' => $data['name'],
             'email' => Str::lower($data['email']),
             'role' => $data['role'],
             // Invitation : mot de passe aléatoire jamais communiqué, la personne choisit le sien.
             'password' => $request->boolean('invite') ? Str::password(40) : $data['password'],
-        ]);
+        ] + $this->shopValues($data));
 
         if ($request->boolean('invite')) {
             $sent = $this->invite($user, $request->user());
@@ -74,7 +76,7 @@ class UserController extends Controller
 
     public function edit(User $user)
     {
-        return view('admin.users.form', ['user' => $user, 'roles' => User::roleLabels(), 'help' => User::roleHelp()]);
+        return view('admin.users.form', ['user' => $user, 'roles' => User::roleLabels(), 'help' => User::roleHelp()] + $this->shopOptions());
     }
 
     public function update(Request $request, User $user)
@@ -83,14 +85,41 @@ class UserController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:190', Rule::unique('users', 'email')->ignore($user->id)],
             'role' => ['required', Rule::in(User::ROLES)],
-        ]);
+        ] + $this->shopRules());
         // On ne retire pas le rôle du dernier administrateur (personne ne pourrait plus gérer le site).
         if ($user->isAdmin() && $data['role'] !== User::ROLE_ADMIN && $this->lastAdmin($user)) {
             return back()->withErrors(['role' => __('C’est le dernier administrateur : donnez d’abord ce rôle à quelqu’un d’autre.')])->withInput();
         }
-        $user->update(['name' => $data['name'], 'email' => Str::lower($data['email']), 'role' => $data['role']]);
+        $user->update(['name' => $data['name'], 'email' => Str::lower($data['email']), 'role' => $data['role']] + $this->shopValues($data));
 
         return redirect()->route('admin.users.index')->with('status', __('Utilisateur enregistré : :name.', ['name' => $user->name]));
+    }
+
+    /** Rôle boutique et magasin (seulement quand la boutique est activée). */
+    private function shopOptions(): array
+    {
+        return Commerce::enabled() ? [
+            'shopRoles' => Commerce::roleLabels(), 'shopHelp' => Commerce::roleHelp(),
+            'shopLocations' => Location::query()->active()->orderBy('name')->pluck('name', 'id'),
+        ] : [];
+    }
+
+    private function shopRules(): array
+    {
+        return Commerce::enabled() ? [
+            'shop_role' => ['nullable', Rule::in(Commerce::ROLES)],
+            'shop_location_id' => ['nullable', 'integer', Rule::exists('shop_locations', 'id')],
+        ] : [];
+    }
+
+    private function shopValues(array $data): array
+    {
+        if (! Commerce::enabled()) {
+            return [];
+        }
+        $role = $data['shop_role'] ?? null;
+
+        return ['shop_role' => $role, 'shop_location_id' => $role ? ($data['shop_location_id'] ?? null) : null];
     }
 
     /** Renvoie une invitation, ou un lien pour choisir un nouveau mot de passe. */

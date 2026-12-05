@@ -76,6 +76,7 @@
                 @endforeach
             </div>
             <label class="mt-3 flex items-center gap-2 text-sm"><input type="hidden" name="limits[custom_domain]" value="0"><input type="checkbox" name="limits[custom_domain]" value="1" @checked(old('limits.custom_domain', $limits['custom_domain']))> {{ __('Domaine personnalisé compris') }}</label>
+            <label class="mt-2 flex items-center gap-2 text-sm"><input type="hidden" name="limits[commerce]" value="0"><input type="checkbox" name="limits[commerce]" value="1" @checked(old('limits.commerce', $limits['commerce'] ?? false))> {{ __('Boutique et gestion commerciale comprises (caisse, stock, factures)') }}</label>
         </fieldset>
         <div class="grid gap-4 md:grid-cols-2">
             <div>

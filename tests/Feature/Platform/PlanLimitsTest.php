@@ -39,14 +39,14 @@ class PlanLimitsTest extends PlatformTestCase
             ->assertRedirect(route('console.plans.index'));
 
         $plan = Plan::query()->where('slug', 'pro')->firstOrFail();
-        $this->assertSame(['sites' => 3, 'pages' => 200, 'posts' => null, 'media_mb' => 2000, 'ai_requests' => null, 'custom_domain' => true], PlanLimits::of($plan));
+        $this->assertSame(['sites' => 3, 'pages' => 200, 'posts' => null, 'media_mb' => 2000, 'ai_requests' => null, 'custom_domain' => true, 'commerce' => false], PlanLimits::of($plan));
         $this->assertSame(['Support prioritaire'], $plan->featureList('fr'), 'Les limites ne sont pas des points forts.');
         $this->get(route('console.plans.index'))->assertSee('3 sites · 200 pages · articles illimités · 2 000 Mo de médias · domaine personnalisé');
         $this->get(route('console.plans.edit', $plan))->assertOk()->assertSee('name="limits[sites]"', false);
 
         // Modifier l'offre garde les limites saisies, « 0 site » devient 1.
-        $this->put(route('console.plans.update', $plan), $this->form(['limits' => ['sites' => '0', 'pages' => '50', 'custom_domain' => '0']]));
-        $this->assertSame(['sites' => 1, 'pages' => 50, 'posts' => null, 'media_mb' => null, 'ai_requests' => null, 'custom_domain' => false], PlanLimits::of($plan->fresh()));
+        $this->put(route('console.plans.update', $plan), $this->form(['limits' => ['sites' => '0', 'pages' => '50', 'custom_domain' => '0', 'commerce' => '1']]));
+        $this->assertSame(['sites' => 1, 'pages' => 50, 'posts' => null, 'media_mb' => null, 'ai_requests' => null, 'custom_domain' => false, 'commerce' => true], PlanLimits::of($plan->fresh()));
     }
 
     public function test_paid_customers_get_their_plan_limits_and_sites(): void

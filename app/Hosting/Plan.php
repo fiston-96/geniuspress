@@ -9,7 +9,8 @@ namespace App\Hosting;
  */
 final class Plan
 {
-    public const LIMITS = ['pages', 'posts', 'media_mb', 'ai_requests', 'ai_tokens'];
+    /** « commerce » : 0 = boutique non comprise dans l'offre, null = comprise. */
+    public const LIMITS = ['pages', 'posts', 'media_mb', 'ai_requests', 'ai_tokens', 'commerce'];
 
     /** @param array<string, int|null> $limits */
     public function __construct(
@@ -39,7 +40,7 @@ final class Plan
         $config = (array) config('hosting.trial');
 
         return new self('free', 'free', null, [
-            'pages' => null, 'posts' => null, 'media_mb' => null,
+            'pages' => null, 'posts' => null, 'media_mb' => null, 'commerce' => null,
             'ai_requests' => isset($config['ai_requests']) ? (int) $config['ai_requests'] : null,
             'ai_tokens' => isset($config['ai_tokens']) ? (int) $config['ai_tokens'] : null,
         ]);

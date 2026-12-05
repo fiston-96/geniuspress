@@ -1,0 +1,11 @@
+{{-- Ligne de conditionnement : $i (indice), $k (valeurs) --}}
+<div class="grid grid-cols-2 gap-2 rounded-xl border border-line p-2 lg:grid-cols-[1fr_7rem_9rem_8rem_5rem_5rem_2.25rem] lg:items-center lg:border-0 lg:p-0">
+    <input type="hidden" name="packagings[{{ $i }}][id]" value="{{ $k['id'] ?? '' }}">
+    <input name="packagings[{{ $i }}][name]" value="{{ $k['name'] ?? '' }}" maxlength="80" placeholder="{{ __('Carton de 24') }}" aria-label="{{ __('Nom du conditionnement') }}" class="col-span-2 min-w-0 rounded-lg border border-line px-3 py-2 text-sm lg:col-span-1">
+    <input name="packagings[{{ $i }}][quantity]" value="{{ isset($k['quantity']) && $k['quantity'] !== '' ? (float) $k['quantity'] : '' }}" type="number" step="any" min="0" placeholder="24" aria-label="{{ __('Quantité en unités de base') }}" class="min-w-0 rounded-lg border border-line px-3 py-2 text-sm">
+    <input name="packagings[{{ $i }}][barcode]" value="{{ $k['barcode'] ?? '' }}" maxlength="64" placeholder="{{ __('Code-barres') }}" aria-label="{{ __('Code-barres') }}" class="min-w-0 rounded-lg border border-line px-3 py-2 text-sm">
+    <input name="packagings[{{ $i }}][sale_price]" value="{{ isset($k['sale_price']) && $k['sale_price'] !== null && $k['sale_price'] !== '' ? (float) $k['sale_price'] : '' }}" type="number" step="0.01" min="0" placeholder="{{ __('Auto') }}" aria-label="{{ __('Prix propre') }}" class="min-w-0 rounded-lg border border-line px-3 py-2 text-sm">
+    <label class="flex items-center gap-1.5 text-xs text-slate-600"><input type="checkbox" name="packagings[{{ $i }}][is_purchase_default]" value="1" @checked(! empty($k['is_purchase_default']))><span class="lg:sr-only">{{ __('Achat par défaut') }}</span></label>
+    <label class="flex items-center gap-1.5 text-xs text-slate-600"><input type="checkbox" name="packagings[{{ $i }}][is_sale_default]" value="1" @checked(! empty($k['is_sale_default']))><span class="lg:sr-only">{{ __('Vente par défaut') }}</span></label>
+    <button type="button" data-remove class="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-700" title="{{ __('Retirer') }}" aria-label="{{ __('Retirer') }}"><x-icon name="x" class="h-4 w-4" /></button>
+</div>

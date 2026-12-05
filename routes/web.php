@@ -109,6 +109,9 @@ Route::prefix('admin')->name('admin.')->middleware('auth')->group(function () {
     Route::post('/posts/{post}/preview', [PostController::class, 'preview'])->name('posts.preview');
     Route::post('/posts/{post}/revisions/{revision}/restore', [PostController::class, 'restoreRevision'])->name('posts.revisions.restore');
     Route::delete('/posts/{post}', [PostController::class, 'destroy'])->name('posts.destroy');
+    // Boutique et gestion commerciale (routes/shop.php).
+    require __DIR__.'/shop.php';
+
     Route::get('/terms', [TermController::class, 'index'])->middleware('can:pages')->name('terms.index');
     Route::post('/terms', [TermController::class, 'store'])->middleware('can:pages')->name('terms.store');
     Route::put('/terms/{term}', [TermController::class, 'update'])->middleware('can:pages')->name('terms.update');
