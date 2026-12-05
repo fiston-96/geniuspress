@@ -235,10 +235,10 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
             K::section($theme, [K::box([
                 K::eyebrow($t('Nouveau', 'New'), ['align' => 'center', 'color' => 'global:accent', 'font_size' => 13, 'font_family' => 'global:body']),
                 K::h($t('GeniusPress est désormais hébergeur', 'GeniusPress is now a hosting provider'), 'h2', ['align' => 'center', 'font_size' => 44, 'font_size_mobile' => 30, 'font_weight' => '400', 'line_height' => '1.15', 'color' => '#ffffff']),
-                K::p('<p>'.$t('Site gratuit sur geniuspress.site, nom de domaine à votre nom, hébergement web, mail pro et stockage en ligne : tout se commande et se paie en ligne depuis votre espace client, où que vous soyez.',
-                    'A free website on geniuspress.site, a domain name in your name, web hosting, business email and online storage: everything is ordered and paid online from your account, wherever you are.').'</p>',
+                K::p('<p>'.$t('Votre site sur geniuspress.site, à essayer 14 jours sans payer, nom de domaine à votre nom, hébergement web, mail pro et stockage en ligne : tout se commande et se paie en ligne depuis votre espace client, où que vous soyez.',
+                    'Your website on geniuspress.site, free to try for 14 days, a domain name in your name, web hosting, business email and online storage: everything is ordered and paid online from your account, wherever you are.').'</p>',
                     ['align' => 'center', 'font_size' => 18, 'line_height' => '1.7', 'color' => 'rgba(255,255,255,0.8)']),
-                K::buttons([K::btn($theme, $t('Voir les offres', 'See the offers'), $u('hosting'), 'accent'), K::btn($theme, $t('Créer mon espace gratuit', 'Create my free account'), '/compte/inscription', 'outline-light')], 'center'),
+                K::buttons([K::btn($theme, $t('Voir les offres', 'See the offers'), $u('hosting'), 'accent'), K::btn($theme, $t('Essayer 14 jours', 'Try it for 14 days'), '/compte/inscription', 'outline-light')], 'center'),
             ], ['gap' => 18, 'content_width' => 'boxed', 'max_width' => 820, 'padding' => $zero])], ['background_color' => 'global:secondary', 'padding' => ['t' => 88, 'r' => 20, 'b' => 88, 'l' => 20], 'padding_mobile' => ['t' => 56, 'b' => 56]]),
 
             // 9. Questions fréquentes.
@@ -248,7 +248,7 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
                 'intro' => $t('Une autre question ? La documentation et le code sont ouverts à tous.', 'Another question? The documentation and the code are open to everyone.'),
                 'buttons' => [[$t('Lire la documentation', 'Read the documentation'), $u('docs')]],
                 'items' => [
-                    [$t('GeniusPress est-il vraiment gratuit ?', 'Is GeniusPress really free?'), $t('Oui. Il est publié sous licence AGPL-3.0 : vous pouvez l’installer, l’utiliser et le modifier librement. Seul l’assistant IA a un coût : il s’appuie sur un service d’IA payé à l’usage, et tout le reste fonctionne sans lui.', 'Yes. It is released under the AGPL-3.0 license: you can install, use and modify it freely. Only the AI assistant has a cost: it relies on a pay-as-you-go AI service, and everything else works without it.')],
+                    [$t('GeniusPress est-il vraiment gratuit ?', 'Is GeniusPress really free?'), $t('Oui. Il est publié sous licence AGPL-3.0 : vous pouvez l’installer, l’utiliser et le modifier librement. Deux choses sont payantes : l’assistant IA, qui s’appuie sur un service d’IA payé à l’usage, et une partie des modèles (un modèle de chaque secteur reste gratuit). Tout le reste fonctionne sans eux.', 'Yes. It is released under the AGPL-3.0 license: you can install, use and modify it freely. Only the AI assistant has a cost: it relies on a pay-as-you-go AI service, and everything else works without it.')],
                     [$t('Faut-il savoir coder ?', 'Do I need to know how to code?'), $t('Non. Choisissez un modèle, laissez l’assistant rédiger, puis cliquez sur ce que vous voulez changer dans l’éditeur visuel.', 'No. Pick a template, let the assistant write, then click whatever you want to change in the visual editor.')],
                     [$t('Puis-je utiliser les modèles et leurs photos ?', 'Can I use the templates and their photos?'), $t('Oui. Les photos viennent de Pixabay, sous une licence qui autorise l’usage commercial. Remplacez-les par les vôtres quand vous voulez.', 'Yes. The photos come from Pixabay, under a license that allows commercial use. Replace them with your own whenever you like.')],
                     [$t('Où mon site est-il hébergé ?', 'Where is my website hosted?'), $t('Où vous voulez : chez un hébergeur classique, sur votre propre serveur ou sur un ordinateur du bureau. Vous pouvez tout exporter et déménager à tout moment.', 'Wherever you want: with a regular web host, on your own server or on an office computer. You can export everything and move at any time.')],
@@ -432,10 +432,10 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
 
     $pages['templates'] = [
         'title' => $t('Modèles', 'Templates'),
-        'meta_title' => $t($templates.' modèles de sites gratuits · GeniusPress', $templates.' free website templates · GeniusPress'),
+        'meta_title' => $t($templates.' modèles de sites · GeniusPress', $templates.' website templates · GeniusPress'),
         'meta_description' => $t(
-            $templates.' modèles de sites gratuits pour églises, écoles, ONG, hôpitaux, commerces, restaurants et plus : 8 pages chacun, en français et en anglais, avec démonstration en direct.',
-            $templates.' free website templates for churches, schools, NGOs, hospitals, shops, restaurants and more: 8 pages each, in French and English, with a live demo.'
+            $templates.' modèles de sites pour églises, écoles, ONG, hôpitaux, commerces, restaurants et plus, dont un gratuit dans chaque secteur : 8 pages chacun, en français et en anglais, avec démonstration en direct.',
+            $templates.' website templates for churches, schools, NGOs, hospitals, shops, restaurants and more, including a free one in every sector: 8 pages each, in French and English, with a live demo.'
         ),
         'elements' => [
             $pageHead($t(($templates * 16).' pages prêtes, en français et en anglais', ($templates * 16).' ready pages, in French and English'),
@@ -581,7 +581,7 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
                 K::box([K::w($offers, [
                     'kinds' => 'hosting,web_hosting,mail,storage', 'show_domains' => false,
                     'button_text' => $t('Choisir', 'Choose'),
-                    'empty_text' => $t('Les offres arrivent très bientôt. Créez déjà votre site gratuit depuis votre espace client.', 'Offers are coming very soon. Build your free website from your account in the meantime.'),
+                    'empty_text' => $t('Les offres arrivent très bientôt. Essayez déjà votre site pendant 14 jours depuis votre espace client.', 'Offers are coming very soon. Try your website for 14 days from your account in the meantime.'),
                 ])], ['content_width' => 'boxed', 'max_width' => 1180, 'padding' => $zero]),
             ], ['css_id' => 'offres', 'background_color' => '#fbf8f3', 'gap' => 40, 'padding' => ['t' => 88, 'r' => 20, 'b' => 96, 'l' => 20], 'padding_mobile' => ['t' => 56, 'b' => 64]]),
 
@@ -619,7 +619,7 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
                 'eyebrow' => $t('Questions fréquentes', 'Frequently asked questions'),
                 'title' => $t('Héberger son site chez GeniusPress', 'Hosting your website with GeniusPress'),
                 'items' => [
-                    [$t('Le site sur geniuspress.site est-il vraiment gratuit ?', 'Is the website on geniuspress.site really free?'), $t('Oui. Créez votre espace, choisissez un modèle et publiez votre site sur votre-site.geniuspress.site, sans moyen de paiement.', 'Yes. Create your account, choose a template and publish your website on your-site.geniuspress.site, with no payment details.')],
+                    [$t('Puis-je essayer avant de payer ?', 'Can I try before paying?'), $t('Oui : pendant 14 jours, créez et publiez votre site sur votre-site.geniuspress.site, sans moyen de paiement. Choisissez ensuite une offre pour le garder en ligne. L’assistant IA est inclus dans les offres payantes.', 'Yes: for 14 days, build and publish your website on your-site.geniuspress.site, with no payment details. Then choose a plan to keep it online. The AI assistant is included in the paid plans.')],
                     [$t('Comment payer ?', 'How do I pay?'), $t('En ligne, depuis votre espace client et dans votre devise, par Mobile Money ou carte bancaire selon votre pays. La commande est activée dès que le paiement est confirmé.', 'Online, from your account and in your currency, by Mobile Money or bank card depending on your country. The order is activated as soon as the payment is confirmed.')],
                     [$t('Puis-je utiliser mon propre nom de domaine ?', 'Can I use my own domain name?'), $t('Oui. Achetez-le dans votre espace client ou utilisez celui que vous avez déjà, puis reliez-le à votre site ou à votre hébergement.', 'Yes. Buy it from your account or use the one you already have, then connect it to your website or your hosting.')],
                     [$t('Mon site GeniusPress peut-il aller sur mon hébergement ?', 'Can my GeniusPress website go on my hosting?'), $t('Oui. Depuis votre espace, « Installer sur mon hébergement » copie votre site, ses pages, médias et réglages, sur votre hébergement cPanel, étape par étape. Ce qui s’y trouvait est mis de côté, jamais supprimé.', 'Yes. From your account, “Install on my hosting” copies your website, its pages, media and settings, to your cPanel hosting, step by step. Whatever was there is set aside, never deleted.')],
@@ -632,7 +632,7 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
                 K::eyebrow($t('votre-organisation.org', 'your-organization.org'), ['align' => 'center', 'font_size' => 14, 'color' => 'global:accent', 'font_family' => 'global:body', 'text_transform' => 'none', 'letter_spacing' => '0.02em']),
                 K::h($t('Votre nom. Votre adresse sur internet.', 'Your name. Your own address online.'), 'h2', ['align' => 'center', 'font_size' => 46, 'font_size_mobile' => 31, 'font_weight' => '400', 'line_height' => '1.15', 'color' => '#ffffff']),
                 K::p($t('<p>Cherchez un nouveau nom de domaine ou reliez celui que vous avez déjà.</p>', '<p>Search for a new domain name or connect one you already own.</p>'), ['align' => 'center', 'font_size' => 18, 'color' => 'rgba(255,255,255,0.78)']),
-                K::buttons([K::btn($theme, $t('Trouver mon domaine ↑', 'Find my domain ↑'), '#domaine', 'accent'), K::btn($theme, $t('Créer mon espace gratuit', 'Create my free account'), '/compte/inscription', 'outline-light')], 'center'),
+                K::buttons([K::btn($theme, $t('Trouver mon domaine ↑', 'Find my domain ↑'), '#domaine', 'accent'), K::btn($theme, $t('Essayer 14 jours', 'Try it for 14 days'), '/compte/inscription', 'outline-light')], 'center'),
             ], ['gap' => 18, 'content_width' => 'boxed', 'max_width' => 760, 'padding' => $zero])], ['background_color' => 'global:secondary', 'padding' => ['t' => 96, 'r' => 20, 'b' => 96, 'l' => 20], 'padding_mobile' => ['t' => 64, 'b' => 64]]),
         ],
     ];

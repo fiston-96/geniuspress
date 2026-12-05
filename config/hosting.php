@@ -77,7 +77,8 @@ return [
         'pages' => 40,
         'posts' => 40,
         'media_mb' => 150,
-        'ai_requests' => 40,
-        'ai_tokens' => 400000,
+        // 0 : assistant IA réservé aux offres payantes (GP_TRIAL_AI_REQUESTS=0).
+        'ai_requests' => (int) env('GP_TRIAL_AI_REQUESTS', 40),
+        'ai_tokens' => (int) env('GP_TRIAL_AI_TOKENS', 400000),
     ],
 ];

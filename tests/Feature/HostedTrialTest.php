@@ -296,6 +296,19 @@ class HostedTrialTest extends TestCase
         app(LlmGateway::class)->json('s', [], []);
     }
 
+    public function test_a_trial_without_ai_points_to_the_paid_plans(): void
+    {
+        // GP_TRIAL_AI_REQUESTS=0 : l'assistant IA est réservé aux offres payantes.
+        $this->hosted(['limits' => ['pages' => 3, 'posts' => 3, 'media_mb' => 1, 'ai_requests' => 0, 'ai_tokens' => 0]]);
+        $fake = new FakeLlm([['text' => 'Bonjour']]);
+        $this->app->bind(LlmGateway::class, fn () => $fake);
+        $this->actingAs($this->user);
+
+        $this->postJson(route('admin.ai.text'), ['action' => 'improve', 'format' => 'plain', 'text' => 'Salut'])
+            ->assertStatus(422)->assertJson(['message' => 'L’assistant IA est inclus dans les offres payantes. Choisissez une offre pour l’utiliser.']);
+        $this->assertCount(0, $fake->calls);
+    }
+
     public function test_an_expired_trial_closes_the_public_site_and_keeps_a_read_only_admin(): void
     {
         $this->homePage();

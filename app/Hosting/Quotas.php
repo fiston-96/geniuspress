@@ -59,6 +59,9 @@ class Quotas
         $requests = $this->site->limit('ai_requests');
         $tokens = $this->site->limit('ai_tokens');
         $usage = $this->aiUsage();
+        if ($requests === 0 || $tokens === 0) {
+            throw new QuotaExceeded(__('L’assistant IA est inclus dans les offres payantes. Choisissez une offre pour l’utiliser.'));
+        }
         if (($requests !== null && $usage['requests'] >= $requests) || ($tokens !== null && $usage['tokens'] >= $tokens)) {
             throw new QuotaExceeded(__('Les crédits IA de votre essai sont épuisés. Passez à une offre payante pour continuer à utiliser l’assistant.'));
         }

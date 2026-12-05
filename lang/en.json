@@ -3312,5 +3312,6 @@
     "Aucun site dans cette liste.": "No site in this list.",
     "{1} Site prolongé d’un jour.|[2,*] Site prolongé de :count jours.": "{1} Site extended by one day.|[2,*] Site extended by :count days.",
     "{1} reste 1 jour|[2,*] reste :count jours": "{1} 1 day left|[2,*] :count days left",
-    "{1} + 1 compte sans limite|[2,*] + :count comptes sans limite": "{1} + 1 account without limit|[2,*] + :count accounts without limit"
+    "{1} + 1 compte sans limite|[2,*] + :count comptes sans limite": "{1} + 1 account without limit|[2,*] + :count accounts without limit",
+    "L’assistant IA est inclus dans les offres payantes. Choisissez une offre pour l’utiliser.": "The AI assistant is included in the paid plans. Choose a plan to use it."
 }
