@@ -30,6 +30,7 @@ const UI = [
     // Console d'exploitation
     'plug', 'tags', 'package', 'handshake', 'trending-up', 'trending-down', 'activity', 'triangle-alert', 'message-square', 'truck',
     'wallet', 'calendar-clock', 'arrow-up-right', 'banknote', 'layout-grid', 'server-cog',
+    'circle-pause', 'circle-play', 'calendar-plus', 'hard-drive', 'user-plus', 'user-x', 'user-check', 'rotate-ccw', 'log-in', 'database', 'cloud-upload', 'user-cog', 'send',
 ];
 
 /** Contenu du SVG (formes Lucide), sans l'enveloppe ni le commentaire de licence. */

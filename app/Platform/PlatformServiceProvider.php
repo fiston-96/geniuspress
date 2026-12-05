@@ -49,6 +49,8 @@ class PlatformServiceProvider extends ServiceProvider
         // Serveur d'envoi des e-mails réglé dans la console (Intégrations), sinon le .env.
         if (config('geniuspress.platform.enabled') && ! $this->app->runningUnitTests()) {
             MailSettings::apply();
+            // Réglages de l'hébergement choisis dans la console (nombre de sites, délai de grâce…).
+            rescue(fn () => PlatformSettings::apply(), report: false);
         }
         RateLimiter::for('platform-relay', fn (Request $request) => [
             Limit::perMinute((int) config('geniuspress.platform.relay_per_minute'))

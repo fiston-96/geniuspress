@@ -22,6 +22,7 @@
         'console.orders.index' => \App\Platform\Models\OrderItem::query()->whereNull('fulfilled_at')->whereNotNull('error')->whereHas('order', fn ($q) => $q->where('status', 'paid'))->count(),
         'console.suppliers.index' => \App\Platform\Models\Service::query()->where('status', 'pending')->count(),
         'console.referrals.index' => \App\Platform\Models\Payout::query()->where('status', 'requested')->count(),
+        'console.deployments.index' => \App\Platform\Models\Deployment::query()->where('status', 'failed')->where('updated_at', '>', now()->subDays(7))->count(),
     ], [], false);
     $groups = [
         __('Pilotage') => [
@@ -29,6 +30,11 @@
             ['console.customers.index', __('Clients'), 'users'],
             ['console.orders.index', __('Commandes'), 'receipt'],
             ['console.domains.index', __('Domaines'), 'globe'],
+        ],
+        __('Hébergement') => [
+            ['console.sites.index', __('Sites hébergés'), 'globe'],
+            ['console.cpanel.index', __('Comptes cPanel'), 'server'],
+            ['console.deployments.index', __('Installations'), 'cloud-upload'],
         ],
         __('Catalogue') => [
             ['console.plans.index', __('Offres'), 'package'],
@@ -44,6 +50,7 @@
             ['console.payments.index', __('Paiements'), 'credit-card'],
             ['console.messaging.index', __('Messagerie'), 'message-square'],
             ['console.suppliers.index', __('Fournisseurs'), 'truck'],
+            ['console.operators.index', __('Exploitants et réglages'), 'user-cog'],
         ],
     ];
     $unread = $operator?->unreadNotifications()->count() ?? 0;

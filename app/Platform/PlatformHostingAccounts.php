@@ -122,4 +122,18 @@ class PlatformHostingAccounts implements HostingAccounts
 
         return Customer::query()->find((int) substr($accountId, strlen(self::PREFIX)));
     }
+
+    /**
+     * Clients de plusieurs comptes d'hébergement d'un coup (listes de la console).
+     *
+     * @param  list<?string>  $accountIds
+     * @return \Illuminate\Support\Collection<string, Customer> par identifiant de compte
+     */
+    public static function customers(array $accountIds): \Illuminate\Support\Collection
+    {
+        $ids = collect($accountIds)->filter(fn ($a) => is_string($a) && str_starts_with($a, self::PREFIX))
+            ->map(fn ($a) => (int) substr($a, strlen(self::PREFIX)))->unique()->values();
+
+        return $ids->isEmpty() ? collect() : Customer::query()->whereKey($ids)->get()->keyBy(fn (Customer $c) => self::PREFIX.$c->id);
+    }
 }

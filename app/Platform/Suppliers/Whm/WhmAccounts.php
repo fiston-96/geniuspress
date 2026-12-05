@@ -83,7 +83,13 @@ class WhmAccounts
     /** Adresse à usage unique qui ouvre cPanel ou le webmail du compte, sans mot de passe. */
     public function session(Service $service, string $target = 'cpanel'): string
     {
-        $data = $this->client->call('create_user_session', ['user' => (string) $service->account, 'service' => self::SERVICES[$target] ?? 'cpaneld']);
+        return $this->sessionFor((string) $service->account, $target);
+    }
+
+    /** Même chose pour un compte du serveur désigné par son identifiant (console). */
+    public function sessionFor(string $user, string $target = 'cpanel'): string
+    {
+        $data = $this->client->call('create_user_session', ['user' => $user, 'service' => self::SERVICES[$target] ?? 'cpaneld']);
         $url = (string) ($data['url'] ?? '');
         if (! str_starts_with($url, 'https://')) {
             throw new WhmException(__('Le serveur cPanel n’a pas renvoyé d’adresse de connexion.'));
@@ -118,6 +124,47 @@ class WhmAccounts
 
             return array_values(array_filter(array_map(fn ($p) => is_array($p) ? (string) ($p['name'] ?? '') : '', (array) $packages)));
         });
+    }
+
+    /**
+     * Tous les comptes du revendeur avec leur espace disque (Mo), pour la console. Gardés dix minutes.
+     *
+     * @return array<string, array{user: string, domain: string, used: float, limit: ?float, suspended: bool, package: string, created: ?string}>
+     */
+    public function accounts(bool $fresh = false): array
+    {
+        if ($fresh) {
+            Cache::forget('whm-accounts');
+        }
+
+        return Cache::remember('whm-accounts', now()->addMinutes(10), function () {
+            $mb = fn ($v) => is_numeric(rtrim((string) $v, 'M')) ? (float) rtrim((string) $v, 'M') : null;
+            $list = [];
+            foreach ((array) ($this->client->call('listaccts')['acct'] ?? []) as $a) {
+                if (! is_array($a) || ($a['user'] ?? '') === '') {
+                    continue;
+                }
+                $list[(string) $a['user']] = [
+                    'user' => (string) $a['user'],
+                    'domain' => (string) ($a['domain'] ?? ''),
+                    'used' => $mb($a['diskused'] ?? 0) ?? 0.0,
+                    'limit' => $mb($a['disklimit'] ?? null),
+                    'suspended' => (bool) ($a['suspended'] ?? false),
+                    'package' => (string) ($a['plan'] ?? ''),
+                    'created' => isset($a['unix_startdate']) ? date('Y-m-d', (int) $a['unix_startdate']) : null,
+                ];
+            }
+            ksort($list);
+
+            return $list;
+        });
+    }
+
+    /** Change la formule (package) d'un compte : espace, boîtes e-mail, bases… */
+    public function changePackage(string $user, string $package): void
+    {
+        $this->client->call('changepackage', ['user' => $user, 'pkg' => $package]);
+        Cache::forget('whm-accounts');
     }
 
     /**

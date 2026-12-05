@@ -124,7 +124,7 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
         Route::post('/nouveau-mot-de-passe', [PasswordResetController::class, 'update'])->defaults('audience', 'operator')->middleware('throttle:6,1')->name('password.update');
     });
 
-    $console()->name('console.')->middleware('auth:operator')->group(function () {
+    $console()->name('console.')->middleware(['auth:operator', \App\Platform\Http\Middleware\EnsureOperatorActive::class])->group(function () {
         Route::post('/deconnexion', [Console\AuthController::class, 'logout'])->name('logout');
         Route::get('/notifications', [NotificationController::class, 'index'])->defaults('audience', 'operator')->name('notifications.index');
         Route::post('/notifications/tout-lire', [NotificationController::class, 'readAll'])->defaults('audience', 'operator')->name('notifications.read');
@@ -201,6 +201,32 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
         Route::post('/fournisseurs/services/{service}/livre', [Console\SupplierController::class, 'done'])->name('suppliers.services.done');
         Route::post('/fournisseurs/services/{service}/echec', [Console\SupplierController::class, 'fail'])->name('suppliers.services.fail');
         Route::get('/usage', [Admin\UsageController::class, 'index'])->name('usage.index');
+
+        // Sites hébergés (*.geniuspress.site) : ouvrir pour l'assistance, suspendre, prolonger, supprimer.
+        Route::get('/sites', [Console\SiteController::class, 'index'])->name('sites.index');
+        Route::post('/sites/{site}/ouvrir', [Console\SiteController::class, 'open'])->middleware('throttle:20,1')->name('sites.open');
+        Route::post('/sites/{site}/suspendre', [Console\SiteController::class, 'suspend'])->name('sites.suspend');
+        Route::post('/sites/{site}/retablir', [Console\SiteController::class, 'resume'])->name('sites.resume');
+        Route::post('/sites/{site}/prolonger', [Console\SiteController::class, 'extend'])->name('sites.extend');
+        Route::delete('/sites/{site}', [Console\SiteController::class, 'destroy'])->name('sites.destroy');
+
+        // Comptes cPanel du serveur revendeur : espace occupé, ouverture, suspension, formule.
+        Route::get('/cpanel', [Console\CpanelController::class, 'index'])->name('cpanel.index');
+        Route::get('/cpanel/{user}/ouvrir', [Console\CpanelController::class, 'open'])->where('user', '[a-z0-9]+')->middleware('throttle:20,1')->name('cpanel.open');
+        Route::put('/cpanel/{user}/suspension', [Console\CpanelController::class, 'suspend'])->where('user', '[a-z0-9]+')->middleware('throttle:20,1')->name('cpanel.suspend');
+        Route::put('/cpanel/{user}/formule', [Console\CpanelController::class, 'package'])->where('user', '[a-z0-9]+')->middleware('throttle:20,1')->name('cpanel.package');
+
+        // Installations « mon site sur mon hébergement ».
+        Route::get('/installations', [Console\DeploymentController::class, 'index'])->name('deployments.index');
+        Route::post('/installations/{deployment}/reprendre', [Console\DeploymentController::class, 'retry'])->name('deployments.retry');
+        Route::post('/installations/{deployment}/avancer', [Console\DeploymentController::class, 'advance'])->middleware('throttle:120,1')->name('deployments.advance');
+
+        // Exploitants de la console et réglages généraux de la plateforme.
+        Route::get('/exploitants', [Console\OperatorController::class, 'index'])->name('operators.index');
+        Route::post('/exploitants', [Console\OperatorController::class, 'store'])->middleware('throttle:10,1')->name('operators.store');
+        Route::post('/exploitants/{operator}/lien', [Console\OperatorController::class, 'resend'])->middleware('throttle:10,1')->name('operators.resend');
+        Route::put('/exploitants/{operator}/etat', [Console\OperatorController::class, 'status'])->name('operators.status');
+        Route::put('/reglages', [Console\OperatorController::class, 'settings'])->name('operators.settings');
         // Finances de l'IA : crédits vendus, consommation, coût réel, marge, par client et par site.
         Route::get('/credits-ia', [Console\AiFinanceController::class, 'index'])->name('credits.index');
     });

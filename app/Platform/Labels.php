@@ -22,6 +22,10 @@ final class Labels
             'refused' => __('Refusé'),
             'error' => __('Erreur'),
             'blocked' => __('Bloqué'),
+            'provisioning' => __('En préparation'),
+            'deleted' => __('Supprimé'),
+            'running' => __('En cours'),
+            'done' => __('Terminée'),
             default => (string) $status,
         };
     }
