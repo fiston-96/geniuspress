@@ -48,6 +48,12 @@ class AppServiceProvider extends ServiceProvider
         Widgets\MegaMenuWidget::class,
         Widgets\GlobalBlockWidget::class,
         Widgets\NewsletterWidget::class,
+        // Boutique en ligne (rien n'est affiché tant que la vente en ligne est fermée)
+        Widgets\ProductGridWidget::class,
+        Widgets\ProductCategoriesWidget::class,
+        Widgets\ProductCardWidget::class,
+        Widgets\BuyButtonWidget::class,
+        Widgets\CartWidget::class,
         // Widgets avancés
         Widgets\FlipBoxWidget::class,
         Widgets\PromoBoxWidget::class,

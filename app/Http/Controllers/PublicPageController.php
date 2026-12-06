@@ -37,6 +37,11 @@ class PublicPageController extends Controller
             return Maintenance::respond($responder, $locale);
         }
 
+        // Boutique en ligne : /boutique…, /panier, /commande… (si la vente en ligne est ouverte).
+        if ($shop = app(StorefrontController::class)->page($segments, $locale, $request, $responder)) {
+            return $shop;
+        }
+
         // Recherche : /?s=mot (ou /en?s=mot).
         if ($segments === [] && $request->filled('s')) {
             $q = mb_substr(trim((string) $request->query('s')), 0, 100);

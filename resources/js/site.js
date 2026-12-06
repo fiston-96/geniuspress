@@ -895,3 +895,73 @@ if (particleCanvases.length) {
         }));
     }).catch(() => {});
 }
+
+// ─── Boutique en ligne ─────────────────────────────────────────────────────
+// Ajout au panier sans recharger (le formulaire marche aussi sans script), compteur du widget
+// Panier, galerie de la fiche produit, frais et total de la page de commande.
+function gpShopToast(message, cartUrl, error, linkText) {
+    document.querySelector('.gp-shop-toast')?.remove();
+    const toast = document.createElement('div');
+    toast.className = 'gp-shop-toast' + (error ? ' is-error' : '');
+    toast.setAttribute('role', 'status');
+    toast.textContent = message;
+    if (cartUrl && !error) {
+        const link = document.createElement('a');
+        link.href = cartUrl;
+        link.textContent = linkText || '→';
+        toast.append(link);
+    }
+    document.body.append(toast);
+    setTimeout(() => toast.remove(), 4000);
+}
+document.addEventListener('submit', async (event) => {
+    const form = event.target.closest?.('form[data-gp-cart-form]');
+    if (!form || !window.fetch) return;
+    event.preventDefault();
+    const button = form.querySelector('[type="submit"]');
+    button?.setAttribute('disabled', '');
+    try {
+        const response = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+        const data = await response.json();
+        document.querySelectorAll('[data-gp-cart-count]').forEach((el) => {
+            el.textContent = String(data.count ?? 0);
+            el.dataset.count = String(data.count ?? 0);
+        });
+        if (data.message) gpShopToast(data.message, data.cart, data.error, data.link);
+    } catch {
+        form.submit();
+    } finally {
+        button?.removeAttribute('disabled');
+    }
+});
+document.querySelectorAll('[data-gp-gallery]').forEach((gallery) => {
+    const main = gallery.querySelector('[data-gp-gallery-main]');
+    gallery.querySelectorAll('[data-gp-gallery-thumb]').forEach((thumb) => thumb.addEventListener('click', () => {
+        if (main) main.src = thumb.dataset.gpGalleryThumb;
+        gallery.querySelectorAll('[data-gp-gallery-thumb]').forEach((t) => t.removeAttribute('aria-current'));
+        thumb.setAttribute('aria-current', 'true');
+    }));
+});
+document.querySelectorAll('form[data-gp-checkout]').forEach((form) => {
+    const fee = form.querySelector('[data-gp-fee]');
+    const total = form.querySelector('[data-gp-total]');
+    const address = form.querySelector('[data-gp-address]');
+    const format = (value) => {
+        const decimals = Number(total?.dataset.decimals ?? 2);
+        try {
+            return new Intl.NumberFormat(document.documentElement.lang || 'fr', { style: 'currency', currency: total.dataset.currency, minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value);
+        } catch {
+            return value.toFixed(decimals) + ' ' + total.dataset.currency;
+        }
+    };
+    const update = () => {
+        const choice = form.querySelector('input[name="delivery_choice"]:checked');
+        if (!choice) return;
+        if (address) address.hidden = choice.dataset.delivery === 'pickup';
+        const value = Number(choice.dataset.fee || 0);
+        if (fee) fee.textContent = value > 0 ? format(value) : fee.dataset.free;
+        if (total) total.textContent = format(Number(total.dataset.subtotal) + value);
+    };
+    form.addEventListener('change', update);
+    update();
+});

@@ -23,6 +23,12 @@ final class SiteContext
     public const TAG = 'tag';
     public const SEARCH = 'search';
     public const NOT_FOUND = 'not_found';
+    // Boutique en ligne (App\Commerce\Online)
+    public const SHOP = 'shop';
+    public const PRODUCT = 'product';
+    public const CART = 'cart';
+    public const CHECKOUT = 'checkout';
+    public const ORDER = 'order';
 
     /** Vrai pendant le rendu du contenu d'un article : empêche un widget « contenu » de s'inclure lui-même. */
     public bool $insideContent = false;
@@ -39,6 +45,12 @@ final class SiteContext
 
     /** Page protégée par mot de passe, pas encore déverrouillée : on affiche le formulaire d'accès. */
     public bool $locked = false;
+
+    /**
+     * Boutique en ligne : produit affiché, catégorie, commande, recherche, liste paginée des
+     * produits (« products »), etc. Vide ailleurs.
+     */
+    public array $shop = [];
 
     /** @var (\Closure(): LengthAwarePaginator)|null liste des articles, chargée seulement si on s'en sert */
     private ?\Closure $postsResolver = null;
@@ -89,6 +101,12 @@ final class SiteContext
         return $this->kind === self::PAGE && $this->page?->is_home;
     }
 
+    /** Page de la boutique en ligne (catalogue, produit, panier, commande). */
+    public function isShop(): bool
+    {
+        return in_array($this->kind, [self::SHOP, self::PRODUCT, self::CART, self::CHECKOUT, self::ORDER], true);
+    }
+
     public function isArchive(): bool
     {
         return in_array($this->kind, [self::BLOG, self::CATEGORY, self::TAG, self::SEARCH], true);
@@ -103,6 +121,11 @@ final class SiteContext
             self::CATEGORY, self::TAG => $this->term->name,
             self::BLOG => Permalinks::blogTitle($this->locale),
             self::SEARCH => __('Résultats pour « :q »', ['q' => $this->search], $this->locale),
+            self::SHOP => isset($this->shop['category']) ? $this->shop['category']->name : __('Boutique', [], $this->locale),
+            self::PRODUCT => $this->shop['product']->name,
+            self::CART => __('Panier', [], $this->locale),
+            self::CHECKOUT => __('Commande', [], $this->locale),
+            self::ORDER => __('Commande :number', ['number' => $this->shop['order']->number], $this->locale),
             default => __('Page introuvable', [], $this->locale),
         };
     }
@@ -120,6 +143,7 @@ final class SiteContext
             self::PAGE => $this->page->meta_description,
             self::POST => $this->post->meta_description ?: $this->post->summary(160),
             self::CATEGORY, self::TAG => $this->term->description ? \Illuminate\Support\Str::limit(strip_tags($this->term->description), 160) : null,
+            self::PRODUCT => $this->shop['product']->description ? \Illuminate\Support\Str::limit(trim(strip_tags($this->shop['product']->description)), 160) : null,
             default => null,
         };
     }

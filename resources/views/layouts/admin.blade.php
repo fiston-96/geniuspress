@@ -36,6 +36,8 @@
             $user->can('shop.pos') ? ['admin.shop.pos', __('Caisse'), 'shopping-cart', 'admin.shop.pos*'] : null,
             $user->can('shop.sales') ? ['admin.shop.sales.index', __('Ventes'), 'receipt', 'admin.shop.sales.*|admin.shop.registers.*'] : null,
             $user->can('shop.sales') ? ['admin.shop.customers.index', __('Clients'), 'users', 'admin.shop.customers.*'] : null,
+            $user->can('shop.sales') && \App\Commerce\Online\Storefront::config()['enabled'] ? ['admin.shop.orders.index', __('Commandes en ligne'), 'shopping-bag', 'admin.shop.orders.*', \App\Commerce\Models\Order::query()->where('status', 'new')->count() ?: null] : null,
+            $user->can('shop.manage') ? ['admin.shop.online', __('Vente en ligne'), 'globe', 'admin.shop.online*'] : null,
             $user->can('shop.catalog') ? ['admin.shop.products.index', __('Produits'), 'package', 'admin.shop.products.*|admin.shop.categories.*'] : null,
             $user->can('shop.stock') ? ['admin.shop.stock.index', __('Stock'), 'boxes', 'admin.shop.stock.*|admin.shop.transfers.*|admin.shop.counts.*'] : null,
             $user->can('shop.purchases') ? ['admin.shop.purchases.index', __('Achats'), 'truck', 'admin.shop.purchases.*'] : null,

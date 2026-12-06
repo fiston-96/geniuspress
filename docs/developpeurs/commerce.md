@@ -116,12 +116,62 @@ code-barres, import/export CSV des produits et retours fournisseurs. Tests :
   sous le seuil, créances clients, dettes fournisseurs, flux par compte, clôtures de caisse ;
   export CSV.
 
-### Phase 4 — boutique en ligne
+### Phase 4 — boutique en ligne (livrée)
 
-Widgets (fiche produit, grille de produits, catégories, panier, bouton d'achat), panier et
-commande, paiement en ligne (passerelles configurées par le marchand, paiement à la livraison),
-livraison et retrait en magasin ; une commande payée devient une vente et sort du stock du
-magasin choisi.
+La boutique en ligne vend le **même catalogue et le même stock** que la caisse. Code dans
+`app/Commerce/Online/`, réglage `shop_online` (Boutique › Vente en ligne), clés des passerelles
+chiffrées dans `shop_gateways` (réglage privé).
+
+- **Adresses** (`App\Site\Permalinks`, mots par langue) : `/boutique` (catalogue, recherche `?q=`,
+  tri `?tri=`), `/boutique/categorie/{slug}`, `/boutique/{produit}`, `/panier`, `/commande`
+  (coordonnées, livraison, paiement), `/commande/{jeton}` (confirmation et suivi). En anglais :
+  `/shop`, `/cart`, `/checkout`. Une page publiée qui porte l'adresse `boutique` l'emporte sur le
+  catalogue par défaut (elle peut contenir des grilles de produits). Pages rendues par
+  `SiteResponder` (types `shop`, `product`, `cart`, `checkout`, `order`) avec l'en-tête et le pied
+  de page du thème ; affichage par défaut aux couleurs et polices du site.
+- **Produits en ligne** : `online` (déjà présent), `featured` (mis en avant), `compare_price` (prix
+  barré), `gallery` (images de la médiathèque). Un modèle à variantes montre ses choix d'options ;
+  la variante choisie est ajoutée au panier. Prix = prix du catalogue (TTC ou HT selon la boutique).
+- **Disponibilité** : stock du magasin d'expédition (`location_id`) moins les quantités **réservées**
+  par les commandes ouvertes pas encore transformées en vente. Un produit sans suivi de stock
+  (service) est toujours disponible ; rupture = bouton désactivé.
+- **Panier** : en session (identifiant produit → quantité), formulaires POST qui marchent sans
+  JavaScript, amélioré par `site.js` (ajout sans recharger, compteur du widget Panier).
+- **Commande** (`shop_orders` + `shop_order_lines`, numéro `CMD` par `Sequence`, jeton public) :
+  prix, taxes et frais figés au moment de la commande, recalculés côté serveur ; client retrouvé ou
+  créé dans `shop_customers` (e-mail, puis téléphone). Livraison (méthodes nommées, frais, gratuite
+  dès un montant) ou retrait dans un magasin choisi (le stock sort alors de ce magasin).
+  Statuts : `new` → `confirmed` → `ready` (prête / expédiée) → `completed` ; `cancelled`.
+  Paiement : `unpaid` | `paid` | `refunded`.
+- **Paiement** : à la livraison ou au retrait (`cod`), virement ou Mobile Money avec instructions
+  (`manual`, confirmé par le marchand), en ligne par une passerelle du marchand
+  (`App\Commerce\Online\Gateways` : Stripe, Flutterwave, CinetPay ; mode test et réel). Le retour
+  du client et la notification de la passerelle ne sont jamais crus sur parole : la commande est
+  vérifiée auprès de la passerelle avant d'être marquée payée.
+- **Vente et stock** : une commande **confirmée** (par le marchand, ou automatiquement quand elle
+  est payée en ligne) devient une facture validée (`Orders::confirm`) : numéro `FAC`, sortie de
+  stock du magasin choisi, frais de livraison en ligne à part, règlement enregistré si elle est
+  payée. Le plafond de crédit ne bloque pas une commande (crédit forcé). Un produit suivi par
+  numéro de série n'est jamais confirmé automatiquement : le paiement en ligne est gardé en
+  acompte du client et les numéros sont saisis à la confirmation. Annuler une commande déjà
+  facturée émet un avoir (stock remis, droit `shop.refunds`).
+- **Widgets** : Grille de produits (`product-grid` : derniers, mis en avant, une catégorie, choix
+  manuel ; sur la page boutique, la liste paginée), Catégories (`product-categories`), Fiche
+  produit (`product-card`), Bouton d'achat (`buy-button`), Panier (`cart` : icône et compteur,
+  pour l'en-tête). Toujours enregistrés (le contenu n'est jamais perdu) ; ils n'affichent rien et
+  disparaissent de la palette du builder quand la vente en ligne est fermée.
+- **Administration** : `/admin/boutique/commandes` (`OrderController`, droit `shop.sales`, limité au
+  magasin de l'utilisateur : filtres par statut, fiche, confirmer, encaisser, prête/expédiée,
+  terminée, annuler) et `/admin/boutique/vente-en-ligne` (`OnlineController`, droit `shop.manage`).
+  Fiche produit : visible en ligne, vedette, prix barré, galerie. E-mails : `ShopOrderStatus` au
+  client (dans la langue de la commande, lien de suivi) et `NewShopOrder` (cloche + e-mail) aux
+  administrateurs et gérants ; une erreur d'envoi n'interrompt rien.
+- **Routes** : les pages passent par `PublicPageController` → `StorefrontController::page` ; les
+  formulaires postent sur `/boutique-en-ligne/panier`, `/boutique-en-ligne/commande`,
+  `/boutique-en-ligne/commande/{jeton}/payer` ; notifications des passerelles sur
+  `/boutique-en-ligne/notification/{passerelle}` (sans CSRF, seule la référence y est lue).
+- **Tests** : `tests/Feature/StorefrontTest.php` (passerelles simulées par `Http::fake`, jamais
+  d'appel réel).
 
 ## Liste de contrôle (rien d'oublié)
 
@@ -157,6 +207,12 @@ Fonctions de base, toujours présentes. ✅ = livré, sinon phase prévue.
 **Finances et rapports (phase 3)**
 - Comptes financiers, virements entre comptes, dépenses avec pièce jointe
 - Ventes, marge, stock valorisé, créances clients par ancienneté, dettes fournisseurs, flux, export CSV
+
+**Vente en ligne (phase 4)**
+- ✅ Catalogue, fiche produit (galerie, variantes, prix barré), panier, commande, suivi par lien
+- ✅ Livraison (modes, frais, gratuité dès un montant) ou retrait en magasin ; stock réservé par les commandes ouvertes
+- ✅ Paiement à la livraison, virement / Mobile Money, Stripe, Flutterwave, CinetPay (vérifiés auprès de la passerelle)
+- ✅ Commande → facture et sortie de stock ; annulation → avoir ; widgets de la boutique dans le builder
 
 **Contrôle**
 - Droits par rôle et par magasin ; journal d'audit des actions sensibles (annulation, avoir, remise

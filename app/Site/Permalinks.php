@@ -36,8 +36,8 @@ final class Permalinks
 
     /** Mots des archives, par langue (anglais par défaut). */
     private const WORDS = [
-        'fr' => ['category' => 'categorie', 'tag' => 'etiquette'],
-        'en' => ['category' => 'category', 'tag' => 'tag'],
+        'fr' => ['category' => 'categorie', 'tag' => 'etiquette', 'shop' => 'boutique', 'cart' => 'panier', 'checkout' => 'commande'],
+        'en' => ['category' => 'category', 'tag' => 'tag', 'shop' => 'shop', 'cart' => 'cart', 'checkout' => 'checkout'],
     ];
 
     public static function defaultLocale(): string
@@ -70,7 +70,7 @@ final class Permalinks
         return max(1, min(48, (int) (((array) Setting::read('blog'))['per_page'] ?? 9)));
     }
 
-    /** Mot d'archive : « categorie », « category », « etiquette », « tag ». */
+    /** Mot d'adresse : « categorie », « etiquette », « boutique », « panier », « commande »… */
     public static function word(string $locale, string $taxonomy): string
     {
         return (self::WORDS[$locale] ?? self::WORDS['en'])[$taxonomy];
@@ -101,6 +101,50 @@ final class Permalinks
         $home = self::url(rtrim(self::prefix($locale), '/') ?: '/');
 
         return $query === null ? $home : $home.'?'.http_build_query(['s' => $query]);
+    }
+
+    /** Boutique en ligne : /boutique, /boutique/{produit}, /boutique/categorie/{slug}, /panier, /commande. */
+    public static function shop(?string $locale = null, array $query = []): string
+    {
+        $locale ??= self::defaultLocale();
+        $url = self::url(self::prefix($locale).self::word($locale, 'shop'));
+
+        return $query ? $url.'?'.http_build_query($query) : $url;
+    }
+
+    public static function product(\App\Commerce\Models\Product $product, ?string $locale = null): string
+    {
+        $locale ??= self::defaultLocale();
+        $slug = $product->parent_id ? ($product->parent?->slug ?? $product->slug) : $product->slug;
+        $url = self::url(self::prefix($locale).self::word($locale, 'shop').'/'.$slug);
+
+        return $product->parent_id ? $url.'?'.http_build_query(['variante' => $product->id]) : $url;
+    }
+
+    public static function shopCategory(\App\Commerce\Models\Category $category, ?string $locale = null): string
+    {
+        $locale ??= self::defaultLocale();
+
+        return self::url(self::prefix($locale).self::word($locale, 'shop').'/'.self::word($locale, 'category').'/'.$category->slug);
+    }
+
+    public static function cart(?string $locale = null): string
+    {
+        $locale ??= self::defaultLocale();
+
+        return self::url(self::prefix($locale).self::word($locale, 'cart'));
+    }
+
+    public static function checkout(?string $locale = null): string
+    {
+        $locale ??= self::defaultLocale();
+
+        return self::url(self::prefix($locale).self::word($locale, 'checkout'));
+    }
+
+    public static function order(\App\Commerce\Models\Order $order): string
+    {
+        return self::url(self::prefix($order->locale).self::word($order->locale, 'checkout').'/'.$order->token);
     }
 
     public static function home(string $locale): string

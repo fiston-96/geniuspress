@@ -65,6 +65,10 @@ final class SiteResponder
             default => null,
         };
 
+        // Boutique en ligne : affichage par défaut, aux couleurs et polices du site.
+        if ($site->isShop()) {
+            return ['html' => view('public.shop.'.$site->kind, ['site' => $site, 'locale' => $site->locale] + $site->shop)->render(), 'css' => '', 'fonts' => []];
+        }
         if ($site->kind === SiteContext::PAGE && $site->locked) {
             return ['html' => view('public.partials.protected', ['site' => $site, 'page' => $site->page])->render(), 'css' => '', 'fonts' => []];
         }

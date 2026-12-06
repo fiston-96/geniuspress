@@ -170,7 +170,7 @@ final class Sales
      * Valide un brouillon : numéro, date, échéance, sortie de stock (ticket, facture), contrôle du
      * plafond de crédit. $paidNow : montant réglé tout de suite (caisse).
      */
-    public static function validate(Sale $sale, User $user, bool $forceCredit = false, float $paidNow = 0): Sale
+    public static function validate(Sale $sale, ?User $user, bool $forceCredit = false, float $paidNow = 0): Sale
     {
         return DB::transaction(function () use ($sale, $user, $forceCredit, $paidNow) {
             $sale = Sale::query()->lockForUpdate()->findOrFail($sale->id);
@@ -202,7 +202,7 @@ final class Sales
     }
 
     /** Plafond de crédit : une vente non réglée demande un client, et ne dépasse pas son plafond. */
-    private static function checkCredit(Sale $sale, ?Customer $customer, float $newDebt, User $user, bool $force): void
+    private static function checkCredit(Sale $sale, ?Customer $customer, float $newDebt, ?User $user, bool $force): void
     {
         if ($newDebt <= 0.004) {
             return;
@@ -217,7 +217,8 @@ final class Sales
         if ($balance + $newDebt <= (float) $customer->credit_limit + 0.004) {
             return;
         }
-        if ($force && $user->can('shop.manage')) {
+        // Sans utilisateur : commande du site confirmée automatiquement (payée en ligne).
+        if ($force && ($user === null || $user->can('shop.manage'))) {
             ShopLog::record('sale.credit_forced', $sale, ['customer' => $customer->name, 'balance' => $balance, 'debt' => $newDebt, 'limit' => (float) $customer->credit_limit]);
 
             return;

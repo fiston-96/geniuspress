@@ -32,7 +32,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
             default => route('admin.dashboard'),
         });
         // Désinscription en un clic depuis la messagerie (POST sans jeton CSRF ; le jeton secret de l'abonné suffit).
-        $middleware->validateCsrfTokens(except: ['newsletter/desinscription/*']);
+        $middleware->validateCsrfTokens(except: ['newsletter/desinscription/*', 'boutique-en-ligne/notification/*']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

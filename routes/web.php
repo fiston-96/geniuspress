@@ -257,6 +257,12 @@ Route::get('/newsletter/confirmer/{token}', [NewsletterController::class, 'confi
 Route::get('/newsletter/desinscription/{token}', [NewsletterController::class, 'showUnsubscribe'])->where('token', '[A-Za-z0-9]{20,64}')->middleware('throttle:30,1')->name('newsletter.unsubscribe');
 Route::post('/newsletter/desinscription/{token}', [NewsletterController::class, 'unsubscribe'])->where('token', '[A-Za-z0-9]{20,64}')->middleware('throttle:30,1')->name('newsletter.unsubscribe.post');
 
+// Boutique en ligne : panier, commande, paiement, notifications des passerelles (pages : PublicPageController).
+Route::post('/boutique-en-ligne/panier', [\App\Http\Controllers\StorefrontController::class, 'cart'])->middleware('throttle:60,1')->name('shop.cart');
+Route::post('/boutique-en-ligne/commande', [\App\Http\Controllers\StorefrontController::class, 'checkout'])->middleware('throttle:forms')->name('shop.checkout');
+Route::post('/boutique-en-ligne/commande/{token}/payer', [\App\Http\Controllers\StorefrontController::class, 'pay'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('shop.pay');
+Route::post('/boutique-en-ligne/notification/{gateway}', [\App\Http\Controllers\StorefrontController::class, 'webhook'])->where('gateway', '[a-z]{3,20}')->middleware('throttle:120,1')->name('shop.webhook');
+
 // Plan du site pour les moteurs de recherche
 Route::get('/sitemap.xml', \App\Http\Controllers\SitemapController::class)->name('sitemap');
 Route::get('/robots.txt', \App\Http\Controllers\RobotsController::class)->name('robots');

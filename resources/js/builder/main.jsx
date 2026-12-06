@@ -7,6 +7,7 @@ import { setState } from './store';
 import { walk } from './tree';
 import { registerCoreWidgets } from './widgets/core';
 import { setThemeData } from './widgets/theme-preview';
+import { setShopData } from './widgets/shop-preview';
 
 registerCoreWidgets();
 
@@ -51,6 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
         sample: boot.sample,
     });
     setThemeData(boot.sample);
+    setShopData(boot.sample);
 
     createRoot(document.getElementById('builder')).render(<App boot={boot} />);
 });

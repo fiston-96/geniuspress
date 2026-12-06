@@ -42,6 +42,11 @@ class Category extends Model
         return $this->hasMany(self::class, 'parent_id')->orderBy('position')->orderBy('name');
     }
 
+    public function media(): BelongsTo
+    {
+        return $this->belongsTo(\App\Models\Media::class);
+    }
+
     public function products(): HasMany
     {
         return $this->hasMany(Product::class);

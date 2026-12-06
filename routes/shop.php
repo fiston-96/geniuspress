@@ -37,6 +37,9 @@ Route::prefix('boutique')->name('shop.')->group(function () {
         Route::get('/tarifs/{priceList}', [Shop\PriceListController::class, 'edit'])->name('price-lists.edit');
         Route::put('/tarifs/{priceList}', [Shop\PriceListController::class, 'update'])->name('price-lists.update');
         Route::delete('/tarifs/{priceList}', [Shop\PriceListController::class, 'destroy'])->name('price-lists.destroy');
+        // Vente en ligne : ouverture, livraison, retrait, paiements et passerelles.
+        Route::get('/vente-en-ligne', [Shop\OnlineController::class, 'edit'])->name('online');
+        Route::put('/vente-en-ligne', [Shop\OnlineController::class, 'update'])->name('online.update');
     });
 
     // Caisse : ouverture, vente (JSON, idempotente), clôture et rapport de session.
@@ -53,6 +56,13 @@ Route::prefix('boutique')->name('shop.')->group(function () {
     });
 
     Route::middleware('can:shop.sales')->group(function () {
+        // Commandes de la boutique en ligne.
+        Route::get('/commandes', [Shop\OrderController::class, 'index'])->name('orders.index');
+        Route::get('/commandes/{order}', [Shop\OrderController::class, 'show'])->name('orders.show');
+        Route::post('/commandes/{order}/confirmer', [Shop\OrderController::class, 'confirm'])->name('orders.confirm');
+        Route::post('/commandes/{order}/encaisser', [Shop\OrderController::class, 'pay'])->name('orders.pay');
+        Route::post('/commandes/{order}/statut', [Shop\OrderController::class, 'status'])->name('orders.status');
+        Route::post('/commandes/{order}/annuler', [Shop\OrderController::class, 'cancel'])->name('orders.cancel');
         Route::get('/clients', [Shop\CustomerController::class, 'index'])->name('customers.index');
         Route::get('/clients/nouveau', [Shop\CustomerController::class, 'create'])->name('customers.create');
         Route::post('/clients', [Shop\CustomerController::class, 'store'])->name('customers.store');

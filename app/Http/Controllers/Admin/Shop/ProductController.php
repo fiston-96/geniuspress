@@ -196,7 +196,10 @@ class ProductController extends Controller
             'units' => Unit::query()->orderBy('name')->get(),
             'locations' => Location::query()->active()->orderBy('name')->get(),
             'taxes' => Commerce::taxes(),
-            'images' => Media::query()->where('mime_type', 'like', 'image/%')->latest('id')->limit(60)->get(),
+            // 60 dernières images, plus celles déjà choisies (sinon elles seraient perdues à l'enregistrement).
+            'images' => Media::query()->where('mime_type', 'like', 'image/%')->latest('id')->limit(60)->get()
+                ->merge(Media::query()->whereIn('id', array_filter(array_merge([(int) $product->media_id], array_map('intval', (array) $product->gallery))))->get())
+                ->unique('id')->values(),
         ];
     }
 
@@ -217,6 +220,11 @@ class ProductController extends Controller
             'track_lots' => ['nullable', 'boolean'],
             'track_serials' => ['nullable', 'boolean'],
             'is_active' => ['nullable', 'boolean'],
+            'online' => ['nullable', 'boolean'],
+            'featured' => ['nullable', 'boolean'],
+            'compare_price' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
+            'gallery' => ['nullable', 'array', 'max:12'],
+            'gallery.*' => ['integer'],
             'packagings' => ['nullable', 'array', 'max:20'],
             'packagings.*.id' => ['nullable', 'integer'],
             'packagings.*.name' => ['nullable', 'string', 'max:80'],
@@ -232,6 +240,10 @@ class ProductController extends Controller
         if ($request->filled('media_id') && ! str_starts_with((string) Media::query()->whereKey($data['media_id'])->value('mime_type'), 'image/')) {
             $data['media_id'] = null;
         }
+        // Galerie : seulement des images existantes de la médiathèque, sans doublon ni l'image principale.
+        $gallery = array_values(array_unique(array_map('intval', $data['gallery'] ?? [])));
+        $gallery = $gallery ? Media::query()->whereIn('id', $gallery)->where('mime_type', 'like', 'image/%')->pluck('id')
+            ->sortBy(fn ($id) => array_search($id, $gallery))->reject(fn ($id) => $id === (int) ($data['media_id'] ?? 0))->values()->all() : [];
         $packagings = collect($data['packagings'] ?? [])->filter(fn ($p) => trim((string) ($p['name'] ?? '')) !== '' && is_numeric($p['quantity'] ?? null))->values()->all();
 
         return [
@@ -248,6 +260,10 @@ class ProductController extends Controller
                 'min_stock' => isset($data['min_stock']) && $data['min_stock'] !== '' ? round((float) $data['min_stock'], 3) : null,
                 'track_stock' => $request->boolean('track_stock'),
                 'is_active' => $request->boolean('is_active'),
+                'online' => $request->boolean('online'),
+                'featured' => $request->boolean('featured'),
+                'compare_price' => isset($data['compare_price']) && $data['compare_price'] !== '' ? round((float) $data['compare_price'], 2) : null,
+                'gallery' => $gallery ?: null,
             ]
             // Options désactivées : le réglage du produit est gardé tel quel.
             + (Commerce::feature('lots') ? ['track_lots' => $request->boolean('track_lots')] : [])

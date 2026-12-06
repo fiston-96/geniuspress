@@ -36,6 +36,8 @@ class ShopLog extends Model
             'sale.discount_forced' => __('Remise au-delà du plafond'), 'sale.price_changed' => __('Prix modifié'),
             'sale.credit_forced' => __('Plafond de crédit dépassé'), 'payment.cancelled' => __('Règlement annulé'),
             'register.closed' => __('Caisse clôturée'),
+            'order.confirmed' => __('Commande en ligne confirmée'), 'order.paid' => __('Commande en ligne payée'),
+            'order.status' => __('Commande en ligne : statut changé'), 'order.cancelled' => __('Commande en ligne annulée'),
         ];
     }
 

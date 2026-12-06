@@ -99,6 +99,28 @@
                 <p class="mt-1 text-xs text-slate-500">{!! __('Ajoutez des images dans la <a href=":url" class="underline">médiathèque</a>.', ['url' => route('admin.media.index')]) !!}</p>
             </fieldset>
 
+            <section class="rounded-2xl border border-line bg-white p-6">
+                <h2 class="text-sm font-semibold text-night">{{ __('Vente en ligne') }}</h2>
+                <div class="mt-3 grid gap-4 sm:grid-cols-2">
+                    <label class="flex items-center gap-2 text-sm"><input type="hidden" name="online" value="0"><input type="checkbox" name="online" value="1" @checked(old('online', $product->online))>{{ __('Visible dans la boutique en ligne') }}</label>
+                    <label class="flex items-center gap-2 text-sm"><input type="hidden" name="featured" value="0"><input type="checkbox" name="featured" value="1" @checked(old('featured', $product->featured))>{{ __('Produit vedette (mis en avant)') }}</label>
+                    <label class="block text-sm font-medium text-night">{{ __('Prix barré') }} ({{ \App\Commerce\Commerce::currency() }})
+                        <input name="compare_price" type="number" step="0.01" min="0" value="{{ old('compare_price', $product->compare_price) }}" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
+                        <span class="mt-1 block text-xs font-normal text-slate-500">{{ __('Ancien prix affiché barré, s’il est supérieur au prix de vente.') }}</span>
+                    </label>
+                </div>
+                @php($gallery = array_map('intval', (array) old('gallery', $product->gallery ?? [])))
+                <p class="mt-4 text-sm font-medium text-night">{{ __('Galerie') }} <span class="font-normal text-slate-500">{{ __('(images supplémentaires, 12 au plus)') }}</span></p>
+                <div class="mt-2 grid max-h-60 grid-cols-4 gap-2 overflow-y-auto rounded-lg border border-line p-2 sm:grid-cols-8">
+                    @foreach ($images as $image)
+                        <label class="cursor-pointer overflow-hidden rounded-md border border-transparent has-[:checked]:border-brand-600 has-[:checked]:ring-2 has-[:checked]:ring-brand-200">
+                            <input type="checkbox" name="gallery[]" value="{{ $image->id }}" class="sr-only" @checked(in_array($image->id, $gallery, true))>
+                            <img src="{{ $image->url }}" alt="{{ $image->alt }}" class="aspect-square w-full object-cover" loading="lazy">
+                        </label>
+                    @endforeach
+                </div>
+            </section>
+
             @unless ($editing)
                 <section class="rounded-2xl border border-line bg-white p-6">
                     <h2 class="text-sm font-semibold text-night">{{ __('Stock initial') }}</h2>

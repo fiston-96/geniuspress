@@ -19,6 +19,8 @@ import { safeUrl } from '../style';
 import { t } from '../i18n';
 import { STUDIO_HIDDEN_WIDGETS, STUDIO_THEME_WIDGETS, STUDIO_WIDGETS } from './studio';
 import { STUDIO_IMPL } from './studio-preview';
+import { SHOP_GROUP, SHOP_WIDGETS } from './shop';
+import { SHOP_IMPL } from './shop-preview';
 
 export function embedUrl(url = '') {
     let m = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})/);
@@ -190,5 +192,9 @@ export function registerCoreWidgets() {
     }
     for (const [type, def] of Object.entries(STUDIO_THEME_WIDGETS)) {
         registerWidget(type, { ...def, ...STUDIO_IMPL[type], group: THEME_GROUP });
+    }
+    // Boutique en ligne : masqués tant que la vente en ligne est fermée (setShopData).
+    for (const [type, def] of Object.entries(SHOP_WIDGETS)) {
+        registerWidget(type, { ...def, ...SHOP_IMPL[type], group: SHOP_GROUP, hidden: true });
     }
 }

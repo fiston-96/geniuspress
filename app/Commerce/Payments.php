@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
 final class Payments
 {
     /** $extra : seconde devise (currency, foreign_amount, rate) et effets sur le tiroir (cash_main, cash_foreign). */
-    public static function forSale(Sale $sale, float $amount, string $method, User $user, ?RegisterSession $session = null, ?string $reference = null, ?string $note = null, $paidAt = null, array $extra = []): Payment
+    public static function forSale(Sale $sale, float $amount, string $method, ?User $user, ?RegisterSession $session = null, ?string $reference = null, ?string $note = null, $paidAt = null, array $extra = []): Payment
     {
         return DB::transaction(function () use ($sale, $amount, $method, $user, $session, $reference, $note, $paidAt, $extra) {
             $sale = Sale::query()->lockForUpdate()->findOrFail($sale->id);
@@ -33,7 +33,7 @@ final class Payments
             }
             $payment = Payment::create([
                 'direction' => Payment::IN, 'method' => $method, 'amount' => $amount, 'sale_id' => $sale->id, 'customer_id' => $sale->customer_id,
-                'register_session_id' => $session?->id, 'user_id' => $user->id, 'reference' => $reference, 'note' => $note, 'paid_at' => $paidAt ?? now(),
+                'register_session_id' => $session?->id, 'user_id' => $user?->id, 'reference' => $reference, 'note' => $note, 'paid_at' => $paidAt ?? now(),
             ] + array_intersect_key($extra, array_flip(['currency', 'foreign_amount', 'rate', 'cash_main', 'cash_foreign'])));
             $sale->update(['paid_total' => Money::round((float) $sale->paid_total + $amount)]);
 
@@ -42,14 +42,14 @@ final class Payments
     }
 
     /** Règlement d'un client sans document précis : imputé sur ses dettes, de la plus ancienne à la plus récente. */
-    public static function fromCustomer(Customer $customer, float $amount, string $method, User $user, ?RegisterSession $session = null, ?string $reference = null, ?string $note = null): Payment
+    public static function fromCustomer(Customer $customer, float $amount, string $method, ?User $user, ?RegisterSession $session = null, ?string $reference = null, ?string $note = null): Payment
     {
         self::check($amount, $method);
 
         return DB::transaction(function () use ($customer, $amount, $method, $user, $session, $reference, $note) {
             $payment = Payment::create([
                 'direction' => Payment::IN, 'method' => $method, 'amount' => Money::round($amount), 'customer_id' => $customer->id,
-                'register_session_id' => $session?->id, 'user_id' => $user->id, 'reference' => $reference, 'note' => $note, 'paid_at' => now(),
+                'register_session_id' => $session?->id, 'user_id' => $user?->id, 'reference' => $reference, 'note' => $note, 'paid_at' => now(),
             ]);
             self::allocate($customer);
 

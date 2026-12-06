@@ -67,6 +67,25 @@ final class BuilderBoot
         ];
     }
 
+    /** Produits et catégories de la boutique en ligne, pour l'aperçu et le choix d'un produit. */
+    private static function shop(): array
+    {
+        if (! \App\Commerce\Online\Storefront::open()) {
+            return ['enabled' => false, 'products' => [], 'options' => [], 'categories' => []];
+        }
+        $products = \App\Commerce\Online\Catalog::query()->with('category')->orderByDesc('featured')->orderByDesc('id')->limit(200)->get();
+        $cards = $products->take(24)->map(fn ($p) => \App\Commerce\Online\Catalog::card($p))->values()->all();
+
+        return [
+            'enabled' => true,
+            'products' => $cards,
+            'options' => $products->map(fn ($p) => ['value' => $p->id, 'label' => $p->name])->values()->all(),
+            'categories' => \App\Commerce\Online\Catalog::categories()->load('media')->map(fn ($c) => [
+                'value' => $c->id, 'label' => $c->name, 'image' => $c->media?->url, 'top' => $c->parent_id === null,
+            ])->values()->all(),
+        ];
+    }
+
     /**
      * Exemples pour l'aperçu des widgets dynamiques dans le builder (titre d'article,
      * grille d'articles, menu…) : les vrais contenus du site quand il y en a.
@@ -109,6 +128,8 @@ final class BuilderBoot
             'categories' => \App\Models\Term::query()->where('taxonomy', \App\Models\Term::CATEGORY)->orderBy('locale')->orderBy('name')->get()
                 ->map(fn ($c) => ['value' => $c->id, 'label' => $c->name.' ('.strtoupper($c->locale).')'])->all(),
             'languages' => array_values((array) $settings['locales']),
+            // Boutique en ligne : widgets visibles dans la palette seulement si elle est ouverte.
+            'shop' => self::shop(),
             // Aperçu du widget « Catégories et étiquettes ».
             'terms' => collect(\App\Models\Term::TAXONOMIES)->mapWithKeys(fn ($taxonomy) => [$taxonomy => \App\Models\Term::query()
                 ->where('taxonomy', $taxonomy)->where('locale', $locale)->withCount(['posts' => fn ($q) => $q->published()])

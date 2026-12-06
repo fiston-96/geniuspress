@@ -1,0 +1,125 @@
+@extends('layouts.admin')
+@section('title', __('Vente en ligne'))
+@section('content')
+    @php
+        $input = 'mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal';
+        $methods = old('delivery_methods', $config['delivery_methods']);
+        $methods = array_pad($methods, max(3, count($methods) + 1), ['name' => '', 'fee' => '', 'free_over' => '', 'note' => '']);
+        $pickups = array_map('intval', (array) old('pickup_locations', $config['pickup_locations']));
+    @endphp
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-semibold tracking-tight text-night">{{ __('Vente en ligne') }}</h1>
+            <p class="mt-1 text-sm text-slate-500">{{ __('Vos produits « visibles en ligne » se vendent sur le site, avec le même stock que la caisse.') }}</p>
+        </div>
+        @if ($config['enabled'])
+            <a href="{{ $shopUrl }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-night hover:bg-paper"><x-icon name="eye" class="h-4 w-4" />{{ __('Voir la boutique') }}</a>
+        @endif
+    </div>
+    @include('admin.shop.partials.errors')
+    @if (session('error'))<p class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ session('error') }}</p>@endif
+
+    <form method="POST" action="{{ route('admin.shop.online.update') }}" class="mt-6 max-w-3xl space-y-6">
+        @csrf @method('PUT')
+        <section class="grid gap-4 rounded-2xl border border-line bg-white p-6 sm:grid-cols-2">
+            <label class="flex items-start gap-2 text-sm sm:col-span-2">
+                <input type="hidden" name="enabled" value="0">
+                <input type="checkbox" name="enabled" value="1" @checked(old('enabled', $config['enabled'])) class="mt-0.5">
+                <span><span class="font-semibold text-night">{{ __('Ouvrir la boutique en ligne') }}</span><span class="block text-xs text-slate-500">{{ __('Catalogue, panier et commande sur le site ; widgets de la boutique dans le builder.') }}</span></span>
+            </label>
+            <label class="block text-sm font-medium text-night">{{ __('Magasin qui expédie les commandes') }}
+                <select name="location_id" class="{{ $input }}">
+                    @foreach ($locations as $location)<option value="{{ $location->id }}" @selected((int) old('location_id', $config['location_id']) === $location->id)>{{ $location->name }}</option>@endforeach
+                </select>
+                <span class="mt-1 block text-xs font-normal text-slate-500">{{ __('Son stock est affiché sur le site.') }}</span>
+            </label>
+            <label class="block text-sm font-medium text-night">{{ __('Commande minimale (:currency)', ['currency' => $currency]) }}
+                <input type="number" name="min_order" value="{{ old('min_order', $config['min_order'] ?: '') }}" min="0" step="0.01" class="{{ $input }}">
+            </label>
+            <label class="block text-sm font-medium text-night">{{ __('Produits par page') }}
+                <input type="number" name="per_page" value="{{ old('per_page', $config['per_page']) }}" min="4" max="48" class="{{ $input }}">
+            </label>
+        </section>
+
+        <section class="rounded-2xl border border-line bg-white p-6">
+            <label class="flex items-start gap-2 text-sm">
+                <input type="hidden" name="delivery" value="0">
+                <input type="checkbox" name="delivery" value="1" @checked(old('delivery', $config['delivery'])) class="mt-0.5">
+                <span class="font-semibold text-night">{{ __('Livraison') }}</span>
+            </label>
+            <p class="mt-1 text-xs text-slate-500">{{ __('Modes proposés au client, avec leurs frais. « Gratuit dès » : livraison offerte à partir de ce montant.') }}</p>
+            <div class="mt-3 space-y-2">
+                @foreach ($methods as $i => $method)
+                    <div class="grid gap-2 sm:grid-cols-[1.4fr_.7fr_.7fr_1.4fr]">
+                        <input name="delivery_methods[{{ $i }}][name]" value="{{ $method['name'] }}" maxlength="80" placeholder="{{ __('Ex. : Livraison en ville') }}" aria-label="{{ __('Nom du mode de livraison') }}" class="rounded-lg border border-line px-3 py-2 text-sm">
+                        <input type="number" name="delivery_methods[{{ $i }}][fee]" value="{{ $method['fee'] }}" min="0" step="0.01" placeholder="{{ __('Frais') }}" aria-label="{{ __('Frais') }}" class="rounded-lg border border-line px-3 py-2 text-sm">
+                        <input type="number" name="delivery_methods[{{ $i }}][free_over]" value="{{ $method['free_over'] ?: '' }}" min="0" step="0.01" placeholder="{{ __('Gratuit dès') }}" aria-label="{{ __('Gratuit dès') }}" class="rounded-lg border border-line px-3 py-2 text-sm">
+                        <input name="delivery_methods[{{ $i }}][note]" value="{{ $method['note'] }}" maxlength="160" placeholder="{{ __('Délai, zones…') }}" aria-label="{{ __('Précision') }}" class="rounded-lg border border-line px-3 py-2 text-sm">
+                    </div>
+                @endforeach
+            </div>
+        </section>
+
+        <section class="rounded-2xl border border-line bg-white p-6">
+            <label class="flex items-start gap-2 text-sm">
+                <input type="hidden" name="pickup" value="0">
+                <input type="checkbox" name="pickup" value="1" @checked(old('pickup', $config['pickup'])) class="mt-0.5">
+                <span class="font-semibold text-night">{{ __('Retrait en magasin') }}</span>
+            </label>
+            <p class="mt-1 text-xs text-slate-500">{{ __('La commande sort alors du stock du magasin choisi par le client.') }}</p>
+            <div class="mt-3 flex flex-wrap gap-3">
+                @foreach ($locations as $location)
+                    <label class="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm"><input type="checkbox" name="pickup_locations[]" value="{{ $location->id }}" @checked(in_array($location->id, $pickups, true))>{{ $location->name }}</label>
+                @endforeach
+            </div>
+        </section>
+
+        <section class="space-y-4 rounded-2xl border border-line bg-white p-6">
+            <h2 class="text-sm font-semibold text-night">{{ __('Paiement') }}</h2>
+            <label class="flex items-start gap-2 text-sm">
+                <input type="hidden" name="cod" value="0">
+                <input type="checkbox" name="cod" value="1" @checked(old('cod', $config['cod'])) class="mt-0.5">
+                <span>{{ __('Paiement à la livraison ou au retrait') }}</span>
+            </label>
+            <div>
+                <label class="flex items-start gap-2 text-sm">
+                    <input type="hidden" name="manual" value="0">
+                    <input type="checkbox" name="manual" value="1" @checked(old('manual', $config['manual'])) class="mt-0.5">
+                    <span>{{ __('Virement ou Mobile Money (vous confirmez la réception)') }}</span>
+                </label>
+                <textarea name="manual_instructions" rows="3" maxlength="1000" placeholder="{{ __('Ex. : M-Pesa +243 000 000 000 (Ma Boutique) · Banque : IBAN…') }}" aria-label="{{ __('Instructions de paiement') }}" class="{{ $input }}">{{ old('manual_instructions', $config['manual_instructions']) }}</textarea>
+            </div>
+
+            <h3 class="pt-2 text-sm font-semibold text-night">{{ __('Paiement en ligne') }}</h3>
+            <p class="text-xs text-slate-500">{{ __('Ouvrez un compte chez le prestataire de votre choix et collez ses clés. Commencez par les clés de test. Les clés sont chiffrées et ne sont jamais réaffichées.') }}</p>
+            @foreach ($gateways as $key => $g)
+                <div class="rounded-xl border border-line p-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label class="flex items-center gap-2 text-sm font-semibold text-night">
+                            <input type="hidden" name="gateways[{{ $key }}][enabled]" value="0">
+                            <input type="checkbox" name="gateways[{{ $key }}][enabled]" value="1" @checked($g['values']['enabled'])>
+                            {{ $g['gateway']->name() }}
+                        </label>
+                        @if ($g['ready'])
+                            <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800">{{ __('Prêt') }}</span>
+                        @elseif (! $g['currency_ok'])
+                            <span class="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">{{ __('N’accepte pas :currency', ['currency' => $currency]) }}</span>
+                        @endif
+                    </div>
+                    <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                        @foreach ($g['gateway']->fields() as $field => [$label, $secret])
+                            <label class="block text-sm font-medium text-night">{{ $label }}
+                                <input name="gateways[{{ $key }}][{{ $field }}]" @if ($secret) type="password" autocomplete="new-password" placeholder="{{ $g['values'][$field] ? __('Enregistrée (:hint) — laisser vide pour garder', ['hint' => $g['values'][$field]]) : '' }}" @else value="{{ $g['values'][$field] }}" @endif class="{{ $input }}">
+                            </label>
+                        @endforeach
+                    </div>
+                    <p class="mt-2 text-xs text-slate-500">{{ __('Adresse de notification à déclarer chez le prestataire :') }} <code class="select-all">{{ $webhook($key) }}</code></p>
+                </div>
+            @endforeach
+        </section>
+
+        <div class="flex justify-end">
+            <button class="rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Enregistrer') }}</button>
+        </div>
+    </form>
+@endsection
