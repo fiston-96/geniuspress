@@ -62,10 +62,22 @@ final class PhotoLibrary
         'evenementiel' => 'event planning wedding reception',
         'photographe' => 'professional photographer camera',
         'saas' => 'software team laptop dashboard',
+        // Immobilier, voyage, agriculture et événementiel : packs à structure propre.
+        'immobilier-annonces' => 'house for sale real estate',
+        'immobilier-prestige' => 'luxury villa architecture',
+        'immobilier-promoteur' => 'new apartment building development',
+        'voyage-aventure' => 'adventure travel hiking',
+        'voyage-destination' => 'old town travel destination',
+        'voyage-croisiere' => 'cruise ship sea',
+        'ferme-cueillette' => 'pick your own farm orchard',
+        'ferme-domaine' => 'vineyard winery estate',
+        'ferme-agro' => 'agriculture field crops farming',
+        'evenementiel-festival' => 'conference festival stage audience',
+        'evenementiel-lieu' => 'event venue banquet hall',
     ];
 
     /** Packs dont les portraits d'équipe ne précisent pas d'origine (public international). */
-    private const INTERNATIONAL = ['avocats', 'comptable', 'agence-marketing', 'architecte', 'immobilier', 'hotel', 'voyage', 'pharmacie', 'dentiste', 'universite', 'formation', 'club-sport', 'fitness', 'culture', 'mairie', 'artisan', 'btp', 'logistique', 'garage', 'ferme', 'salon', 'spa', 'evenementiel', 'photographe', 'saas'];
+    private const INTERNATIONAL = ['avocats', 'comptable', 'agence-marketing', 'architecte', 'immobilier', 'hotel', 'voyage', 'pharmacie', 'dentiste', 'universite', 'formation', 'club-sport', 'fitness', 'culture', 'mairie', 'artisan', 'btp', 'logistique', 'garage', 'ferme', 'salon', 'spa', 'evenementiel', 'photographe', 'saas', 'immobilier-annonces', 'immobilier-prestige', 'immobilier-promoteur', 'voyage-aventure', 'voyage-destination', 'voyage-croisiere', 'ferme-cueillette', 'ferme-domaine', 'ferme-agro', 'evenementiel-festival', 'evenementiel-lieu'];
 
     public static function path(string $file = ''): string
     {

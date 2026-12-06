@@ -254,7 +254,8 @@ final class MediaBlocks
     /**
      * Gabarits du blog (BlogKit::layouts) enrichis pour un média. Options : share — barre de
      * progression de lecture et boutons de partage sur l'article ; terms — rubriques sous la
-     * recherche de l'archive et sujets populaires en bas de l'article.
+     * recherche de l'archive et sujets populaires en bas de l'article ; author — présentation de
+     * l'auteur sous l'article ; comments — commentaires des lecteurs (modérés) sous l'article.
      *
      * @param  list<array{name: string, type: string, content: array}>  $layouts
      */
@@ -262,8 +263,10 @@ final class MediaBlocks
     {
         $share = ! empty($options['share']);
         $topics = ! empty($options['terms']);
+        $author = ! empty($options['author']);
+        $comments = ! empty($options['comments']);
         $dark = $t->hero !== 'split';
-        if (! $share && ! $topics) {
+        if (! $share && ! $topics && ! $author && ! $comments) {
             return $layouts;
         }
 
@@ -274,6 +277,15 @@ final class MediaBlocks
                     array_unshift($elements[0]['children'], K::w('reading-progress', ['color' => 'global:accent', 'height' => 4, 'position' => 'top']));
                     $elements = self::insertAfter($elements, fn ($w) => $w['type'] === 'post-meta' && ! empty($w['settings']['show_tags']),
                         K::w('share-buttons', ['label' => $T('Partager cet article', 'Share this article'), 'style' => 'brand', 'shape' => $t->buttons === 'square' ? 'square' : 'circle', 'size' => 40, 'align' => 'left']));
+                }
+                if ($author) {
+                    // Sous les étiquettes (et les boutons de partage, s'il y en a).
+                    $elements = self::insertAfter($elements, fn ($w) => $share ? $w['type'] === 'share-buttons' : $w['type'] === 'post-meta' && ! empty($w['settings']['show_tags']),
+                        K::w('post-author', ['label' => $T('Écrit par', 'Written by'), 'show_bio' => true, 'layout' => 'row', 'avatar_bg' => 'global:primary', 'bg_color' => 'global:clair', 'radius' => min(20, $t->radius)]));
+                }
+                if ($comments) {
+                    $elements = self::insertAfter($elements, fn ($w) => $w['type'] === 'post-nav',
+                        K::w('post-comments', ['show_form' => true, 'button_text' => $T('Publier mon commentaire', 'Post my comment'), 'accent' => 'global:primary', 'card_bg' => 'global:clair', 'radius' => min(16, $t->radius)]));
                 }
                 if ($topics) {
                     $elements[] = self::terms($t, ['title' => $T('Sujets populaires', 'Popular topics'), 'taxonomy' => 'tag', 'layout' => 'cloud', 'count' => false]);

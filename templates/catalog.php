@@ -5,7 +5,10 @@
  * et presse (6 packs × 2 modèles), puis 25 packs métiers internationaux × 2 modèles
  * (avocats, comptables, agences, immobilier, hôtels, voyages, santé, université,
  * formation, sport, culture, mairies, artisans, BTP, transport, agriculture, beauté,
- * événementiel, SaaS) = 122 modèles, 8 pages chacun, en français et en anglais. Un modèle = un pack de secteur (templates/sectors/{pack}.php :
+ * événementiel, SaaS), et 11 packs à structure propre pour l'immobilier (annonces, prestige, promoteur),
+ * le tourisme (aventure, destination, croisière), l'agriculture (cueillette, domaine, agro) et
+ * l'événementiel (festival, lieu de réception) = 136 modèles, 8 pages chacun, en français et en anglais.
+ * Un modèle = un pack de secteur (templates/sectors/{pack}.php :
  * pages et textes ; par défaut le pack porte le nom du secteur) + un thème. Construire avec :
  *
  *   php artisan geniuspress:templates
@@ -18,10 +21,14 @@
 
 use App\Templates\Theme;
 
-$tpl = function (string $sector, array $name, array $description, array $tags, array $c, string $font, ?string $heading, string $hero, string $cards, string $buttons, int $radius, ?string $pack = null): array {
+$tpl = function (string $sector, array $name, array $description, array $tags, array $c, string $font, ?string $heading, string $hero, string $cards, string $buttons, int $radius, ?string $pack = null, array $parts = []): array {
     return [
         'sector' => $sector,
         ...($pack ? ['pack' => $pack] : []),
+        // En-tête et pied de page de la bibliothèque du thème (ThemeParts), adaptés au modèle.
+        ...($parts ? ['parts' => ['header' => $parts[0], 'footer' => $parts[1]]] : []),
+        // Variante d'accueil du pack (structure de la page d'accueil et des en-têtes de pages), troisième élément de $parts.
+        ...(isset($parts[2]) ? ['options' => ['layout' => $parts[2]]] : []),
         'name' => ['fr' => $name[0], 'en' => $name[1]],
         'description' => ['fr' => $description[0], 'en' => $description[1]],
         'tags' => $tags,
@@ -225,6 +232,14 @@ return [
         ['#1d4ed8', '#0f172a', '#fbbf24', '#eff6ff'], 'Plus Jakarta Sans', null, 'split', 'shadow', 'pill', 14, 'immobilier'),
     'immobilier-residence' => $tpl('immobilier', ['Résidence', 'Residence'], ['Haut de gamme : vert profond et or, photo plein écran, cartes teintées, titres à empattements.', 'Upscale: deep green and gold, full-screen photo, tinted cards, serif headings.'], ['prestige', 'gestion locative'],
         ['#166534', '#052e16', '#facc15', '#f0fdf4'], 'Open Sans', 'DM Serif Display', 'image', 'tinted', 'rounded', 10, 'immobilier'),
+    'immobilier-annonces-portail' => $tpl('immobilier', ['Portail', 'Portal'], ['Portail d’annonces : recherche posée sur la grande photo, chiffres qui chevauchent l’accueil, annonces en cartes avec prix et étiquettes, fiche bien avec contact collant ; bleu pétrole et corail.', 'Listings portal: search panel over the large photo, figures overlapping the hero, listing cards with prices and badges, property page with a sticky contact card; petrol blue and coral.'], ['annonces', 'recherche'],
+        ['#0e7490', '#0b1f2a', '#fb7185', '#eff8fa', '#0f172a', '#475569'], 'DM Sans', 'Plus Jakarta Sans', 'image', 'shadow', 'rounded', 12, 'immobilier-annonces', ['header-topbar', 'footer-five']),
+    'immobilier-prestige-signature' => $tpl('immobilier', ['Signature', 'Signature'], ['Propriétés d’exception : carrousel plein écran sous un en-tête transparent, manifeste en grandes lettres, bandes photo bord à bord, collections en accordéon ; bleu nuit et or, angles nets.', 'Exceptional properties: full-screen carousel under a transparent header, large-type manifesto, edge-to-edge photo strips, collections in an accordion; midnight blue and gold, sharp corners.'], ['prestige', 'luxe'],
+        ['#1e3a5f', '#0b1320', '#d4b483', '#f7f4ee', '#1c1917', '#57534e'], 'Lato', 'Playfair Display', 'image', 'flat', 'square', 2, 'immobilier-prestige', ['header-transparent', 'footer-giant']),
+    'immobilier-prestige-riviera' => $tpl('immobilier', ['Riviera', 'Riviera'], ['Prestige lumineux : logo au centre du menu, carrousel des biens, points d’intérêt sur une villa, bronze et sable, titres à empattements, boutons arrondis.', 'Bright luxury: logo in the middle of the menu, property carousel, hotspots on a villa, bronze and sand, serif headings, pill buttons.'], ['prestige', 'bord de mer'],
+        ['#8a5a2b', '#2b2118', '#e9c46a', '#fbf8f3', '#1c1917', '#5c534a'], 'DM Sans', 'Fraunces', 'gradient', 'border', 'pill', 18, 'immobilier-prestige', ['header-logo-center', 'footer-minimal', 'riviera']),
+    'immobilier-promoteur-jardins' => $tpl('immobilier', ['Programme neuf', 'New Build'], ['Promoteur, une résidence en vedette : écran scindé, façade à points d’intérêt, logements en onglets avec prix, avant/après du terrain, avancement du chantier, brochure à télécharger ; vert sauge et abricot.', 'Developer, one featured residence: split screen, façade hotspots, homes in tabs with prices, before/after of the site, construction progress, downloadable brochure; sage green and apricot.'], ['neuf', 'promoteur'],
+        ['#2f5d50', '#12211c', '#f4a261', '#f1f6f3'], 'Inter', 'Plus Jakarta Sans', 'split', 'tinted', 'pill', 20, 'immobilier-promoteur', ['header-pill', 'footer-big-cta']),
 
     // ─── Hôtellerie ────────────────────────────────────────────────────────
     'hotel-boutique' => $tpl('restaurant', ['Boutique-hôtel', 'Boutique Hotel'], ['Raffiné : prune et or, photo plein écran, titres à empattements, angles nets.', 'Refined: plum and gold, full-screen photo, serif headings, sharp corners.'], ['boutique-hôtel', 'élégant'],
@@ -237,6 +252,14 @@ return [
         ['#0369a1', '#082f49', '#fb923c', '#f0f9ff'], 'Poppins', null, 'image', 'shadow', 'pill', 18, 'voyage'),
     'voyage-escale' => $tpl('tourisme', ['Escale', 'Stopover'], ['Chaleureux : terre cuite et sable, photo à côté du titre, cartes teintées.', 'Warm: terracotta and sand, photo beside the headline, tinted cards.'], ['sur mesure', 'chaleureux'],
         ['#b4532a', '#2b1409', '#fcd34d', '#fdf7f0', '#1c1917', '#57534e'], 'Nunito', 'Fraunces', 'split', 'tinted', 'rounded', 14, 'voyage'),
+    'voyage-aventure-sommets' => $tpl('tourisme', ['Sommets', 'Summits'], ['Voyages d’aventure : grand titre animé sur fond sombre, destinations qui défilent, recherche par activité, grille bento, parallaxe du bivouac ; orange brûlé et jaune.', 'Adventure travel: big animated headline on a dark background, scrolling destinations, search by activity, bento grid, campsite parallax; burnt orange and yellow.'], ['aventure', 'trek'],
+        ['#c2410c', '#1c1410', '#fde047', '#fdf6ee', '#1c1917', '#57534e'], 'Inter', 'Montserrat', 'gradient', 'flat', 'rounded', 8, 'voyage-aventure', ['header-dark', 'footer-newsletter']),
+    'voyage-aventure-boussole' => $tpl('tourisme', ['Boussole', 'Compass'], ['Aventure en pleine nature : écran scindé vert forêt avec une randonneuse en sous-bois, puis le parcours de « Sommets » (recherche par activité, bento, parallaxe) ; orange, titres à empattements, réseaux sociaux dans l’en-tête, pied de page en colonnes.', 'Outdoor adventure: forest-green split screen with a hiker in the woods, then the “Summits” flow (search by activity, bento, parallax); orange, serif headings, social links in the header, column footer.'], ['nature', 'randonnée'],
+        ['#15803d', '#0f1f14', '#fb923c', '#f0fdf4', '#14231a', '#4b5a50'], 'Nunito', 'Fraunces', 'gradient', 'border', 'pill', 16, 'voyage-aventure', ['header-social', 'footer-columns', 'boussole']),
+    'voyage-destination-escapade' => $tpl('tourisme', ['Office de tourisme', 'Visitor Guide'], ['Site d’une destination : mosaïque de cinq photos, activités en accordéon, carte aérienne à points d’intérêt, saisons en onglets, agenda, brochures à télécharger ; bleu lagon et ambre.', 'Destination website: five-photo mosaic, activities in an accordion, aerial map with hotspots, seasons in tabs, events calendar, downloadable brochures; lagoon blue and amber.'], ['destination', 'office de tourisme'],
+        ['#0f766e', '#0b2524', '#f59e0b', '#f2fbfa'], 'DM Sans', 'Instrument Serif', 'image', 'shadow', 'rounded', 14, 'voyage-destination', ['header-search', 'footer-contact-cards']),
+    'voyage-croisiere-azur' => $tpl('tourisme', ['Croisières', 'Cruises'], ['Croisières : carrousel plein écran sous un en-tête transparent, chiffres en surimpression, visite du navire à points d’intérêt, escales en bandes, tarifs des cabines ; bleu roi et or.', 'Cruises: full-screen carousel under a transparent header, overlapping key figures, ship tour with hotspots, ports of call in strips, cabin prices; royal blue and gold.'], ['croisière', 'mer'],
+        ['#1e40af', '#0a1733', '#fbbf24', '#f3f7ff'], 'Lato', 'Playfair Display', 'image', 'shadow', 'pill', 20, 'voyage-croisiere', ['header-transparent', 'footer-centered']),
 
     // ─── Santé : pharmacies et cabinets dentaires ──────────────────────────
     'pharmacie-officine' => $tpl('hopital', ['Officine', 'Apothecary'], ['Rassurant : vert pharmacie, photo à côté du titre, cartes avec ombre.', 'Reassuring: pharmacy green, photo beside the headline, shadowed cards.'], ['pharmacie', 'conseil'],
@@ -303,6 +326,14 @@ return [
         ['#3f6212', '#1a2e05', '#facc15', '#f7fee7', '#1a2e05', '#4d5a3a'], 'Nunito', 'Fraunces', 'split', 'tinted', 'pill', 18, 'ferme'),
     'ferme-terroir' => $tpl('agriculture', ['Terroir', 'Homestead'], ['Authentique et chaleureux : rouille et blé doré, photo plein écran, cartes encadrées.', 'Authentic and warm: rust and golden wheat, full-screen photo, outlined cards.'], ['producteur', 'authentique'],
         ['#9a3412', '#2b1a0e', '#fbbf24', '#fdf8f0', '#1c1917', '#57534e'], 'Lato', 'DM Serif Display', 'image', 'border', 'rounded', 10, 'ferme'),
+    'ferme-cueillette-verger' => $tpl('agriculture', ['Cueillette', 'Pick Your Own'], ['Ferme de cueillette : grand titre animé sur fond clair, horaires du jour en tête, calendrier des récoltes, tarifs au poids, fêtes de la ferme ; rouge fraise et beurre frais, barre d’annonce.', 'Pick-your-own farm: big animated headline on a light background, today’s opening hours up top, harvest calendar, prices by weight, farm festivals; strawberry red and butter, announcement bar.'], ['cueillette', 'famille'],
+        ['#be123c', '#2a0f14', '#fde68a', '#fff7f5'], 'Nunito', 'Fraunces', 'center', 'tinted', 'pill', 20, 'ferme-cueillette', ['header-announcement', 'footer-hours']),
+    'ferme-cueillette-tournesol' => $tpl('agriculture', ['Tournesol', 'Sunflower'], ['Ferme de cueillette en ocre et orange : écran scindé clair sur un champ de tournesols, puis le parcours de « Cueillette » (horaires, calendrier, tarifs au poids) ; réseaux sociaux dans l’en-tête, pied de page en cartes de contact.', 'Pick-your-own farm in ochre and orange: light split screen over a sunflower field, then the “Pick Your Own” flow (hours, calendar, prices by weight); social links in the header, contact-card footer.'], ['ferme', 'pédagogique'],
+        ['#a16207', '#2a1e05', '#fb923c', '#fefce8', '#1c1917', '#57534e'], 'Poppins', null, 'center', 'border', 'rounded', 12, 'ferme-cueillette', ['header-social', 'footer-contact-cards', 'tournesol']),
+    'ferme-domaine-cave' => $tpl('agriculture', ['Domaine viticole', 'Wine Estate'], ['Domaine et caveau : écran scindé sombre, manifeste du terroir, parallaxe de la cave, cuvées en cartes à retourner, parcelles à points d’intérêt, tarifs des dégustations ; bordeaux et or.', 'Estate and tasting room: dark split screen, terroir manifesto, cellar parallax, wines on flip cards, vineyard plots with hotspots, tasting prices; burgundy and gold.'], ['vin', 'domaine'],
+        ['#7f1d1d', '#1a0e0e', '#d6b36a', '#f8f4ef', '#1c1917', '#57534e'], 'Open Sans', 'Merriweather', 'image', 'flat', 'square', 2, 'ferme-domaine', ['header-logo-center', 'footer-giant']),
+    'ferme-agro-filieres' => $tpl('agriculture', ['Agro-industrie', 'Agribusiness'], ['Entreprise agricole : panorama et chiffres clés en surimpression, solutions en onglets, graphique des rendements, filières en bento, fiches techniques à télécharger ; vert champ et jaune blé.', 'Agribusiness: panorama with overlapping key figures, solutions in tabs, yield chart, crops in a bento grid, downloadable data sheets; field green and wheat yellow.'], ['agro', 'entreprise'],
+        ['#166534', '#0c1f12', '#eab308', '#f3f8f1'], 'Roboto', 'Montserrat', 'image', 'shadow', 'rounded', 8, 'ferme-agro', ['header-double', 'footer-columns']),
 
     // ─── Beauté et bien-être ───────────────────────────────────────────────
     'salon-boucle' => $tpl('beaute', ['Boucle', 'Curl'], ['Chaleureux et féminin : framboise et rose poudré, photo à côté du titre, cartes avec ombre, titres élégants.', 'Warm and feminine: raspberry and powder pink, photo beside the headline, shadowed cards, elegant headings.'], ['coiffure', 'féminin'],
@@ -319,6 +350,10 @@ return [
         ['#9f1239', '#2a0a14', '#f5c86b', '#fff5f5', '#1c1917', '#57534e'], 'Lato', 'Playfair Display', 'image', 'shadow', 'rounded', 14, 'evenementiel'),
     'evenementiel-gala' => $tpl('evenementiel', ['Gala', 'Gala'], ['Prestige et entreprise : bleu nuit et champagne, dégradé, cartes encadrées.', 'Prestige and corporate: midnight blue and champagne, gradient, outlined cards.'], ['entreprise', 'prestige'],
         ['#3730a3', '#0f0d2e', '#e9d8a6', '#f5f5ff'], 'Plus Jakarta Sans', 'DM Serif Display', 'gradient', 'border', 'pill', 16, 'evenementiel'),
+    'evenementiel-festival-horizon' => $tpl('evenementiel', ['Festival', 'Festival'], ['Festival ou conférence : titre géant et compte à rebours sur la scène, bandeaux défilants, programme par jour en onglets, billetterie, grille bento ; rose vif et jaune sur nuit.', 'Festival or conference: giant title and countdown over the stage, scrolling bands, day-by-day program in tabs, ticketing, bento grid; hot pink and yellow on night.'], ['festival', 'conférence'],
+        ['#e11d48', '#0c0a1d', '#facc15', '#fff1f3'], 'Inter', 'Montserrat', 'gradient', 'flat', 'pill', 16, 'evenementiel-festival', ['header-dark', 'footer-big-cta']),
+    'evenementiel-lieu-domaine' => $tpl('evenementiel', ['Domaine de réception', 'Venue Estate'], ['Lieu de réception : les espaces en accordéon d’images dès l’accueil, capacités en tableau, plan du domaine à points d’intérêt, formules « à partir de », vérification de disponibilité ; brun noisette et or.', 'Event venue: spaces in an image accordion right from the top, capacity table, estate map with hotspots, “from” packages, availability check; hazel brown and gold.'], ['mariage', 'lieu'],
+        ['#7c5c3b', '#2a2118', '#d9b26f', '#faf6ef', '#1c1917', '#5c534a'], 'Lato', 'DM Serif Display', 'image', 'shadow', 'rounded', 10, 'evenementiel-lieu', ['header-phone', 'footer-map']),
     'photographe-argentique' => $tpl('evenementiel', ['Argentique', 'Film'], ['Sobre et contrasté : noir profond et ambre, photo plein écran, cartes sans bordure, angles nets.', 'Bold and minimal: deep black and amber, full-screen photo, flat cards, sharp corners.'], ['portfolio', 'noir et blanc'],
         ['#27272a', '#09090b', '#f59e0b', '#f4f4f5', '#18181b', '#52525b'], 'Inter', 'Instrument Serif', 'image', 'flat', 'square', 2, 'photographe'),
     'photographe-lumiere' => $tpl('evenementiel', ['Heure dorée', 'Golden Hour'], ['Doux et lumineux : terracotta et pêche, photo à côté du titre, cartes avec ombre.', 'Soft and luminous: terracotta and peach, photo beside the headline, shadowed cards.'], ['mariage', 'famille'],

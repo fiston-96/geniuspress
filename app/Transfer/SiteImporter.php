@@ -13,6 +13,7 @@ use App\Models\Term;
 use App\Site\ThemeLayouts;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -336,6 +337,12 @@ class SiteImporter
                 'published_at' => ! empty($item['published_at']) ? now()->parse($item['published_at']) : null,
             ]);
             $page->author_id ??= $author?->id;
+            // Mot de passe d'accès proposé par un modèle (« espace membres ») : haché, à changer ensuite.
+            // Les sauvegardes n'en contiennent jamais (le mot de passe d'une page n'est pas exporté).
+            $access = $item['access_password'] ?? null;
+            if (is_string($access) && mb_strlen($access) >= 4 && mb_strlen($access) <= 100) {
+                $page->password = Hash::make($access);
+            }
             $page->save();
             $report['pages']++;
             $report['page_ids'][] = $page->id;

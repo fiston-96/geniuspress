@@ -1,7 +1,8 @@
 # Modèles de sites
 
-Le catalogue compte **122 modèles** dans 20 secteurs : 10 secteurs × 6 thèmes, le secteur Médias et
-presse (6 packs × 2 thèmes) et 25 packs métiers internationaux × 2 thèmes, 8 pages chacun, en
+Le catalogue compte **136 modèles** dans 20 secteurs : 10 secteurs × 6 thèmes, le secteur Médias et
+presse (6 packs × 2 thèmes), 25 packs métiers internationaux × 2 thèmes et 11 packs à structure propre
+(immobilier, tourisme, agriculture, événementiel : 14 modèles), 8 pages chacun, en
 français et en anglais. Chaque modèle s'installe comme une
 sauvegarde de site et se prévisualise sans installation.
 
@@ -28,8 +29,14 @@ sauvegarde de site et se prévisualise sans installation.
 | Agences : marketing digital | `agence-marketing` | accueil, services, études de cas, méthode, tarifs, l'agence, blog, contact |
 | Agences : architecture | `architecte` | accueil, projets, approche, étapes, honoraires, le studio, journal, contact |
 | Immobilier | `immobilier` | accueil, acheter, vendre, louer, gestion locative, estimation, conseils, contact |
+| Immobilier : portail d'annonces | `immobilier-annonces` | accueil (recherche), à vendre, fiche d'un bien, à louer, estimation, agents, guides, contact |
+| Immobilier : prestige | `immobilier-prestige` | accueil (carrousel), propriétés, fiche d'un bien, collections, vendre, l'agence, journal, contact |
+| Immobilier : promoteur | `immobilier-promoteur` | accueil (écran scindé), logements, le quartier, avancement, investir, le promoteur, actualités, contact |
 | Hôtellerie : hôtel | `hotel` | accueil, chambres, restaurant et bar, services, séminaires, galerie, journal, réservation et contact |
 | Tourisme : agence de voyages | `voyage` | accueil, destinations, circuits, sur mesure, groupes, conseils, l'agence, contact |
+| Tourisme : voyages d'aventure | `voyage-aventure` | accueil (titre animé), voyages, itinéraire, niveaux et sécurité, départs, guides, carnet de route, contact |
+| Tourisme : destination | `voyage-destination` | accueil (mosaïque), à voir et à faire, itinéraires, dormir et manger, agenda, infos pratiques, magazine, contact |
+| Tourisme : croisières | `voyage-croisiere` | accueil (carrousel), croisières, fiche d'une croisière, cabines, à bord, escales, bon à savoir, contact |
 | Santé : pharmacie | `pharmacie` | accueil, services, ordonnances, parapharmacie, vaccination, horaires et gardes, conseils santé, contact |
 | Santé : cabinet dentaire | `dentiste` | accueil, soins et urgences, orthodontie, implants et esthétique, première visite et tarifs, le cabinet, conseils, contact |
 | Enseignement : université | `universite` | accueil, formations, recherche, admissions, frais et bourses, international, vie de campus, contact |
@@ -43,9 +50,14 @@ sauvegarde de site et se prévisualise sans installation.
 | Transport : logistique | `logistique` | accueil, solutions, entreposage, suivi, secteurs, réseau, actualités, contact |
 | Transport : garage | `garage` | accueil, entretien, pneus, carrosserie, tarifs, occasions, conseils, contact |
 | Agriculture : ferme | `ferme` | accueil, produits, paniers et vente directe, la ferme, visites, professionnels, recettes, contact |
+| Agriculture : cueillette | `ferme-cueillette` | accueil (titre animé), calendrier, visites et ateliers, boutique, anniversaires et groupes, horaires et accès, journal, contact |
+| Agriculture : domaine viticole | `ferme-domaine` | accueil (écran scindé), le domaine, nos vins, savoir-faire, dégustations, réceptions, journal, contact |
+| Agriculture : agro-industrie | `ferme-agro` | accueil (panorama), solutions, filières, conseil agronomique, essais, réseau, ressources, contact |
 | Beauté : salon de coiffure | `salon` | accueil, prestations, équipe, réservation, boutique, avant-après, conseils, contact |
 | Beauté : spa | `spa` | accueil, soins, rituels, yoga et méditation, cartes cadeaux, philosophie, journal, contact |
 | Événementiel : agence, mariages | `evenementiel` | accueil, mariages, entreprises, formules, réalisations, l'agence, inspirations, contact |
+| Événementiel : festival, conférence | `evenementiel-festival` | accueil (compte à rebours), programme, intervenants, billetterie, infos pratiques, partenaires, actualités, contact |
+| Événementiel : lieu de réception | `evenementiel-lieu` | accueil (accordéon), espaces, mariages, séminaires, traiteur, inspiration, tarifs, contact |
 | Événementiel : photographe | `photographe` | accueil, portfolio, mariage, portrait, entreprise, tarifs, journal, contact |
 | Tech : logiciel en ligne (SaaS) | `saas` | accueil, fonctionnalités, intégrations, tarifs, sécurité, clients, ressources, contact |
 

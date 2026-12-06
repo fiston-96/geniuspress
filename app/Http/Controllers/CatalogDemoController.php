@@ -175,13 +175,15 @@ class CatalogDemoController extends Controller
     /** Illustrations et photos d'un modèle, lues dans son archive. */
     public function media(string $template, string $file)
     {
-        abort_unless(preg_match('/^[a-z0-9-]{1,80}\.(svg|jpg|jpeg|png|webp)$/', $file), 404);
+        // Photos et illustrations, et fichiers d'exemple des modèles : son, animation Lottie, PDF.
+        abort_unless(preg_match('/^[a-z0-9-]{1,80}\.(svg|jpg|jpeg|png|webp|wav|mp3|json|pdf)$/', $file), 404);
         $zip = new ZipArchive;
         abort_unless($zip->open($this->file($template)) === true, 404);
         $data = $zip->getFromName('media/'.$file);
         $zip->close();
         abort_if($data === false, 404);
-        $type = ['svg' => 'image/svg+xml', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'][pathinfo($file, PATHINFO_EXTENSION)];
+        $type = ['svg' => 'image/svg+xml', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp',
+            'wav' => 'audio/wav', 'mp3' => 'audio/mpeg', 'json' => 'application/json', 'pdf' => 'application/pdf'][pathinfo($file, PATHINFO_EXTENSION)];
 
         return response($data, 200, [
             'Content-Type' => $type,

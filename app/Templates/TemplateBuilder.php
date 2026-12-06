@@ -35,6 +35,26 @@ final class TemplateBuilder
     }
 
     /**
+     * Options de construction d'un pack déclarées par ses modèles dans le catalogue (variante
+     * d'accueil « layout »…), sans doublon ; au moins [[]]. Sert aux vérifications et aux photos,
+     * qui doivent passer par toutes les variantes.
+     *
+     * @return list<array>
+     */
+    public static function packOptions(string $name, ?array $catalog = null): array
+    {
+        $catalog ??= require base_path('templates/catalog.php');
+        $options = [];
+        foreach ($catalog as $def) {
+            if (($def['pack'] ?? $def['sector']) === $name) {
+                $options[json_encode($def['options'] ?? [])] = $def['options'] ?? [];
+            }
+        }
+
+        return array_values($options) ?: [[]];
+    }
+
+    /**
      * @param  array{sector: string, pack?: string, theme: Theme, name: array, description: array, tags?: array, options?: array}  $def
      * @return array fiche de l'index du catalogue
      */
@@ -51,11 +71,15 @@ final class TemplateBuilder
         $blog = ['locales' => [], 'per_page' => 9];
         $navigation = ['header' => ['enabled' => true, 'sticky' => true, 'style' => $def['header_style'] ?? 'light', 'cta_url' => null], 'footer' => ['enabled' => true, 'credit' => true], 'locales' => []];
         $summary = [];
+        $navigations = [];
         foreach (self::LOCALES as $lang) {
             $site = ($pack['build'])($lang, $theme, $def['options'] ?? []);
             $prefix = $lang === 'fr' ? '' : '/'.$lang;
             foreach ($site['pages'] as $page) {
-                $pages[] = [
+                $pages[] = array_filter([
+                    // Page protégée : mot de passe par défaut, haché à l'installation (à changer ensuite).
+                    'access_password' => $page['password'] ?? null,
+                ]) + [
                     'title' => $page['title'],
                     'slug' => $page['slug'],
                     'locale' => $lang,
@@ -68,7 +92,9 @@ final class TemplateBuilder
                 ];
                 $summary[$page['key']]['title'][$lang] = $page['title'];
             }
-            $navigation['locales'][$lang] = $this->localize($site['navigation'], $prefix);
+            $navigations[$lang] = [$site['navigation'], $prefix];
+            // Le message de la barre d'annonce ne sert qu'à l'en-tête de la bibliothèque (ThemeParts).
+            $navigation['locales'][$lang] = $this->localize(array_diff_key($site['navigation'], ['announcement' => 1]), $prefix);
             if (! empty($site['blog'])) {
                 $this->blog($id, $lang, $prefix, $theme, $site['blog'], $blog, $terms, $posts, $layouts);
             }
@@ -86,6 +112,21 @@ final class TemplateBuilder
             $files['media/'.$name] = $photo ? (string) file_get_contents($photo) : Placeholder::svg($theme, $info['icon'], $id.'/'.$slot);
             if ($photo && isset($allCredits[$slot])) {
                 $credits[] = ['slot' => $slot] + array_intersect_key($allCredits[$slot], array_flip(['source', 'photographer', 'photographer_url', 'url', 'license']));
+            }
+        }
+        // Fichiers d'exemple (son, animation, PDF) fabriqués pour ce modèle.
+        foreach (Kit::files() as $name => $info) {
+            $file = $name.'.'.$info['ext'];
+            $media[] = ['id' => $info['id'], 'file' => 'media/'.$file, 'path' => 'templates/'.$file, 'original_name' => $file, 'alt' => $info['alt']];
+            $files['media/'.$file] = Assets::make($info['make'], $theme);
+        }
+
+        // En-tête et pied de page de la bibliothèque du thème, adaptés au modèle (après les médias :
+        // la bibliothèque remet Kit à zéro pour chacun de ses modèles).
+        foreach ($navigations as $lang => [$nav, $prefix]) {
+            foreach (ThemeParts::layouts($def['parts'] ?? [], $lang, $nav, $theme, $prefix) as $layout) {
+                $layouts[] = ['name' => $layout['name'], 'type' => $layout['type'], 'content' => $this->localize($layout['content'], $prefix)]
+                    + ['id' => count($layouts) + 1, 'locale' => $lang, 'status' => 'published', 'priority' => 0, 'conditions' => [['mode' => 'include', 'target' => 'all']]];
             }
         }
 
@@ -124,7 +165,8 @@ final class TemplateBuilder
             'tags' => $def['tags'] ?? [],
             'colors' => array_intersect_key($theme->colors, array_flip(['primary', 'secondary', 'accent', 'light'])),
             'fonts' => array_values(array_unique(array_filter([$theme->font, $theme->headingFont]))),
-            'style' => ['hero' => $theme->hero, 'cards' => $theme->cards, 'buttons' => $theme->buttons],
+            'style' => ['hero' => $theme->hero, 'cards' => $theme->cards, 'buttons' => $theme->buttons]
+                + array_filter(['header' => $def['parts']['header'] ?? null, 'footer' => $def['parts']['footer'] ?? null]),
             'locales' => self::LOCALES,
             'pages' => array_map(fn ($key, $p) => ['key' => $key, 'title' => $p['title']], array_keys($summary), $summary),
             'posts' => intdiv(count($posts), count(self::LOCALES)),
@@ -140,7 +182,7 @@ final class TemplateBuilder
     /**
      * Blog d'un modèle dans une langue : réglage (adresse, titre), catégories,
      * articles d'exemple (photos du pack) et gabarits « Article » et « Archive ».
-     * $data : base, title, categories [clé => nom], posts [[key, slug, title, excerpt, category, photo, body, heading?, quote?, tags?]],
+     * $data : base, title, categories [clé => nom ou [nom, description]], posts [[key, slug, title, excerpt, category, photo, body, heading?, quote?, tags?]],
      * layout (options des gabarits des médias, voir MediaBlocks::blogLayouts), interval (jours entre deux articles, 14 par défaut).
      */
     private function blog(string $id, string $lang, string $prefix, Theme $theme, array $data, array &$blog, array &$terms, array &$posts, array &$layouts): void
@@ -149,9 +191,11 @@ final class TemplateBuilder
         $blog['locales'][$lang] = ['base' => $data['base'], 'title' => $data['title']];
 
         $termIds = [];
-        foreach ($data['categories'] as $key => $name) {
+        foreach ($data['categories'] as $key => $category) {
+            // Une catégorie : son nom, ou [nom, description] (affichée par les cartes de catégories).
+            [$name, $description] = (array) $category + [1 => null];
             $termIds[$key] = count($terms) + 1;
-            $terms[] = ['id' => $termIds[$key], 'taxonomy' => 'category', 'name' => $name, 'slug' => Str::slug($name), 'locale' => $lang, 'translation_group' => 'tpl-'.$id.'-cat-'.$key];
+            $terms[] = array_filter(['id' => $termIds[$key], 'taxonomy' => 'category', 'name' => $name, 'slug' => Str::slug($name), 'description' => $description, 'locale' => $lang, 'translation_group' => 'tpl-'.$id.'-cat-'.$key]);
         }
         foreach (array_values($data['posts']) as $i => $p) {
             $tags = [];
