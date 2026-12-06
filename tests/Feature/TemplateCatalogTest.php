@@ -22,7 +22,7 @@ class TemplateCatalogTest extends TestCase
 
     private string $catalog;
 
-    /** Le catalogue (122 modèles) n'est construit qu'une fois pour toute la classe. */
+    /** Le catalogue (130 modèles) n'est construit qu'une fois pour toute la classe. */
     private static ?string $built = null;
 
     protected function setUp(): void
@@ -115,7 +115,8 @@ class TemplateCatalogTest extends TestCase
             return $out;
         };
 
-        foreach (array_keys(require base_path('templates/catalog.php')) as $id) {
+        $catalog = require base_path('templates/catalog.php');
+        foreach (array_keys($catalog) as $id) {
             // Pages, articles du blog et gabarits du thème : chaque réglage doit être accepté.
             $docs = array_merge(
                 array_map(fn ($p) => ["{$p['locale']}/{$p['slug']}", $p['content']], $this->zipJson($id, 'pages.json')),
@@ -132,7 +133,9 @@ class TemplateCatalogTest extends TestCase
                 }
             }
             $this->assertNotEmpty($this->zipJson($id, 'posts.json'), "{$id} : articles d’exemple");
-            $this->assertCount(4, $this->zipJson($id, 'layouts.json'), "{$id} : gabarits Article et Archive, en français et en anglais");
+            // Article et Archive, plus l'en-tête et le pied de page de la bibliothèque s'ils sont choisis, en français et en anglais.
+            $parts = count($catalog[$id]['parts'] ?? []);
+            $this->assertCount(2 * (2 + $parts), $this->zipJson($id, 'layouts.json'), "{$id} : gabarits du blog et du thème, en français et en anglais");
         }
     }
 

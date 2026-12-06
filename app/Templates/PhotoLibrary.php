@@ -62,10 +62,20 @@ final class PhotoLibrary
         'evenementiel' => 'event planning wedding reception',
         'photographe' => 'professional photographer camera',
         'saas' => 'software team laptop dashboard',
+        // Packs à mise en page propre (StructureBlocks) : agence, artisans, transport, beauté.
+        'agence-studio' => 'creative design studio',
+        'agence-communication' => 'communication agency public relations',
+        'artisan-renovation' => 'home renovation carpenter',
+        'artisan-paysagiste' => 'landscaping garden',
+        'transport-demenagement' => 'moving company boxes truck',
+        'transport-chauffeur' => 'chauffeur luxury car',
+        'beaute-institut' => 'beauty salon facial',
+        'beaute-ongles' => 'manicure nail salon',
     ];
 
     /** Packs dont les portraits d'équipe ne précisent pas d'origine (public international). */
-    private const INTERNATIONAL = ['avocats', 'comptable', 'agence-marketing', 'architecte', 'immobilier', 'hotel', 'voyage', 'pharmacie', 'dentiste', 'universite', 'formation', 'club-sport', 'fitness', 'culture', 'mairie', 'artisan', 'btp', 'logistique', 'garage', 'ferme', 'salon', 'spa', 'evenementiel', 'photographe', 'saas'];
+    private const INTERNATIONAL = ['avocats', 'comptable', 'agence-marketing', 'architecte', 'immobilier', 'hotel', 'voyage', 'pharmacie', 'dentiste', 'universite', 'formation', 'club-sport', 'fitness', 'culture', 'mairie', 'artisan', 'btp', 'logistique', 'garage', 'ferme', 'salon', 'spa', 'evenementiel', 'photographe', 'saas',
+        'agence-studio', 'agence-communication', 'artisan-renovation', 'artisan-paysagiste', 'transport-demenagement', 'transport-chauffeur', 'beaute-institut', 'beaute-ongles'];
 
     public static function path(string $file = ''): string
     {

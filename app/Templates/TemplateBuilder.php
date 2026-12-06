@@ -51,6 +51,7 @@ final class TemplateBuilder
         $blog = ['locales' => [], 'per_page' => 9];
         $navigation = ['header' => ['enabled' => true, 'sticky' => true, 'style' => $def['header_style'] ?? 'light', 'cta_url' => null], 'footer' => ['enabled' => true, 'credit' => true], 'locales' => []];
         $summary = [];
+        $navigations = [];
         foreach (self::LOCALES as $lang) {
             $site = ($pack['build'])($lang, $theme, $def['options'] ?? []);
             $prefix = $lang === 'fr' ? '' : '/'.$lang;
@@ -68,7 +69,9 @@ final class TemplateBuilder
                 ];
                 $summary[$page['key']]['title'][$lang] = $page['title'];
             }
-            $navigation['locales'][$lang] = $this->localize($site['navigation'], $prefix);
+            $navigations[$lang] = [$site['navigation'], $prefix];
+            // Le message de la barre d'annonce ne sert qu'à l'en-tête de la bibliothèque (ThemeParts).
+            $navigation['locales'][$lang] = $this->localize(array_diff_key($site['navigation'], ['announcement' => 1]), $prefix);
             if (! empty($site['blog'])) {
                 $this->blog($id, $lang, $prefix, $theme, $site['blog'], $blog, $terms, $posts, $layouts);
             }
@@ -86,6 +89,15 @@ final class TemplateBuilder
             $files['media/'.$name] = $photo ? (string) file_get_contents($photo) : Placeholder::svg($theme, $info['icon'], $id.'/'.$slot);
             if ($photo && isset($allCredits[$slot])) {
                 $credits[] = ['slot' => $slot] + array_intersect_key($allCredits[$slot], array_flip(['source', 'photographer', 'photographer_url', 'url', 'license']));
+            }
+        }
+
+        // En-tête et pied de page de la bibliothèque du thème, adaptés au modèle (après les médias :
+        // la bibliothèque remet Kit à zéro pour chacun de ses modèles).
+        foreach ($navigations as $lang => [$nav, $prefix]) {
+            foreach (ThemeParts::layouts($def['parts'] ?? [], $lang, $nav, $theme, $prefix) as $layout) {
+                $layouts[] = ['name' => $layout['name'], 'type' => $layout['type'], 'content' => $this->localize($layout['content'], $prefix)]
+                    + ['id' => count($layouts) + 1, 'locale' => $lang, 'status' => 'published', 'priority' => 0, 'conditions' => [['mode' => 'include', 'target' => 'all']]];
             }
         }
 
@@ -124,7 +136,8 @@ final class TemplateBuilder
             'tags' => $def['tags'] ?? [],
             'colors' => array_intersect_key($theme->colors, array_flip(['primary', 'secondary', 'accent', 'light'])),
             'fonts' => array_values(array_unique(array_filter([$theme->font, $theme->headingFont]))),
-            'style' => ['hero' => $theme->hero, 'cards' => $theme->cards, 'buttons' => $theme->buttons],
+            'style' => ['hero' => $theme->hero, 'cards' => $theme->cards, 'buttons' => $theme->buttons]
+                + array_filter(['header' => $def['parts']['header'] ?? null, 'footer' => $def['parts']['footer'] ?? null]),
             'locales' => self::LOCALES,
             'pages' => array_map(fn ($key, $p) => ['key' => $key, 'title' => $p['title']], array_keys($summary), $summary),
             'posts' => intdiv(count($posts), count(self::LOCALES)),
