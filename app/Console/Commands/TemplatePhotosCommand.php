@@ -78,14 +78,17 @@ class TemplatePhotosCommand extends Command
             if ($only && $sector !== $only) {
                 continue;
             }
-            Kit::reset();
-            $site = ($builder->pack($sector)['build'])('en', $theme, []);
-            // Les articles du blog ont aussi leurs photos (image à la une).
-            foreach ($site['blog']['posts'] ?? [] as $post) {
-                Kit::photoFields(...$post['photo']);
-            }
-            foreach (Kit::slots() as $slot => $info) {
-                $slots[$slot] = ['sector' => $sector, 'alt' => $info['alt'], 'icon' => $info['icon']];
+            // Chaque variante d'accueil des modèles du pack peut avoir ses propres photos.
+            foreach (TemplateBuilder::packOptions($sector) as $options) {
+                Kit::reset();
+                $site = ($builder->pack($sector)['build'])('en', $theme, $options);
+                // Les articles du blog ont aussi leurs photos (image à la une).
+                foreach ($site['blog']['posts'] ?? [] as $post) {
+                    Kit::photoFields(...$post['photo']);
+                }
+                foreach (Kit::slots() as $slot => $info) {
+                    $slots[$slot] ??= ['sector' => $sector, 'alt' => $info['alt'], 'icon' => $info['icon']];
+                }
             }
         }
 

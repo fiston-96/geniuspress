@@ -103,7 +103,8 @@ async () => {
         // 4. Colonnes trop étroites (grille restée en ligne) : un paragraphe de vrai texte dans moins de ~150 px.
         const len = (el.textContent || '').trim().length;
         const narrow = device === 'mobile' ? 150 : device === 'tablet' ? 170 : 150;
-        if (len > 40 && r.width < narrow && el.closest('main') && !el.closest('a, button, li')) {
+        // Le texte réservé aux lecteurs d'écran (.gp-sr-only, 1 px de large) n'est pas une colonne.
+        if (len > 40 && r.width < narrow && el.closest('main') && !el.closest('a, button, li, .gp-sr-only')) {
             add('colonne-etroite', el, `${Math.round(r.width)} px de large pour ${len} caractères`);
         }
     }
