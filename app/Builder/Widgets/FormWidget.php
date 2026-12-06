@@ -96,12 +96,12 @@ class FormWidget extends Widget
         if (! $fields) {
             return '<p class="gp-form__note">'.e(__('Ajoutez des champs au formulaire.')).'</p>';
         }
-        if (! $ctx->formOwner()) {
+        if (! $ctx->showsForms()) {
             return '<p class="gp-form__note">'.e(__('Le formulaire fonctionnera sur la page publiée.')).'</p>';
         }
 
         $errors = session('errors')?->getBag('gp_form_'.$id);
-        $html = '<form class="gp-form gp-form--custom" id="gp-form-'.e($id).'" method="post" action="'.e(route('forms.submit')).'" novalidate>'
+        $html = '<form class="gp-form gp-form--custom" id="gp-form-'.e($id).'" '.$ctx->formTarget('forms.submit').' novalidate>'
             .'<input type="hidden" name="_token" value="'.e(csrf_token()).'">'
             .'<input type="hidden" name="owner" value="'.e($ctx->formOwner()).'"><input type="hidden" name="widget" value="'.e($id).'">'
             .'<input type="hidden" name="_ts" value="'.e(Crypt::encryptString((string) time())).'">'

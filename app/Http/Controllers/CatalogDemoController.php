@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Builder\RenderContext;
 use App\Models\Layout;
 use App\Models\Page;
 use App\Models\Post;
@@ -46,6 +47,8 @@ class CatalogDemoController extends Controller
         Setting::override($settings);
         // Adresses des articles et des archives : celles de la démonstration.
         Permalinks::useRoot($base.($locale === 'en' ? '/en' : ''));
+        // Formulaires montrés avec leurs champs, envoi bloqué (RenderContext::formTarget).
+        RenderContext::$demo = true;
 
         try {
             [$posts, $terms] = $this->blog($data, $locale, $base, $template);
@@ -78,6 +81,7 @@ class CatalogDemoController extends Controller
         } finally {
             Setting::override([]);
             Permalinks::useRoot(null);
+            RenderContext::$demo = false;
         }
     }
 

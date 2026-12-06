@@ -50,7 +50,7 @@ class NewsletterWidget extends Widget
             return '<div class="gp-form__success" role="status" id="gp-news-'.e($id).'">'
                 .e($s['success_message'] ?? __('Merci ! Ouvrez l’e-mail que nous venons de vous envoyer pour confirmer votre inscription.')).'</div>';
         }
-        if (! $ctx->formOwner()) {
+        if (! $ctx->showsForms()) {
             return '<p class="gp-form__note">'.e(__('L’inscription fonctionnera sur la page publiée.')).'</p>';
         }
 
@@ -67,7 +67,7 @@ class NewsletterWidget extends Widget
                 .($error ? '<span class="gp-form__error" id="'.$fid.'-err">'.e($error).'</span>' : '').'</p>';
         };
 
-        $html = '<form class="gp-form gp-news gp-news--'.$layout.'" id="gp-news-'.e($id).'" method="post" action="'.e(route('newsletter.subscribe')).'" novalidate>'
+        $html = '<form class="gp-form gp-news gp-news--'.$layout.'" id="gp-news-'.e($id).'" '.$ctx->formTarget('newsletter.subscribe').' novalidate>'
             .'<input type="hidden" name="_token" value="'.e(csrf_token()).'">'
             .'<input type="hidden" name="owner" value="'.e($ctx->formOwner()).'"><input type="hidden" name="widget" value="'.e($id).'">'
             .'<input type="hidden" name="_ts" value="'.e(Crypt::encryptString((string) time())).'">'

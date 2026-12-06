@@ -51,7 +51,7 @@ class ContactFormWidget extends Widget
         if (session('gp_form_sent') === $id) {
             return '<div class="gp-form__success" role="status" id="gp-form-'.e($id).'">'.e($s['success_message'] ?? __('Merci ! Votre message a bien été envoyé.')).'</div>';
         }
-        if (! $ctx->formOwner()) {
+        if (! $ctx->showsForms()) {
             return '<p class="gp-form__note">'.e(__('Le formulaire fonctionnera sur la page publiée.')).'</p>';
         }
 
@@ -67,7 +67,7 @@ class ContactFormWidget extends Widget
                 .($error ? '<span class="gp-form__error" id="'.$fid.'-err">'.e($error).'</span>' : '').'</p>';
         };
 
-        $html = '<form class="gp-form" id="gp-form-'.e($id).'" method="post" action="'.e(route('forms.submit')).'" novalidate>'
+        $html = '<form class="gp-form" id="gp-form-'.e($id).'" '.$ctx->formTarget('forms.submit').' novalidate>'
             .'<input type="hidden" name="_token" value="'.e(csrf_token()).'">'
             .'<input type="hidden" name="owner" value="'.e($ctx->formOwner()).'"><input type="hidden" name="widget" value="'.e($id).'">'
             // Heure d'affichage chiffrée : un envoi trop rapide est celui d'un robot.

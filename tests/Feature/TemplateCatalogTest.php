@@ -217,6 +217,13 @@ class TemplateCatalogTest extends TestCase
         $this->get('/catalogue/inconnu')->assertNotFound();
         $this->get('/catalogue/ong-horizon/page-absente')->assertNotFound();
 
+        // Formulaire de contact : ses champs s'affichent comme sur un vrai site, mais l'envoi est bloqué.
+        $contact = $this->get('/catalogue/ong-horizon/contact')->assertOk()->getContent();
+        $this->assertStringNotContainsString(__('Le formulaire fonctionnera sur la page publiée.'), $contact);
+        $this->assertMatchesRegularExpression('/<form class="gp-form[^"]*"[^>]* action="#" onsubmit="return false" data-gp-demo/', $contact);
+        $this->assertStringNotContainsString(route('forms.submit'), $contact);
+        $this->assertFalse(\App\Builder\RenderContext::$demo, 'Le mode démonstration ne déborde pas sur les requêtes suivantes.');
+
         // Blog de la démonstration : liste, article, catégorie et recherche, lus dans l'archive.
         $this->get('/catalogue/ong-horizon/actualites')->assertOk()->assertSee('Journée portes ouvertes')
             ->assertSee('href="'.url('/catalogue/ong-horizon/actualites/journee-portes-ouvertes').'"', false);

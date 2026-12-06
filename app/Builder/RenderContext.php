@@ -42,10 +42,32 @@ class RenderContext
      */
     public function __construct(private array $media = [], public readonly ?int $pageId = null, public readonly ?SiteContext $site = null, public readonly ?string $owner = null) {}
 
+    /**
+     * Démonstration du catalogue (/catalogue/{modèle}) : les formulaires montrent leurs champs
+     * comme sur un vrai site, mais rien n'est envoyé (aucun document ne les reçoit).
+     */
+    public static bool $demo = false;
+
     /** Document qui reçoit les formulaires de ce rendu (« page:12 », « layout:3 »), ou null dans un aperçu sans document. */
     public function formOwner(): ?string
     {
         return $this->owner ?? ($this->pageId ? 'page:'.$this->pageId : null);
+    }
+
+    /** Les formulaires s'affichent-ils ? Oui sur un document publié et en démonstration du catalogue. */
+    public function showsForms(): bool
+    {
+        return $this->formOwner() !== null || self::$demo;
+    }
+
+    /** Attributs method/action d'un formulaire ; en démonstration, l'envoi est bloqué. */
+    public function formTarget(string $route): string
+    {
+        if ($this->formOwner() === null && self::$demo) {
+            return 'method="post" action="#" onsubmit="return false" data-gp-demo';
+        }
+
+        return 'method="post" action="'.e(route($route)).'"';
     }
 
     /** Ajoute le résultat d'un autre rendu (CSS et polices), par exemple le contenu d'un article. */
