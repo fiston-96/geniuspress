@@ -5,13 +5,14 @@ namespace App\Commerce\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Client de la boutique. Solde (ce qu'il doit) = ventes validées − avoirs − règlements reçus
  * + remboursements : positif = dette, négatif = avance. Jamais dans un export de site.
  */
-#[Fillable(['name', 'phone', 'email', 'address', 'tax_id', 'credit_limit', 'note', 'is_active'])]
+#[Fillable(['name', 'phone', 'email', 'address', 'tax_id', 'credit_limit', 'price_list_id', 'note', 'is_active'])]
 class Customer extends Model
 {
     protected $table = 'shop_customers';
@@ -27,6 +28,11 @@ class Customer extends Model
 
         return $term === '' ? $query : $query->where(fn ($w) => $w->where('name', 'like', "%{$term}%")
             ->orWhere('phone', 'like', "%{$term}%")->orWhere('email', 'like', "%{$term}%"));
+    }
+
+    public function priceList(): BelongsTo
+    {
+        return $this->belongsTo(PriceList::class);
     }
 
     public function sales(): HasMany

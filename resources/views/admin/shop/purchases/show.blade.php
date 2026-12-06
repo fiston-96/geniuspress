@@ -60,6 +60,26 @@
                             <td class="px-4 py-3 text-right tabular-nums text-slate-600">{{ rtrim(rtrim(number_format((float) $line->tax_rate, 2, ',', ''), '0'), ',') }} %</td>
                             <td class="px-4 py-3 text-right tabular-nums">{{ \App\Commerce\Money::format($line->total) }}</td>
                         </tr>
+                        @php($withLots = $receiving && $line->remaining() > 0 && \App\Commerce\Lots::tracked($line->product))
+                        @php($withSerials = $receiving && $line->remaining() > 0 && \App\Commerce\Serials::tracked($line->product))
+                        @if ($withLots || $withSerials)
+                            <tr class="bg-paper/50">
+                                <td colspan="7" class="px-4 py-2">
+                                    <div class="flex flex-wrap items-start gap-3 text-sm">
+                                        @if ($withLots)
+                                            <label class="flex items-center gap-2 text-slate-600"><x-icon name="hash" class="h-4 w-4" />{{ __('Lot') }}
+                                                <input name="lots[{{ $line->id }}][number]" value="{{ old('lots.'.$line->id.'.number') }}" maxlength="60" class="w-36 rounded-lg border border-line px-2 py-1.5 text-sm"></label>
+                                            <label class="flex items-center gap-2 text-slate-600"><x-icon name="calendar-x" class="h-4 w-4" />{{ __('Péremption') }}
+                                                <input type="date" name="lots[{{ $line->id }}][expires_at]" value="{{ old('lots.'.$line->id.'.expires_at') }}" class="rounded-lg border border-line px-2 py-1.5 text-sm"></label>
+                                        @endif
+                                        @if ($withSerials)
+                                            <label class="flex min-w-64 flex-1 items-start gap-2 text-slate-600"><x-icon name="barcode" class="mt-2 h-4 w-4" />
+                                                <textarea name="serials[{{ $line->id }}]" rows="2" placeholder="{{ __('Numéros de série reçus, un par ligne (facultatif)') }}" aria-label="{{ __('Numéros de série') }}" class="w-full rounded-lg border border-line px-2 py-1.5 font-mono text-xs">{{ old('serials.'.$line->id) }}</textarea></label>
+                                        @endif
+                                    </div>
+                                </td>
+                            </tr>
+                        @endif
                     @endforeach
                 </tbody>
                 <tfoot class="border-t border-line text-sm">
@@ -82,21 +102,58 @@
         <p class="mt-4 text-xs text-slate-500">{{ __('Dernière réception le :date.', ['date' => $purchase->received_at->format('d/m/Y H:i')]) }}</p>
     @endif
 
+    {{-- Retours au fournisseur : sortie de stock et avoir sur l'achat. --}}
+    @php($returnable = $purchase->canReturn() ? $purchase->lines->filter(fn ($l) => $l->returnable() > 0) : collect())
+    @if ($purchase->returns->isNotEmpty() || ($returnable->isNotEmpty() && auth()->user()->can('shop.stock')))
+        <section class="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div class="rounded-2xl border border-line bg-white p-6 text-sm">
+                <h2 class="flex items-center gap-2 text-sm font-semibold text-night"><x-icon name="undo-2" class="h-4 w-4" />{{ __('Retours au fournisseur') }}</h2>
+                @forelse ($purchase->returns as $return)
+                    <div class="mt-3 border-t border-line pt-3 first:border-0 first:pt-0">
+                        <div class="flex justify-between gap-3"><span class="font-medium text-night">{{ $return->number }}</span><span class="tabular-nums">− {{ \App\Commerce\Money::format($return->total) }}</span></div>
+                        <p class="text-xs text-slate-500">{{ $return->created_at?->format('d/m/Y') }} · {{ $return->user?->name }}@if ($return->reason) · {{ $return->reason }}@endif</p>
+                        <ul class="mt-1 text-xs text-slate-600">@foreach ($return->lines as $rl)<li>{{ \App\Commerce\Money::quantity($rl->quantity) }} × {{ $rl->label }}</li>@endforeach</ul>
+                    </div>
+                @empty
+                    <p class="mt-2 text-slate-500">{{ __('Aucun retour pour cet achat.') }}</p>
+                @endforelse
+            </div>
+            @if ($returnable->isNotEmpty() && auth()->user()->can('shop.stock'))
+                <form method="POST" action="{{ route('admin.shop.purchases.return', $purchase) }}" class="space-y-3 rounded-2xl border border-line bg-white p-6" onsubmit="return confirm(@js(__('Rendre ces quantités au fournisseur ? Elles sortent du stock du magasin.')))">
+                    @csrf
+                    <h2 class="flex items-center gap-2 text-sm font-semibold text-night"><x-icon name="package-minus" class="h-4 w-4" />{{ __('Rendre de la marchandise') }}</h2>
+                    @foreach ($returnable as $line)
+                        <label class="flex items-center justify-between gap-3 text-sm"><span class="min-w-0 truncate">{{ $line->label }} <span class="text-xs text-slate-500">({{ __(':qty au plus', ['qty' => \App\Commerce\Money::quantity($line->returnable())]) }})</span></span>
+                            <input type="number" name="returned[{{ $line->id }}]" min="0" max="{{ $line->returnable() }}" step="any" aria-label="{{ __('Quantité rendue') }}" class="w-28 shrink-0 rounded-lg border border-line px-2 py-1.5 text-sm">
+                        </label>
+                    @endforeach
+                    <input name="reason" maxlength="255" value="{{ old('reason') }}" placeholder="{{ __('Motif (abîmé, erreur de livraison…)') }}" aria-label="{{ __('Motif') }}" class="block w-full rounded-lg border border-line px-3 py-2 text-sm">
+                    <button class="rounded-lg bg-night px-4 py-2.5 text-sm font-semibold text-white hover:bg-night/90">{{ __('Enregistrer le retour') }}</button>
+                </form>
+            @endif
+        </section>
+    @endif
+
     {{-- Paiements au fournisseur (acompte possible dès la commande). --}}
     @php($methods = \App\Commerce\Models\Payment::methodLabels())
-    @php($due = round((float) $purchase->total - (float) $purchase->paid_total, 2))
+    @php($due = $purchase->due())
     <section class="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div class="rounded-2xl border border-line bg-white p-6 text-sm">
             <h2 class="text-sm font-semibold text-night">{{ __('Paiements au fournisseur') }}</h2>
             <dl class="mt-3 space-y-1.5">
                 <div class="flex justify-between"><dt class="text-slate-500">{{ __('Total') }}</dt><dd class="tabular-nums">{{ \App\Commerce\Money::format($purchase->total) }}</dd></div>
+                @if ((float) $purchase->returned_total > 0)<div class="flex justify-between"><dt class="text-slate-500">{{ __('Retours') }}</dt><dd class="tabular-nums">− {{ \App\Commerce\Money::format($purchase->returned_total) }}</dd></div>@endif
                 <div class="flex justify-between"><dt class="text-slate-500">{{ __('Payé') }}</dt><dd class="tabular-nums">{{ \App\Commerce\Money::format($purchase->paid_total) }}</dd></div>
-                <div class="flex justify-between border-t border-line pt-1.5 font-semibold text-night"><dt>{{ __('Reste dû') }}</dt><dd class="tabular-nums">{{ \App\Commerce\Money::format(max(0, $due)) }}</dd></div>
+                @if ($due < 0)
+                    <div class="flex justify-between border-t border-line pt-1.5 font-semibold text-emerald-700"><dt>{{ __('Le fournisseur vous doit') }}</dt><dd class="tabular-nums">{{ \App\Commerce\Money::format(-$due) }}</dd></div>
+                @else
+                    <div class="flex justify-between border-t border-line pt-1.5 font-semibold text-night"><dt>{{ __('Reste dû') }}</dt><dd class="tabular-nums">{{ \App\Commerce\Money::format($due) }}</dd></div>
+                @endif
             </dl>
             @foreach ($payments as $payment)
                 <div @class(['mt-3 flex items-start justify-between gap-3', 'opacity-50 line-through' => $payment->isCancelled()])>
                     <span class="min-w-0"><span class="text-night">{{ $methods[$payment->method] ?? $payment->method }}</span><span class="block truncate text-xs text-slate-500">{{ $payment->paid_at?->format('d/m/Y') }} · {{ $payment->user?->name }}@if ($payment->reference) · {{ $payment->reference }}@endif</span></span>
-                    <span class="flex shrink-0 items-center gap-1"><span class="tabular-nums">{{ \App\Commerce\Money::format($payment->amount) }}</span>
+                    <span class="flex shrink-0 items-center gap-1"><span class="tabular-nums">@if ($payment->direction === 'in')<span class="text-emerald-700" title="{{ __('Remboursement du fournisseur') }}">+ </span>@endif{{ \App\Commerce\Money::format($payment->amount) }}</span>
                         @if (! $payment->isCancelled() && auth()->user()->can('shop.manage'))
                             <form method="POST" action="{{ route('admin.shop.payments.cancel', $payment) }}" onsubmit="return confirm(@js(__('Annuler ce règlement ? Le reste à payer sera recalculé.')))">@csrf
                                 <button class="grid h-7 w-7 place-items-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700" title="{{ __('Annuler ce règlement') }}" aria-label="{{ __('Annuler ce règlement') }}"><x-icon name="x" class="h-3.5 w-3.5" /></button>
@@ -106,6 +163,20 @@
                 </div>
             @endforeach
         </div>
+        @if ($due < 0)
+            <form method="POST" action="{{ route('admin.shop.purchases.refund', $purchase) }}" class="space-y-3 rounded-2xl border border-line bg-white p-6">
+                @csrf
+                <h2 class="flex items-center gap-2 text-sm font-semibold text-night"><x-icon name="hand-coins" class="h-4 w-4" />{{ __('Remboursement reçu du fournisseur') }}</h2>
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <input type="number" name="amount" value="{{ -$due }}" min="0.01" max="{{ -$due }}" step="0.01" required aria-label="{{ __('Montant') }}" class="min-w-0 rounded-lg border border-line px-3 py-2 text-sm">
+                    <select name="method" aria-label="{{ __('Mode de règlement') }}" class="min-w-0 rounded-lg border border-line px-3 py-2 text-sm">
+                        @foreach ($methods as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
+                    </select>
+                    <input name="reference" maxlength="80" placeholder="{{ __('Référence') }}" aria-label="{{ __('Référence') }}" class="min-w-0 rounded-lg border border-line px-3 py-2 text-sm sm:col-span-2">
+                </div>
+                <button class="rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Enregistrer le remboursement') }}</button>
+            </form>
+        @endif
         @if ($purchase->status !== \App\Commerce\Models\Purchase::CANCELLED && $due > 0)
             <form method="POST" action="{{ route('admin.shop.purchases.pay', $purchase) }}" class="space-y-3 rounded-2xl border border-line bg-white p-6">
                 @csrf

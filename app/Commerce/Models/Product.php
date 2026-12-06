@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
  * Produit (ou service, sans suivi de stock). Prix de vente par unité de base ; coût moyen
  * pondéré recalculé à chaque réception (App\Commerce\Stock). Conditionnements : packagings().
  */
-#[Fillable(['category_id', 'unit_id', 'name', 'slug', 'sku', 'barcode', 'description', 'media_id', 'sale_price', 'tax_rate', 'track_stock', 'min_stock', 'is_active', 'online'])]
+#[Fillable(['category_id', 'unit_id', 'name', 'slug', 'sku', 'barcode', 'description', 'media_id', 'sale_price', 'tax_rate', 'track_stock', 'min_stock', 'is_active', 'online', 'parent_id', 'variant_options', 'variant_values', 'track_lots', 'track_serials'])]
 class Product extends Model
 {
     use SoftDeletes;
@@ -32,6 +32,10 @@ class Product extends Model
             'track_stock' => 'boolean',
             'is_active' => 'boolean',
             'online' => 'boolean',
+            'variant_options' => 'array',
+            'variant_values' => 'array',
+            'track_lots' => 'boolean',
+            'track_serials' => 'boolean',
         ];
     }
 
@@ -53,6 +57,28 @@ class Product extends Model
         }
 
         return $slug;
+    }
+
+    /** Vendables et stockables : tout sauf les modèles à variantes. */
+    public function scopeSellable(Builder $query): Builder
+    {
+        return $query->whereNull('variant_options');
+    }
+
+    /** Modèle à variantes (« T-shirt ») : ni vendu ni stocké, ses variantes le sont. */
+    public function isModel(): bool
+    {
+        return ! empty($this->variant_options);
+    }
+
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'parent_id');
+    }
+
+    public function variants(): HasMany
+    {
+        return $this->hasMany(self::class, 'parent_id')->orderBy('id');
     }
 
     public function scopeActive(Builder $query): Builder

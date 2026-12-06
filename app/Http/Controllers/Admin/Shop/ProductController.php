@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Shop;
 
 use App\Commerce\Commerce;
+use App\Commerce\Lots;
 use App\Commerce\Models\Category;
 use App\Commerce\Models\Location;
 use App\Commerce\Models\Packaging;
@@ -10,6 +11,7 @@ use App\Commerce\Models\Product;
 use App\Commerce\Models\StockMovement;
 use App\Commerce\Models\Unit;
 use App\Commerce\Stock;
+use App\Commerce\Variants;
 use App\Http\Controllers\Controller;
 use App\Models\Media;
 use Illuminate\Http\Request;
@@ -22,17 +24,27 @@ class ProductController extends Controller
     public function index(Request $request)
     {
         $location = Commerce::locationOf($request->user());
-        $products = Product::query()->with(['category', 'unit', 'media'])
+        $term = trim((string) $request->query('q'));
+        $products = Product::query()->with(['category', 'unit', 'media'])->withCount('variants')
             ->withSum(['stocks as on_hand' => fn ($q) => $q->when($location, fn ($q2, $id) => $q2->where('location_id', $id))], 'quantity')
-            ->search($request->query('q'))
+            ->search($term)
+            // Sans recherche, les variantes sont regroupées sous leur modèle.
+            ->when($term === '', fn ($q) => $q->whereNull('parent_id'))
             ->when($request->integer('categorie'), fn ($q, $id) => $q->where('category_id', $id))
             ->when($request->query('etat') === 'inactifs', fn ($q) => $q->where('is_active', false), fn ($q) => $q->where('is_active', true))
             ->when($request->query('etat') === 'alerte', fn ($q) => $q->where('track_stock', true)->whereNotNull('min_stock')
                 ->whereRaw('(select coalesce(sum(quantity), 0) from shop_stocks where shop_stocks.product_id = shop_products.id) <= shop_products.min_stock'))
             ->orderBy('name')->paginate(30)->withQueryString();
 
+        // Modèles à variantes : stock et fourchette de prix de leurs variantes actives.
+        $models = $products->getCollection()->filter(fn (Product $p) => $p->isModel())->pluck('id');
+        $variantStats = $models->isEmpty() ? collect() : Product::query()->whereIn('parent_id', $models)->where('is_active', true)
+            ->withSum(['stocks as on_hand' => fn ($q) => $q->when($location, fn ($q2, $id) => $q2->where('location_id', $id))], 'quantity')
+            ->get()->groupBy('parent_id')->map(fn ($v) => ['stock' => (float) $v->sum('on_hand'), 'min' => (float) $v->min('sale_price'), 'max' => (float) $v->max('sale_price')]);
+
         return view('admin.shop.products.index', [
             'products' => $products,
+            'variantStats' => $variantStats,
             'categories' => Category::query()->orderBy('name')->get(),
         ]);
     }
@@ -68,9 +80,11 @@ class ProductController extends Controller
 
     public function edit(Request $request, Product $product)
     {
-        $product->load(['packagings', 'stocks.location', 'unit', 'media']);
+        $product->load(['packagings', 'stocks.location', 'unit', 'media', 'parent']);
+        $variants = $product->isModel() ? $product->variants()->with('stocks')->get() : collect();
 
         return view('admin.shop.products.form', $this->formData($product) + [
+            'variants' => $variants,
             'movements' => $request->user()->can('shop.stock') ? $product->movements()->with(['location', 'user'])->limit(15)->get() : collect(),
         ]);
     }
@@ -81,6 +95,11 @@ class ProductController extends Controller
         DB::transaction(function () use ($product, $data) {
             $product->update($data['product']);
             $this->syncPackagings($product, $data['packagings']);
+            Variants::propagate($product->fresh('variants'));
+            // Suivi par lot activé : le stock déjà là devient le lot « sans numéro ».
+            foreach ($product->isModel() ? $product->variants : [$product] as $item) {
+                Lots::reconcileProduct($item);
+            }
         });
 
         return back()->with('status', __('Produit enregistré.'));
@@ -91,6 +110,8 @@ class ProductController extends Controller
     {
         $product->update(['is_active' => false]);
         $product->delete();
+        $product->variants()->update(['is_active' => false]);
+        $product->variants()->delete();
 
         return redirect()->route('admin.shop.products.index')->with('status', __('Produit supprimé du catalogue : :name.', ['name' => $product->name]));
     }
@@ -101,17 +122,70 @@ class ProductController extends Controller
         $location = $request->integer('magasin') ?: null;
         $products = Product::query()->active()->with(['unit', 'packagings'])
             ->withSum(['stocks as on_hand' => fn ($q) => $q->when($location, fn ($q2, $id) => $q2->where('location_id', $id))], 'quantity')
+            // Les modèles à variantes ne sont proposés que là où ils ont un sens (tarifs).
+            ->when(! $request->boolean('models'), fn ($q) => $q->sellable())
             ->search($request->query('q'))->orderBy('name')->limit(20)->get();
 
         return response()->json($products->map(fn (Product $p) => [
-            'id' => $p->id, 'name' => $p->name, 'sku' => $p->sku, 'unit' => $p->unit?->symbol,
+            'id' => $p->id, 'parent_id' => $p->parent_id, 'name' => $p->name, 'sku' => $p->sku, 'unit' => $p->unit?->symbol,
             'decimals' => $p->unit?->decimals ?? 0, 'price' => (float) $p->sale_price, 'cost' => round((float) $p->cost_price, 2),
             'tax_rate' => (float) $p->tax_rate, 'track_stock' => $p->track_stock, 'stock' => round((float) $p->on_hand, 3),
+            'serials' => \App\Commerce\Serials::tracked($p),
             'packagings' => $p->packagings->map(fn (Packaging $k) => [
                 'id' => $k->id, 'name' => $k->name, 'quantity' => (float) $k->quantity, 'price' => $k->price(),
                 'purchase' => $k->is_purchase_default, 'sale' => $k->is_sale_default,
             ])->values(),
         ]));
+    }
+
+    /**
+     * Variantes d'un modèle : options (taille, couleur…) et, pour chaque variante, référence,
+     * code-barres, prix et état. Les combinaisons manquantes sont créées.
+     */
+    public function variants(Request $request, Product $product)
+    {
+        abort_unless(Commerce::feature('variants') || $product->isModel(), 404);
+        $data = $request->validate([
+            'options' => ['nullable', 'array', 'max:'.(Variants::MAX_OPTIONS + 2)],
+            'options.*.name' => ['nullable', 'string', 'max:40'],
+            'options.*.values' => ['nullable', 'string', 'max:2000'],
+            'variants' => ['nullable', 'array', 'max:'.Variants::MAX_COMBINATIONS],
+            'variants.*.sku' => ['nullable', 'string', 'max:64'],
+            'variants.*.barcode' => ['nullable', 'string', 'max:64'],
+            'variants.*.sale_price' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
+            'variants.*.is_active' => ['nullable', 'boolean'],
+        ]);
+        try {
+            $options = Variants::parseOptions($data['options'] ?? []);
+            $result = DB::transaction(function () use ($product, $data, $options) {
+                $children = $product->variants()->get()->keyBy('id');
+                foreach ($data['variants'] ?? [] as $id => $row) {
+                    $variant = $children->get((int) $id);
+                    if (! $variant) {
+                        continue;
+                    }
+                    $sku = trim((string) ($row['sku'] ?? '')) ?: null;
+                    if ($sku && Product::withTrashed()->where('sku', $sku)->whereKeyNot($variant->id)->exists()) {
+                        throw new \InvalidArgumentException(__('Référence déjà utilisée : :sku.', ['sku' => $sku]));
+                    }
+                    $variant->update([
+                        'sku' => $sku, 'barcode' => trim((string) ($row['barcode'] ?? '')) ?: null,
+                        'sale_price' => isset($row['sale_price']) && $row['sale_price'] !== '' ? round((float) $row['sale_price'], 2) : $variant->sale_price,
+                        'is_active' => ! empty($row['is_active']),
+                    ]);
+                }
+
+                return Variants::sync($product, $options);
+            });
+        } catch (\InvalidArgumentException $e) {
+            return back()->withInput()->withErrors(['options' => $e->getMessage()]);
+        }
+        $message = $result['created'] ? trans_choice(':count variante créée.|:count variantes créées.', $result['created']) : __('Variantes enregistrées.');
+        if ($result['disabled']) {
+            $message .= ' '.trans_choice(':count variante désactivée (combinaison retirée).|:count variantes désactivées (combinaisons retirées).', $result['disabled']);
+        }
+
+        return back()->with('status', $message);
     }
 
     private function formData(Product $product): array
@@ -140,6 +214,8 @@ class ProductController extends Controller
             'tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'min_stock' => ['nullable', 'numeric', 'min:0'],
             'track_stock' => ['nullable', 'boolean'],
+            'track_lots' => ['nullable', 'boolean'],
+            'track_serials' => ['nullable', 'boolean'],
             'is_active' => ['nullable', 'boolean'],
             'packagings' => ['nullable', 'array', 'max:20'],
             'packagings.*.id' => ['nullable', 'integer'],
@@ -172,7 +248,10 @@ class ProductController extends Controller
                 'min_stock' => isset($data['min_stock']) && $data['min_stock'] !== '' ? round((float) $data['min_stock'], 3) : null,
                 'track_stock' => $request->boolean('track_stock'),
                 'is_active' => $request->boolean('is_active'),
-            ],
+            ]
+            // Options désactivées : le réglage du produit est gardé tel quel.
+            + (Commerce::feature('lots') ? ['track_lots' => $request->boolean('track_lots')] : [])
+            + (Commerce::feature('serials') ? ['track_serials' => $request->boolean('track_serials')] : []),
             'packagings' => $packagings,
         ];
     }

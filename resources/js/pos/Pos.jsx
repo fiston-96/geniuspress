@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../builder/i18n';
 import { IconButton, UiIcon } from '../builder/ui';
 import { roundTo, totals, uuid } from './calc';
+import { catalogPrice, listFor, reprice } from './pricing';
 
 const METHOD_ICONS = { cash: 'banknote', mobile_money: 'smartphone', card: 'credit-card', transfer: 'landmark', cheque: 'file-text', other: 'wallet' };
 
@@ -122,6 +123,8 @@ export default function Pos({ boot }) {
     const inCart = (productId, lines = cart.lines) => lines.filter((l) => l.product.id === productId).reduce((a, l) => a + l.quantity * l.factor, 0);
 
     const addProduct = useCallback((product, packaging = null) => {
+        const key = uuid();
+        let opened = key;
         setCart((c) => {
             const factor = packaging ? packaging.quantity : 1;
             if (product.track_stock && !settings.negative_stock && inCart(product.id, c.lines) + factor > product.stock + 1e-9) {
@@ -130,16 +133,19 @@ export default function Pos({ boot }) {
             }
             const existing = c.lines.find((l) => l.product.id === product.id && (l.packaging?.id ?? null) === (packaging?.id ?? null) && !l.priceChanged);
             if (existing) {
+                opened = existing.key;
                 return { ...c, lines: c.lines.map((l) => (l === existing ? { ...l, quantity: roundTo(l.quantity + 1, 3) } : l)) };
             }
             return {
                 ...c,
                 lines: [...c.lines, {
-                    key: uuid(), product, packaging, factor, quantity: 1, unitPrice: packaging ? packaging.price : product.price,
-                    discount: 0, taxRate: product.tax_rate, priceChanged: false,
+                    key, product, packaging, factor, quantity: 1, unitPrice: packaging ? packaging.price : product.price,
+                    discount: 0, taxRate: product.tax_rate, priceChanged: false, serials: [],
                 }],
             };
         });
+        // Produit à numéro de série : la saisie s'ouvre aussitôt (lecteur ou clavier).
+        if (product.serials) setTimeout(() => setModal({ line: opened }), 0);
     }, [settings.negative_stock, money, notify]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // Lecteur de code-barres ou « Entrée » : code exact (produit ou conditionnement), sinon résultat unique.
@@ -157,6 +163,15 @@ export default function Pos({ boot }) {
         if (visible.length === 1) { addProduct(visible[0]); setQuery(''); return; }
         notify(t('Aucun produit pour « :code ».', { code }));
     };
+
+    // Tarif du client : prix des lignes recalculés quand le client ou une quantité change.
+    const priceList = listFor(boot.pricing, cart.customer);
+    useEffect(() => {
+        setCart((c) => {
+            const lines = reprice(c.lines, listFor(boot.pricing, c.customer), boot.decimals);
+            return lines === c.lines ? c : { ...c, lines };
+        });
+    }, [cart.lines, cart.customer, boot.pricing, boot.decimals]);
 
     const updateLine = (key, changes) => setCart((c) => ({ ...c, lines: c.lines.map((l) => (l.key === key ? { ...l, ...changes } : l)) }));
     const removeLine = (key) => setCart((c) => ({ ...c, lines: c.lines.filter((l) => l.key !== key) }));
@@ -179,6 +194,17 @@ export default function Pos({ boot }) {
         return gross > 0 && (row.discount / gross) * 100 > settings.max_discount + 0.001;
     });
 
+    // Encaisser : chaque produit à numéro de série a un numéro par unité.
+    const pay = () => {
+        const missing = cart.lines.find((l) => l.product.serials && (l.serials?.length ?? 0) !== Math.round(l.quantity * l.factor));
+        if (missing) {
+            notify(t('« :product » : saisissez :count numéro(s) de série.', { product: missing.product.name, count: Math.round(missing.quantity * missing.factor) }));
+            setModal({ line: missing.key });
+            return;
+        }
+        setModal('pay');
+    };
+
     const newCart = () => setCart({ id: uuid(), lines: [], customer: null, discount: 0, invoice: false, note: '' });
     const park = () => {
         if (!cart.lines.length) return;
@@ -200,22 +226,24 @@ export default function Pos({ boot }) {
             if (e.key === 'F2') { e.preventDefault(); searchRef.current?.focus(); }
             if (e.key === 'F4') { e.preventDefault(); setModal('customer'); }
             if (e.key === 'F8') { e.preventDefault(); park(); }
-            if (e.key === 'F9' && cart.lines.length) { e.preventDefault(); setModal('pay'); }
+            if (e.key === 'F9' && cart.lines.length) { e.preventDefault(); pay(); }
         };
         window.addEventListener('keydown', key);
         return () => window.removeEventListener('keydown', key);
     });
     useEffect(() => { if (!modal) searchRef.current?.focus(); }, [modal]);
 
-    const submit = async ({ payments, forceCredit }) => {
+    const submit = async ({ payments, forceCredit, changeCurrency = null }) => {
         const body = {
             uuid: cart.id, customer_id: cart.customer?.id ?? null, invoice: cart.invoice, force_credit: forceCredit,
             discount: cart.discount || 0, note: cart.note || null,
             lines: cart.lines.map((l) => ({
                 product_id: l.product.id, packaging_id: l.packaging?.id ?? null, quantity: l.quantity, discount: l.discount || 0,
                 ...(l.priceChanged ? { unit_price: l.unitPrice } : {}),
+                ...(l.product.serials ? { serials: l.serials ?? [] } : {}),
             })),
-            payments: payments.filter((p) => p.amount > 0).map((p) => ({ method: p.method, amount: p.amount, reference: p.reference || null })),
+            payments: payments.filter((p) => p.amount > 0).map((p) => ({ method: p.method, amount: p.amount, currency: p.currency || null, reference: p.reference || null })),
+            change_currency: changeCurrency,
         };
         const result = await request(urls.sale, { method: 'POST', body, csrf: boot.csrf });
         // Stock du catalogue mis à jour sans recharger.
@@ -315,6 +343,7 @@ export default function Pos({ boot }) {
                         <button type="button" onClick={() => setModal('customer')} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-line px-3 py-2 text-left text-sm hover:bg-paper" title={t('Choisir le client (F4)')}>
                             <UiIcon name={cart.customer ? 'user-check' : 'user-search'} className="h-4 w-4 shrink-0 text-slate-500" />
                             <span className="min-w-0 flex-1 truncate">{cart.customer ? cart.customer.name : t('Client de passage')}</span>
+                            {priceList && <span className="shrink-0 rounded-full bg-brand-50 px-2 py-0.5 text-xs text-brand-700" title={t('Tarif appliqué')}>{priceList.name}</span>}
                             {cart.customer?.balance > 0 && <span className="shrink-0 text-xs text-red-700">{t('doit :amount', { amount: money.format(cart.customer.balance) })}</span>}
                         </button>
                         {cart.customer && <IconButton icon="user-x" label={t('Retirer le client')} onClick={() => setCart((c) => ({ ...c, customer: null, invoice: false }))} className="h-9 w-9 text-slate-500 hover:bg-paper" />}
@@ -363,7 +392,7 @@ export default function Pos({ boot }) {
                         <div className="flex gap-2 pt-2">
                             <IconButton icon="circle-pause" label={t('Mettre en attente')} shortcut="F8" onClick={park} disabled={!cart.lines.length} className="h-12 w-12 rounded-xl border border-line text-slate-600 hover:bg-paper" />
                             <IconButton icon="trash-2" label={t('Vider le panier')} onClick={() => { if (window.confirm(t('Vider le panier ?'))) newCart(); }} disabled={!cart.lines.length} className="h-12 w-12 rounded-xl border border-line text-slate-600 hover:bg-red-50 hover:text-red-700" />
-                            <button type="button" onClick={() => setModal('pay')} disabled={!cart.lines.length || overDiscount}
+                            <button type="button" onClick={pay} disabled={!cart.lines.length || overDiscount}
                                 className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 text-base font-semibold text-white hover:bg-brand-700 disabled:opacity-40">
                                 <UiIcon name="hand-coins" className="h-5 w-5" />{t('Encaisser')} <span className="tabular-nums">{money.format(calc.total)}</span>
                             </button>
@@ -504,7 +533,10 @@ function LineModal({ line, money, manager, maxDiscount, onClose, onSave }) {
     const gross = line.quantity * (parseFloat(price) || 0);
     const d = money.round(parseFloat(discount) || 0);
     const tooHigh = !manager && gross > 0 && (d / gross) * 100 > maxDiscount + 0.001;
-    const catalog = line.packaging ? line.packaging.price : line.product.price;
+    const catalog = catalogPrice(line.product, line.packaging);
+    const [serials, setSerials] = useState((line.serials ?? []).join('\n'));
+    const serialList = [...new Set(serials.split(/[\r\n,;]+/).map((x) => x.trim()).filter(Boolean))];
+    const needed = Math.round(line.quantity * line.factor);
     return (
         <Modal title={`${line.product.name}${line.packaging ? ` — ${line.packaging.name}` : ''}`} onClose={onClose}>
             <div className="grid grid-cols-2 gap-3">
@@ -514,14 +546,20 @@ function LineModal({ line, money, manager, maxDiscount, onClose, onSave }) {
                     {!manager && <span className="mt-1 block text-xs font-normal text-slate-500">{t('Seul un gérant change un prix.')}</span>}
                 </label>
                 <label className="block text-sm font-medium">{t('Remise sur la ligne')}
-                    <input autoFocus type="number" min="0" step="0.01" value={discount} onChange={(e) => setDiscount(e.target.value)}
+                    <input autoFocus={!line.product.serials} type="number" min="0" step="0.01" value={discount} onChange={(e) => setDiscount(e.target.value)}
                         className="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-right text-base font-normal tabular-nums" />
                 </label>
             </div>
+            {line.product.serials && (
+                <label className="mt-3 block text-sm font-medium">{t('Numéros de série')} <span className={`font-normal ${serialList.length === needed ? 'text-emerald-700' : 'text-slate-500'}`}>({serialList.length} / {needed})</span>
+                    <textarea autoFocus rows={Math.min(6, Math.max(2, needed))} value={serials} onChange={(e) => setSerials(e.target.value)} placeholder={t('Un numéro par ligne (lecteur de code-barres)')}
+                        className="mt-1 block w-full rounded-lg border border-line px-3 py-2 font-mono text-sm font-normal" />
+                </label>
+            )}
             {tooHigh && <p className="mt-2 text-sm text-red-700">{t('Au plus :max % sans accord du gérant.', { max: maxDiscount })}</p>}
             <button type="button" disabled={tooHigh} onClick={() => {
                 const p = money.round(parseFloat(price) || 0);
-                onSave({ unitPrice: p, discount: d, priceChanged: Math.abs(p - catalog) >= 0.005 });
+                onSave({ unitPrice: p, discount: d, priceChanged: Math.abs(p - catalog) >= 0.005, serials: serialList });
             }} className="mt-4 w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40">{t('Appliquer')}</button>
         </Modal>
     );
@@ -529,6 +567,14 @@ function LineModal({ line, money, manager, maxDiscount, onClose, onSave }) {
 
 function PayModal({ boot, money, cart, total, onClose, onSubmit, onInvoice, onCustomer }) {
     const methods = Object.entries(boot.methods);
+    // Double devise : montant saisi dans la devise choisie, converti au taux du jour.
+    const second = boot.second;
+    const [currency, setCurrency] = useState(null); // null : devise de la boutique
+    const [changeCurrency, setChangeCurrency] = useState(null);
+    const fx = useMemo(() => second && new Intl.NumberFormat(boot.locale, { style: 'currency', currency: second.code, minimumFractionDigits: second.decimals, maximumFractionDigits: second.decimals }), [second, boot.locale]);
+    const toMain = (v, cur = currency) => (cur ? money.round(v / second.rate) : money.round(v));
+    const fromMain = (v, cur = currency) => (cur ? roundTo(v * second.rate, second.decimals) : money.round(v));
+    const show = (v, cur) => (cur ? fx.format(v || 0) : money.format(v));
     const [payments, setPayments] = useState([]);
     const [method, setMethod] = useState('cash');
     const [amount, setAmount] = useState(String(total));
@@ -538,47 +584,51 @@ function PayModal({ boot, money, cart, total, onClose, onSubmit, onInvoice, onCu
     const [error, setError] = useState(null);
     const inputRef = useRef(null);
 
-    const added = money.round(payments.reduce((a, p) => a + p.amount, 0));
+    const added = money.round(payments.reduce((a, p) => a + p.main, 0));
     const remaining = money.round(Math.max(0, total - added));
     // Le montant saisi mais pas encore ajouté compte déjà dans le reçu affiché (il est ajouté à la validation).
-    const typed = remaining > 0 ? money.round(parseFloat(amount) || 0) : 0;
+    const typed = remaining > 0 ? toMain(parseFloat(amount) || 0) : 0;
     const tendered = money.round(added + typed);
     const left = money.round(Math.max(0, total - tendered));
-    const cashIn = payments.filter((p) => p.method === 'cash').reduce((a, p) => a + p.amount, 0) + (method === 'cash' ? typed : 0);
+    const cashIn = payments.filter((p) => p.method === 'cash').reduce((a, p) => a + p.main, 0) + (method === 'cash' ? typed : 0);
     const change = money.round(Math.max(0, tendered - total));
     const tooMuch = change > cashIn + 0.004;
     const credit = left > 0.004;
 
-    useEffect(() => { setAmount(remaining > 0 ? String(remaining) : ''); }, [remaining]);
-    useEffect(() => { inputRef.current?.focus(); inputRef.current?.select(); }, [method]);
+    useEffect(() => { setAmount(remaining > 0 ? String(fromMain(remaining)) : ''); }, [remaining, currency]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => { inputRef.current?.focus(); inputRef.current?.select(); }, [method, currency]);
 
+    const entry = (value) => {
+        const v = currency ? roundTo(value || 0, second.decimals) : money.round(value || 0);
+        return { method, amount: v, currency, main: toMain(v), reference: reference.trim() };
+    };
     const add = (value = parseFloat(amount)) => {
-        const v = money.round(value || 0);
-        if (v <= 0) return;
-        setPayments((list) => [...list, { method, amount: v, reference: reference.trim() }]);
+        const p = entry(value);
+        if (p.amount <= 0) return;
+        setPayments((list) => [...list, p]);
         setReference('');
     };
-    // Billets ronds proposés pour un paiement en espèces.
+    // Billets ronds proposés pour un paiement en espèces (dans la devise saisie).
     const quick = useMemo(() => {
-        const due = remaining || total;
+        const due = fromMain(remaining || total);
         const steps = [1, 5, 10, 20, 50, 100, 500, 1000, 5000, 10000, 20000, 50000];
         const out = new Set([due]);
         steps.forEach((s) => { const v = Math.ceil(due / s) * s; if (v > due && v < due * 3 + s) out.add(v); });
         return [...out].sort((a, b) => a - b).slice(0, 5);
-    }, [remaining, total]);
+    }, [remaining, total, currency]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const validate = async () => {
         if (busy) return;
         setError(null);
         // Montant saisi mais pas encore ajouté : on l'ajoute.
         let list = payments;
-        const typed = money.round(parseFloat(amount) || 0);
-        if (typed > 0 && remaining > 0) list = [...payments, { method, amount: typed, reference: reference.trim() }];
-        const paid = list.reduce((a, p) => a + p.amount, 0);
+        const pending = entry(parseFloat(amount));
+        if (pending.amount > 0 && remaining > 0) list = [...payments, pending];
+        const paid = list.reduce((a, p) => a + p.main, 0);
         if (paid + 0.004 < total && !cart.customer) { setPayments(list); setError(t('Une vente non réglée en totalité demande un client (vente à crédit).')); return; }
         setBusy(true);
         try {
-            await onSubmit({ payments: list, forceCredit });
+            await onSubmit({ payments: list, forceCredit, changeCurrency: change > 0 ? changeCurrency : null });
         } catch (e) {
             setPayments(list);
             setError(e.status ? e.message : t('Connexion impossible : la vente n’est pas enregistrée. Réessayez, elle ne sera pas comptée deux fois.'));
@@ -598,6 +648,15 @@ function PayModal({ boot, money, cart, total, onClose, onSubmit, onInvoice, onCu
                             </button>
                         ))}
                     </div>
+                    {second && (
+                        <div className="flex gap-1 rounded-xl bg-paper p-1 text-sm font-medium" role="group" aria-label={t('Devise reçue')}>
+                            {[null, second.code].map((c) => (
+                                <button key={c ?? 'main'} type="button" onClick={() => setCurrency(c)} aria-pressed={currency === c}
+                                    className={`flex-1 rounded-lg px-3 py-1.5 ${currency === c ? 'bg-white text-night shadow-sm' : 'text-slate-500'}`}>{c ?? boot.currency}</button>
+                            ))}
+                        </div>
+                    )}
+                    {currency && <p className="text-xs text-slate-500">{t('Taux : 1 :main = :rate :foreign', { main: boot.currency, rate: second.rate, foreign: second.code })} · {t('À payer')} : {show(fromMain(remaining), currency)}</p>}
                     <div className="flex gap-2">
                         <input ref={inputRef} type="number" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={t('Montant reçu')}
                             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (remaining > 0 && parseFloat(amount) > 0) add(); else validate(); } }}
@@ -606,7 +665,7 @@ function PayModal({ boot, money, cart, total, onClose, onSubmit, onInvoice, onCu
                     </div>
                     {method === 'cash' ? (
                         <div className="flex flex-wrap gap-2">
-                            {quick.map((v) => <button key={v} type="button" onClick={() => add(v)} className="rounded-lg bg-paper px-3 py-2 text-sm font-medium tabular-nums hover:bg-line">{money.format(v)}</button>)}
+                            {quick.map((v) => <button key={v} type="button" onClick={() => add(v)} className="rounded-lg bg-paper px-3 py-2 text-sm font-medium tabular-nums hover:bg-line">{show(v, currency)}</button>)}
                         </div>
                     ) : (
                         <input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={80} placeholder={t('Référence (n° de transaction…)')} aria-label={t('Référence')}
@@ -617,7 +676,7 @@ function PayModal({ boot, money, cart, total, onClose, onSubmit, onInvoice, onCu
                             {payments.map((p, i) => (
                                 <li key={i} className="flex items-center justify-between gap-2 px-3 py-2">
                                     <span>{boot.methods[p.method]}{p.reference ? ` · ${p.reference}` : ''}</span>
-                                    <span className="flex items-center gap-1"><span className="tabular-nums">{money.format(p.amount)}</span>
+                                    <span className="flex items-center gap-1"><span className="tabular-nums">{show(p.amount, p.currency)}</span>
                                         <IconButton icon="x" label={t('Retirer')} onClick={() => setPayments((l) => l.filter((_, j) => j !== i))} className="h-7 w-7 text-slate-400 hover:text-red-700" /></span>
                                 </li>
                             ))}
@@ -629,7 +688,15 @@ function PayModal({ boot, money, cart, total, onClose, onSubmit, onInvoice, onCu
                     <div className="flex justify-between text-sm"><span>{t('Reçu')}</span><span className="tabular-nums">{money.format(tendered)}</span></div>
                     {credit
                         ? <div className="flex justify-between text-lg font-semibold text-red-700"><span>{t('Reste')}</span><span className="tabular-nums">{money.format(left)}</span></div>
-                        : <div className="flex justify-between text-2xl font-semibold text-emerald-700"><span>{t('Rendu')}</span><span className="tabular-nums">{money.format(change)}</span></div>}
+                        : <div className="flex justify-between text-2xl font-semibold text-emerald-700"><span>{t('Rendu')}</span><span className="tabular-nums">{show(fromMain(change, changeCurrency), changeCurrency)}</span></div>}
+                    {second && change > 0 && (
+                        <div className="flex gap-1 rounded-lg bg-white p-1 text-xs font-medium" role="group" aria-label={t('Devise de la monnaie rendue')}>
+                            {[null, second.code].map((c) => (
+                                <button key={c ?? 'main'} type="button" onClick={() => setChangeCurrency(c)} aria-pressed={changeCurrency === c}
+                                    className={`flex-1 rounded-md px-2 py-1 ${changeCurrency === c ? 'bg-brand-600 text-white' : 'text-slate-500'}`}>{t('Rendre en :currency', { currency: c ?? boot.currency })}</button>
+                            ))}
+                        </div>
+                    )}
                     {tooMuch && <p className="text-xs text-red-700">{t('Le montant reçu dépasse le total : seule une partie en espèces peut être rendue.')}</p>}
                     <div className="space-y-2 border-t border-line pt-3 text-sm">
                         <button type="button" onClick={onCustomer} className="flex w-full items-center gap-2 text-left hover:underline">
@@ -662,7 +729,9 @@ function ReceiptModal({ money, receipt, onPrint, onClose }) {
                 <UiIcon name="circle-check" className="mx-auto h-12 w-12 text-emerald-600" />
                 <p className="mt-2 text-sm text-slate-500">{receipt.number}</p>
                 <p className="text-3xl font-semibold tabular-nums">{money.format(receipt.total)}</p>
-                {receipt.change > 0 && <p className="mt-3 text-xl font-semibold text-emerald-700">{t('Rendu')} : {money.format(receipt.change)}</p>}
+                {receipt.change > 0 && <p className="mt-3 text-xl font-semibold text-emerald-700">{t('Rendu')} : {receipt.change_currency && receipt.change_currency !== receipt.currency
+                    ? new Intl.NumberFormat(undefined, { style: 'currency', currency: receipt.change_currency }).format(receipt.change_out)
+                    : money.format(receipt.change)}</p>}
                 {receipt.due > 0 && <p className="mt-3 text-base font-medium text-red-700">{t('Reste dû par le client')} : {money.format(receipt.due)}</p>}
             </div>
             <div className="mt-6 flex gap-2">

@@ -63,6 +63,32 @@
             </label>
         </section>
 
+        <section class="grid grid-cols-1 gap-4 rounded-2xl border border-line bg-white p-6 sm:grid-cols-2">
+            <div class="sm:col-span-2">
+                <h2 class="text-sm font-semibold text-night">{{ __('Options') }}</h2>
+                <p class="mt-1 text-xs text-slate-500">{{ __('Activez seulement ce dont votre commerce a besoin : une option inactive n’ajoute aucun champ ni écran. Vos données sont gardées si vous la désactivez.') }}</p>
+            </div>
+            @php($features = old('shop_features', $settings['shop_features'] ?? []))
+            @foreach (\App\Commerce\Commerce::featureLabels() as $key => [$label, $help])
+                <label class="flex items-start gap-2 text-sm sm:col-span-2">
+                    <input type="checkbox" name="shop_features[]" value="{{ $key }}" @checked(in_array($key, (array) $features, true)) class="mt-0.5">
+                    <span><span class="font-medium text-night">{{ $label }}</span><br><span class="text-xs text-slate-500">{{ $help }}</span></span>
+                </label>
+            @endforeach
+            <label class="block min-w-0 text-sm font-medium text-night">{{ __('Seconde devise') }}
+                <select name="shop_second_currency" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
+                    <option value="">—</option>
+                    @foreach ($currencies as $code)<option value="{{ $code }}" @selected(old('shop_second_currency', $settings['shop_second_currency'] ?? '') === $code)>{{ $code }}</option>@endforeach
+                </select>
+            </label>
+            <label class="block min-w-0 text-sm font-medium text-night">{{ __('Taux du jour (seconde devise pour 1 :currency)', ['currency' => \App\Commerce\Commerce::currency()]) }}
+                <input type="number" name="shop_exchange_rate" value="{{ old('shop_exchange_rate', $settings['shop_exchange_rate'] ?? '') }}" min="0" step="any" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
+            </label>
+            <label class="block min-w-0 text-sm font-medium text-night">{{ __('Alerte avant péremption (jours)') }}
+                <input type="number" name="shop_expiry_days" value="{{ old('shop_expiry_days', $settings['shop_expiry_days'] ?? 30) }}" min="1" max="365" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
+            </label>
+        </section>
+
         @if (auth()->user()->isAdmin())
             <label class="flex items-start gap-3 rounded-2xl border border-line bg-white p-6 text-sm">
                 <input type="hidden" name="commerce_enabled" value="0">

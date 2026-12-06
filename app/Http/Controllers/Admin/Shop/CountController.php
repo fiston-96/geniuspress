@@ -46,7 +46,7 @@ class CountController extends Controller
         $count = DB::transaction(function () use ($data, $request) {
             $count = StockCount::create(['number' => Sequence::next('count'), 'location_id' => $data['location_id'], 'note' => $data['note'] ?? null, 'user_id' => $request->user()->id]);
             $stock = StockRow::query()->where('location_id', $data['location_id'])->pluck('quantity', 'product_id');
-            Product::query()->active()->where('track_stock', true)
+            Product::query()->active()->sellable()->where('track_stock', true)
                 ->when($data['category_id'] ?? null, fn ($q, $id) => $q->where('category_id', $id))
                 ->orderBy('name')->pluck('id')
                 ->each(fn ($id) => $count->lines()->create(['product_id' => $id, 'expected' => (float) ($stock[$id] ?? 0)]));

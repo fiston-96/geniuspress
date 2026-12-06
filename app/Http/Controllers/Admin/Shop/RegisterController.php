@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin\Shop;
 
 use App\Commerce\Commerce;
-use App\Commerce\Models\Location;
 use App\Commerce\Models\Payment;
 use App\Commerce\Models\Register;
 use App\Commerce\Models\RegisterSession;
@@ -78,10 +77,11 @@ class RegisterController extends Controller
         abort_unless($session->user_id === $user->id || $user->can('shop.manage'), 403);
         $data = $request->validate([
             'counted_cash' => ['required', 'numeric', 'min:0', 'max:9999999999'],
+            'counted_foreign' => [$session->foreign_currency ? 'required' : 'nullable', 'numeric', 'min:0', 'max:999999999999'],
             'note' => ['nullable', 'string', 'max:500'],
         ], [], ['counted_cash' => __('espèces comptées')]);
         try {
-            $session = Registers::close($session, (float) $data['counted_cash'], $user, trim((string) ($data['note'] ?? '')) ?: null);
+            $session = Registers::close($session, (float) $data['counted_cash'], $user, trim((string) ($data['note'] ?? '')) ?: null, isset($data['counted_foreign']) ? (float) $data['counted_foreign'] : null);
         } catch (SaleException $e) {
             return back()->withErrors(['counted_cash' => $e->getMessage()]);
         }

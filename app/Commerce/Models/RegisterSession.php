@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Session de caisse : ouverture avec un fond, clôture avec le montant compté et l'écart. */
-#[Fillable(['register_id', 'user_id', 'opened_at', 'opening_cash', 'closed_at', 'closed_by', 'expected_cash', 'counted_cash', 'difference', 'note'])]
+#[Fillable(['register_id', 'user_id', 'opened_at', 'opening_cash', 'closed_at', 'closed_by', 'expected_cash', 'counted_cash', 'difference', 'note', 'foreign_currency', 'opening_foreign', 'expected_foreign', 'counted_foreign', 'difference_foreign'])]
 class RegisterSession extends Model
 {
     protected $table = 'shop_register_sessions';

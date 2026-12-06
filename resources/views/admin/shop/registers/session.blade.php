@@ -60,6 +60,11 @@
                     <label class="block text-sm font-medium text-night">{{ __('Espèces comptées') }}
                         <input type="number" name="counted_cash" min="0" step="0.01" required class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
                     </label>
+                    @if ($session->foreign_currency)
+                        <label class="block text-sm font-medium text-night">{{ __('Espèces comptées en :currency', ['currency' => $session->foreign_currency]) }}
+                            <input type="number" name="counted_foreign" min="0" step="0.01" required class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
+                        </label>
+                    @endif
                     <label class="block text-sm font-medium text-night">{{ __('Note') }}
                         <input name="note" maxlength="500" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
                     </label>
@@ -71,6 +76,11 @@
                         <div class="flex justify-between"><dt class="text-slate-500">{{ __('Espèces attendues') }}</dt><dd class="tabular-nums">{{ \App\Commerce\Money::format($session->expected_cash) }}</dd></div>
                         <div class="flex justify-between"><dt class="text-slate-500">{{ __('Espèces comptées') }}</dt><dd class="tabular-nums">{{ \App\Commerce\Money::format($session->counted_cash) }}</dd></div>
                         <div class="flex justify-between border-t border-line pt-1.5 font-semibold"><dt>{{ __('Écart') }}</dt><dd @class(['tabular-nums', 'text-red-700' => (float) $session->difference < 0])>{{ \App\Commerce\Money::format($session->difference) }}</dd></div>
+                        @if ($session->foreign_currency)
+                            <div class="flex justify-between pt-3"><dt class="text-slate-500">{{ __('Attendu en :currency', ['currency' => $session->foreign_currency]) }}</dt><dd class="tabular-nums">{{ \App\Commerce\Money::format($session->expected_foreign, $session->foreign_currency) }}</dd></div>
+                            <div class="flex justify-between"><dt class="text-slate-500">{{ __('Compté en :currency', ['currency' => $session->foreign_currency]) }}</dt><dd class="tabular-nums">{{ \App\Commerce\Money::format($session->counted_foreign, $session->foreign_currency) }}</dd></div>
+                            <div class="flex justify-between border-t border-line pt-1.5 font-semibold"><dt>{{ __('Écart en :currency', ['currency' => $session->foreign_currency]) }}</dt><dd @class(['tabular-nums', 'text-red-700' => (float) $session->difference_foreign < 0])>{{ \App\Commerce\Money::format($session->difference_foreign, $session->foreign_currency) }}</dd></div>
+                        @endif
                     </dl>
                     @if ($session->note)<p class="mt-3 text-slate-600">{{ $session->note }}</p>@endif
                 </section>

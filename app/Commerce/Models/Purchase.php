@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Achat fournisseur : brouillon → commandé → reçu (en partie ou en totalité) ; ou annulé. */
-#[Fillable(['number', 'supplier_id', 'location_id', 'status', 'ordered_at', 'expected_at', 'subtotal', 'tax_total', 'total', 'paid_total', 'supplier_reference', 'note', 'user_id', 'received_at'])]
+#[Fillable(['number', 'supplier_id', 'location_id', 'status', 'ordered_at', 'expected_at', 'subtotal', 'tax_total', 'total', 'paid_total', 'returned_total', 'supplier_reference', 'note', 'user_id', 'received_at'])]
 class Purchase extends Model
 {
     public const DRAFT = 'draft';
@@ -25,7 +25,7 @@ class Purchase extends Model
     {
         return [
             'ordered_at' => 'date', 'expected_at' => 'date', 'received_at' => 'datetime',
-            'subtotal' => 'decimal:2', 'tax_total' => 'decimal:2', 'total' => 'decimal:2', 'paid_total' => 'decimal:2',
+            'subtotal' => 'decimal:2', 'tax_total' => 'decimal:2', 'total' => 'decimal:2', 'paid_total' => 'decimal:2', 'returned_total' => 'decimal:2',
         ];
     }
 
@@ -46,6 +46,23 @@ class Purchase extends Model
     public function canReceive(): bool
     {
         return in_array($this->status, [self::DRAFT, self::ORDERED, self::PARTIAL], true);
+    }
+
+    /** Reste dû au fournisseur (négatif : il nous doit un remboursement, après un retour déjà payé). */
+    public function due(): float
+    {
+        return round((float) $this->total - (float) $this->returned_total - (float) $this->paid_total, 2);
+    }
+
+    /** Retour possible : quelque chose a été reçu et n'a pas encore été rendu. */
+    public function canReturn(): bool
+    {
+        return in_array($this->status, [self::PARTIAL, self::RECEIVED], true);
+    }
+
+    public function returns(): HasMany
+    {
+        return $this->hasMany(SupplierReturn::class)->orderBy('id');
     }
 
     public function supplier(): BelongsTo

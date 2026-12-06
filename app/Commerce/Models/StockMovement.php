@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Mouvement de stock (journal immuable) : quantité signée, stock après, document d'origine. */
-#[Fillable(['product_id', 'location_id', 'type', 'quantity', 'balance', 'unit_cost', 'source_type', 'source_id', 'user_id', 'note'])]
+#[Fillable(['product_id', 'location_id', 'lot_id', 'type', 'quantity', 'balance', 'unit_cost', 'source_type', 'source_id', 'user_id', 'note'])]
 class StockMovement extends Model
 {
     public const INITIAL = 'initial';
@@ -19,7 +19,9 @@ class StockMovement extends Model
     public const TRANSFER_OUT = 'transfer_out';
     public const TRANSFER_IN = 'transfer_in';
     public const LOSS = 'loss';
-    public const TYPES = [self::INITIAL, self::PURCHASE, self::SALE, self::RETURN, self::ADJUSTMENT, self::TRANSFER_OUT, self::TRANSFER_IN, self::LOSS];
+
+    public const SUPPLIER_RETURN = 'supplier_return';
+    public const TYPES = [self::INITIAL, self::PURCHASE, self::SALE, self::RETURN, self::ADJUSTMENT, self::TRANSFER_OUT, self::TRANSFER_IN, self::LOSS, self::SUPPLIER_RETURN];
 
     public const UPDATED_AT = null;
 
@@ -36,6 +38,7 @@ class StockMovement extends Model
             self::INITIAL => __('Stock initial'), self::PURCHASE => __('Réception d’achat'), self::SALE => __('Vente'),
             self::RETURN => __('Retour'), self::ADJUSTMENT => __('Ajustement'), self::TRANSFER_OUT => __('Transfert sortant'),
             self::TRANSFER_IN => __('Transfert entrant'), self::LOSS => __('Perte ou casse'),
+            self::SUPPLIER_RETURN => __('Retour fournisseur'),
         ];
     }
 

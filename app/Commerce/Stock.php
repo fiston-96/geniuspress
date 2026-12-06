@@ -3,6 +3,7 @@
 namespace App\Commerce;
 
 use App\Commerce\Models\Location;
+use App\Commerce\Models\Lot;
 use App\Commerce\Models\Product;
 use App\Commerce\Models\Purchase;
 use App\Commerce\Models\Stock as StockRow;
@@ -21,27 +22,52 @@ final class Stock
 {
     /**
      * Ajoute (quantité positive) ou retire (négative) du stock. Un produit sans suivi de stock
-     * (service) n'est pas mouvementé. Retour : le mouvement, ou null.
+     * (service) n'est pas mouvementé. Retour : le (premier) mouvement, ou null.
+     *
+     * Lots (option « lots », produit suivi par lot) : $lot = ['number' => …, 'expires_at' => …]
+     * pour une entrée, ou ['ids' => [lots à prendre d'abord]] ; sinon une entrée va au lot sans
+     * numéro et une sortie prend les lots qui périment le plus tôt (FEFO), un mouvement par lot.
      */
-    public static function move(Product $product, int $locationId, float $quantity, string $type, ?Model $source = null, ?float $unitCost = null, ?string $note = null, ?int $userId = null): ?StockMovement
+    public static function move(Product $product, int $locationId, float $quantity, string $type, ?Model $source = null, ?float $unitCost = null, ?string $note = null, ?int $userId = null, ?array $lot = null): ?StockMovement
+    {
+        return self::moveAll($product, $locationId, $quantity, $type, $source, $unitCost, $note, $userId, $lot)[0] ?? null;
+    }
+
+    /** Comme move(), avec tous les mouvements écrits (un par lot touché). */
+    public static function moveAll(Product $product, int $locationId, float $quantity, string $type, ?Model $source = null, ?float $unitCost = null, ?string $note = null, ?int $userId = null, ?array $lot = null): array
     {
         $quantity = round($quantity, 3);
+        if ($product->isModel()) {
+            throw new StockException(__('« :name » a des variantes : le stock se gère par variante.', ['name' => $product->name]));
+        }
         if (! $product->track_stock || $quantity == 0.0) {
-            return null;
+            return [];
         }
 
-        return DB::transaction(function () use ($product, $locationId, $quantity, $type, $source, $unitCost, $note, $userId) {
+        return DB::transaction(function () use ($product, $locationId, $quantity, $type, $source, $unitCost, $note, $userId, $lot) {
             $row = StockRow::query()->where(['product_id' => $product->id, 'location_id' => $locationId])->lockForUpdate()->first()
                 ?? StockRow::create(['product_id' => $product->id, 'location_id' => $locationId, 'quantity' => 0]);
-            $balance = round((float) $row->quantity + $quantity, 3);
-            $row->update(['quantity' => $balance]);
+            $before = (float) $row->quantity;
+            $row->update(['quantity' => round($before + $quantity, 3)]);
+            $write = function (float $qty, ?int $lotId, float $balance) use ($product, $locationId, $type, $source, $unitCost, $note, $userId) {
+                return StockMovement::create([
+                    'product_id' => $product->id, 'location_id' => $locationId, 'lot_id' => $lotId, 'type' => $type,
+                    'quantity' => $qty, 'balance' => $balance, 'unit_cost' => $unitCost ?? (float) $product->cost_price,
+                    'source_type' => $source ? self::sourceType($source) : null, 'source_id' => $source?->getKey(),
+                    'user_id' => $userId ?? auth()->id(), 'note' => $note,
+                ]);
+            };
+            if (! Lots::tracked($product)) {
+                return [$write($quantity, null, round($before + $quantity, 3))];
+            }
+            $movements = [];
+            $balance = $before;
+            foreach (Lots::split($product, $locationId, $quantity, $before, $lot) as [$lotId, $qty]) {
+                $balance = round($balance + $qty, 3);
+                $movements[] = $write($qty, $lotId, $balance);
+            }
 
-            return StockMovement::create([
-                'product_id' => $product->id, 'location_id' => $locationId, 'type' => $type,
-                'quantity' => $quantity, 'balance' => $balance, 'unit_cost' => $unitCost ?? (float) $product->cost_price,
-                'source_type' => $source ? self::sourceType($source) : null, 'source_id' => $source?->getKey(),
-                'user_id' => $userId ?? auth()->id(), 'note' => $note,
-            ]);
+            return $movements;
         });
     }
 
@@ -60,13 +86,15 @@ final class Stock
      * unités de base, coût moyen pondéré du produit recalculé, statut de l'achat mis à jour.
      *
      * @param  array<int, float>  $received  identifiant de ligne → quantité reçue maintenant
+     * @param  array<int, array{number?: ?string, expires_at?: ?string}>  $lots  ligne → lot reçu
+     * @param  array<int, array<int, string>>  $serials  ligne → numéros de série reçus
      */
-    public static function receive(Purchase $purchase, array $received): void
+    public static function receive(Purchase $purchase, array $received, array $lots = [], array $serials = []): void
     {
         if (! $purchase->canReceive()) {
             throw new StockException(__('Cet achat ne peut plus être réceptionné.'));
         }
-        DB::transaction(function () use ($purchase, $received) {
+        DB::transaction(function () use ($purchase, $received, $lots, $serials) {
             $any = false;
             foreach ($purchase->lines()->lockForUpdate()->get() as $line) {
                 $qty = round(min((float) ($received[$line->id] ?? 0), $line->remaining()), 3);
@@ -83,7 +111,8 @@ final class Stock
                     $total = $onHand + $base;
                     $product->cost_price = $total > 0 ? round(($onHand * (float) $product->cost_price + $base * $unitCost) / $total, 4) : $unitCost;
                     $product->saveQuietly();
-                    self::move($product, $purchase->location_id, $base, StockMovement::PURCHASE, $purchase, $unitCost);
+                    self::move($product, $purchase->location_id, $base, StockMovement::PURCHASE, $purchase, $unitCost, null, null, $lots[$line->id] ?? null);
+                    Serials::receive($product, $purchase, $serials[$line->id] ?? [], $base);
                 }
                 $line->update(['received_quantity' => round((float) $line->received_quantity + $qty, 3)]);
             }
@@ -107,8 +136,13 @@ final class Stock
                 if ($line->product->track_stock && $available < (float) $line->quantity) {
                     throw new StockException(__('Stock insuffisant pour « :product » : :available disponible(s).', ['product' => $line->product->name, 'available' => Money::quantity($available)]));
                 }
-                self::move($line->product, $transfer->from_location_id, -(float) $line->quantity, StockMovement::TRANSFER_OUT, $transfer);
-                self::move($line->product, $transfer->to_location_id, (float) $line->quantity, StockMovement::TRANSFER_IN, $transfer);
+                // Chaque lot sorti entre sous le même numéro et la même date dans le magasin d'arrivée.
+                foreach (self::moveAll($line->product, $transfer->from_location_id, -(float) $line->quantity, StockMovement::TRANSFER_OUT, $transfer) as $out) {
+                    $from = $out->lot_id ? Lot::query()->find($out->lot_id) : null;
+                    self::move($line->product, $transfer->to_location_id, -(float) $out->quantity, StockMovement::TRANSFER_IN, $transfer, null, null, null,
+                        $from ? ['number' => $from->number, 'expires_at' => $from->expires_at?->toDateString()] : null);
+                }
+                Serials::transfer($line->product, $transfer->from_location_id, $transfer->to_location_id, (int) round((float) $line->quantity));
             }
             $transfer->update(['status' => Transfer::DONE, 'done_at' => now()]);
         });
@@ -151,6 +185,25 @@ final class Stock
                 $issues[] = ['product_id' => $row->product_id, 'location_id' => $row->location_id, 'stock' => (float) $row->quantity, 'journal' => $expected];
             }
         }
+        // Lots : leur somme égale le stock du magasin, et chaque lot égale ses mouvements.
+        if (Commerce::feature('lots')) {
+            $tracked = Product::query()->where('track_lots', true)->pluck('id');
+            $lotSums = Lot::query()->whereIn('product_id', $tracked)->selectRaw('product_id, location_id, SUM(quantity) as total')->groupBy('product_id', 'location_id')->get()
+                ->keyBy(fn ($r) => $r->product_id.'-'.$r->location_id);
+            foreach (StockRow::query()->whereIn('product_id', $tracked)->get() as $row) {
+                $lots = round((float) ($lotSums[$row->product_id.'-'.$row->location_id]->total ?? 0), 3);
+                if ($lotSums->has($row->product_id.'-'.$row->location_id) && abs($lots - (float) $row->quantity) > 0.0005) {
+                    $issues[] = ['product_id' => $row->product_id, 'location_id' => $row->location_id, 'stock' => (float) $row->quantity, 'lots' => $lots];
+                }
+            }
+            $byLot = StockMovement::query()->whereNotNull('lot_id')->selectRaw('lot_id, SUM(quantity) as total')->groupBy('lot_id')->pluck('total', 'lot_id');
+            foreach (Lot::query()->whereIn('id', $byLot->keys())->get() as $lot) {
+                // Le lot sans numéro reçoit aussi le stock d'avant l'activation (sans mouvement) : seul un lot numéroté est contrôlé.
+                if ($lot->number !== null && abs(round((float) $byLot[$lot->id], 3) - (float) $lot->quantity) > 0.0005) {
+                    $issues[] = ['product_id' => $lot->product_id, 'location_id' => $lot->location_id, 'lot_id' => $lot->id, 'stock' => (float) $lot->quantity, 'journal' => round((float) $byLot[$lot->id], 3)];
+                }
+            }
+        }
 
         return $issues;
     }
@@ -163,6 +216,7 @@ final class Stock
             $source instanceof StockCount => 'count',
             $source instanceof Location => 'location',
             $source instanceof Models\Sale => 'sale',
+            $source instanceof Models\SupplierReturn => 'supplier_return',
             default => class_basename($source),
         };
     }

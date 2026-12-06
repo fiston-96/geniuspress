@@ -18,9 +18,10 @@ use Illuminate\Support\Facades\DB;
  */
 final class Payments
 {
-    public static function forSale(Sale $sale, float $amount, string $method, User $user, ?RegisterSession $session = null, ?string $reference = null, ?string $note = null, $paidAt = null): Payment
+    /** $extra : seconde devise (currency, foreign_amount, rate) et effets sur le tiroir (cash_main, cash_foreign). */
+    public static function forSale(Sale $sale, float $amount, string $method, User $user, ?RegisterSession $session = null, ?string $reference = null, ?string $note = null, $paidAt = null, array $extra = []): Payment
     {
-        return DB::transaction(function () use ($sale, $amount, $method, $user, $session, $reference, $note, $paidAt) {
+        return DB::transaction(function () use ($sale, $amount, $method, $user, $session, $reference, $note, $paidAt, $extra) {
             $sale = Sale::query()->lockForUpdate()->findOrFail($sale->id);
             self::check($amount, $method);
             if (! $sale->isSale()) {
@@ -33,7 +34,7 @@ final class Payments
             $payment = Payment::create([
                 'direction' => Payment::IN, 'method' => $method, 'amount' => $amount, 'sale_id' => $sale->id, 'customer_id' => $sale->customer_id,
                 'register_session_id' => $session?->id, 'user_id' => $user->id, 'reference' => $reference, 'note' => $note, 'paid_at' => $paidAt ?? now(),
-            ]);
+            ] + array_intersect_key($extra, array_flip(['currency', 'foreign_amount', 'rate', 'cash_main', 'cash_foreign'])));
             $sale->update(['paid_total' => Money::round((float) $sale->paid_total + $amount)]);
 
             return $payment;
@@ -119,7 +120,7 @@ final class Payments
             if ($purchase->status === Purchase::CANCELLED) {
                 throw new SaleException(__('Un achat annulé ne se règle pas.'));
             }
-            $due = Money::round((float) $purchase->total - (float) $purchase->paid_total);
+            $due = Money::round($purchase->due());
             $amount = Money::round($amount);
             if ($amount > $due + 0.004) {
                 throw new SaleException(__('Le règlement (:amount) dépasse le reste à payer (:due).', ['amount' => Money::format($amount), 'due' => Money::format($due)]));
@@ -129,6 +130,31 @@ final class Payments
                 'user_id' => $user->id, 'reference' => $reference, 'note' => $note, 'paid_at' => now(),
             ]);
             $purchase->update(['paid_total' => Money::round((float) $purchase->paid_total + $amount)]);
+
+            return $payment;
+        });
+    }
+
+    /**
+     * Remboursement reçu d'un fournisseur (entrée d'argent) : après un retour sur un achat déjà
+     * payé, dans la limite de ce qu'il nous doit.
+     */
+    public static function fromSupplier(Purchase $purchase, float $amount, string $method, User $user, ?string $reference = null): Payment
+    {
+        self::check($amount, $method);
+
+        return DB::transaction(function () use ($purchase, $amount, $method, $user, $reference) {
+            $purchase = Purchase::query()->lockForUpdate()->findOrFail($purchase->id);
+            $owed = Money::round(-$purchase->due());
+            $amount = Money::round($amount);
+            if ($amount > $owed + 0.004) {
+                throw new SaleException(__('Le remboursement (:amount) dépasse ce que le fournisseur doit (:due).', ['amount' => Money::format($amount), 'due' => Money::format(max(0, $owed))]));
+            }
+            $payment = Payment::create([
+                'direction' => Payment::IN, 'method' => $method, 'amount' => $amount, 'purchase_id' => $purchase->id, 'supplier_id' => $purchase->supplier_id,
+                'user_id' => $user->id, 'reference' => $reference, 'note' => __('Remboursement du fournisseur'), 'paid_at' => now(),
+            ]);
+            $purchase->update(['paid_total' => Money::round((float) $purchase->paid_total - $amount)]);
 
             return $payment;
         });
@@ -152,7 +178,9 @@ final class Payments
             }
             if ($payment->purchase_id) {
                 $purchase = Purchase::query()->lockForUpdate()->find($payment->purchase_id);
-                $purchase?->update(['paid_total' => max(0, Money::round((float) $purchase->paid_total - (float) $payment->amount))]);
+                // Paiement au fournisseur (sortie) : le payé diminue ; remboursement reçu (entrée) : il remonte.
+                $sign = $payment->direction === Payment::IN ? 1 : -1;
+                $purchase?->update(['paid_total' => max(0, Money::round((float) $purchase->paid_total + $sign * (float) $payment->amount))]);
             }
             ShopLog::record('payment.cancelled', $payment, ['amount' => (float) $payment->amount, 'method' => $payment->method, 'sale_id' => $payment->sale_id, 'purchase_id' => $payment->purchase_id]);
         });

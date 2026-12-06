@@ -16,9 +16,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class Registers
 {
-    public static function open(Register $register, User $user, float $openingCash): RegisterSession
+    public static function open(Register $register, User $user, float $openingCash, float $openingForeign = 0): RegisterSession
     {
-        return DB::transaction(function () use ($register, $user, $openingCash) {
+        return DB::transaction(function () use ($register, $user, $openingCash, $openingForeign) {
             $register = Register::query()->lockForUpdate()->findOrFail($register->id);
             if (! $register->is_active) {
                 throw new SaleException(__('Cette caisse est désactivée.'));
@@ -27,8 +27,12 @@ final class Registers
                 throw new SaleException(__('Cette caisse est déjà ouverte.'));
             }
 
+            // Double devise : le tiroir est compté dans chaque devise, de l'ouverture à la clôture.
+            $second = Commerce::secondCurrency();
+
             return RegisterSession::create([
                 'register_id' => $register->id, 'user_id' => $user->id, 'opened_at' => now(), 'opening_cash' => Money::round(max(0, $openingCash)),
+                'foreign_currency' => $second, 'opening_foreign' => $second ? Money::round(max(0, $openingForeign), $second) : null,
             ]);
         });
     }
@@ -50,9 +54,20 @@ final class Registers
     public static function expectedCash(RegisterSession $session): float
     {
         $cash = Payment::query()->where('register_session_id', $session->id)->where('method', Payment::CASH)->whereNull('cancelled_at')
-            ->selectRaw("COALESCE(SUM(CASE WHEN direction = 'out' THEN -amount ELSE amount END), 0) as v")->value('v');
+            ->selectRaw("COALESCE(SUM(CASE WHEN direction = 'out' THEN -amount ELSE COALESCE(cash_main, amount) END), 0) as v")->value('v');
 
         return Money::round((float) $session->opening_cash + (float) $cash);
+    }
+
+    /** Espèces attendues dans la seconde devise (null si la session n'en a pas). */
+    public static function expectedForeign(RegisterSession $session): ?float
+    {
+        if (! $session->foreign_currency) {
+            return null;
+        }
+        $cash = Payment::query()->where('register_session_id', $session->id)->where('method', Payment::CASH)->whereNull('cancelled_at')->sum('cash_foreign');
+
+        return Money::round((float) $session->opening_foreign + (float) $cash, $session->foreign_currency);
     }
 
     /**
@@ -78,12 +93,14 @@ final class Registers
                 'received' => (float) ($byMethod[$m]->received ?? 0), 'paid_out' => (float) ($byMethod[$m]->paid_out ?? 0),
             ]])->filter(fn ($v) => $v['received'] > 0 || $v['paid_out'] > 0)->all(),
             'expected_cash' => $session->isOpen() ? self::expectedCash($session) : (float) $session->expected_cash,
+            'foreign_currency' => $session->foreign_currency,
+            'expected_foreign' => $session->isOpen() ? self::expectedForeign($session) : ($session->expected_foreign !== null ? (float) $session->expected_foreign : null),
         ];
     }
 
-    public static function close(RegisterSession $session, float $counted, User $user, ?string $note = null): RegisterSession
+    public static function close(RegisterSession $session, float $counted, User $user, ?string $note = null, ?float $countedForeign = null): RegisterSession
     {
-        return DB::transaction(function () use ($session, $counted, $user, $note) {
+        return DB::transaction(function () use ($session, $counted, $user, $note, $countedForeign) {
             $session = RegisterSession::query()->lockForUpdate()->findOrFail($session->id);
             if (! $session->isOpen()) {
                 throw new SaleException(__('Cette session de caisse est déjà clôturée.'));
@@ -94,6 +111,11 @@ final class Registers
                 'closed_at' => now(), 'closed_by' => $user->id, 'expected_cash' => $expected, 'counted_cash' => $counted,
                 'difference' => Money::round($counted - $expected), 'note' => $note,
             ]);
+            if ($session->foreign_currency) {
+                $expectedForeign = self::expectedForeign($session);
+                $countedForeign = Money::round(max(0, (float) $countedForeign), $session->foreign_currency);
+                $session->update(['expected_foreign' => $expectedForeign, 'counted_foreign' => $countedForeign, 'difference_foreign' => Money::round($countedForeign - $expectedForeign, $session->foreign_currency)]);
+            }
             ShopLog::record('register.closed', $session, ['expected' => $expected, 'counted' => $counted, 'difference' => Money::round($counted - $expected)]);
 
             return $session;

@@ -39,6 +39,45 @@ final class Commerce
     /** Devises proposées (code ISO → décimales affichées). */
     public const CURRENCIES = ['USD' => 2, 'EUR' => 2, 'CDF' => 0, 'XOF' => 0, 'XAF' => 0, 'GNF' => 0, 'RWF' => 0, 'BIF' => 0, 'KES' => 2, 'UGX' => 0, 'TZS' => 0, 'NGN' => 2, 'GHS' => 2, 'MAD' => 2, 'TND' => 3, 'DZD' => 2, 'CAD' => 2, 'CHF' => 2, 'GBP' => 2, 'ZAR' => 2];
 
+    /** Options activables par le marchand (réglage shop_features) ; une option inactive ne montre rien. */
+    public const FEATURES = ['variants', 'lots', 'serials', 'price_lists', 'dual_currency'];
+
+    public static function featureLabels(): array
+    {
+        return [
+            'variants' => [__('Variantes'), __('Taille, couleur, parfum… : chaque variante a sa référence, son code-barres, son prix et son stock.')],
+            'lots' => [__('Lots et péremption'), __('Numéro de lot et date d’expiration à la réception, sortie du lot qui expire le plus tôt, alerte avant péremption.')],
+            'serials' => [__('Numéros de série'), __('Saisis à la réception ou à la vente, retrouvés depuis la vente (garantie, service après-vente).')],
+            'price_lists' => [__('Tarifs'), __('Listes de prix (détail, demi-gros, gros…) attribuées aux clients, prix par quantité.')],
+            'dual_currency' => [__('Double devise'), __('Paiement en caisse dans une seconde devise au taux du jour, monnaie rendue dans l’une ou l’autre, caisse comptée par devise.')],
+        ];
+    }
+
+    public static function feature(string $feature): bool
+    {
+        return in_array($feature, (array) Setting::read('shop_features', []), true);
+    }
+
+    /** Seconde devise acceptée en caisse (option « double devise »), ou null. */
+    public static function secondCurrency(): ?string
+    {
+        $code = (string) Setting::read('shop_second_currency', '');
+
+        return self::feature('dual_currency') && array_key_exists($code, self::CURRENCIES) && $code !== self::currency() && self::exchangeRate() > 0 ? $code : null;
+    }
+
+    /** Taux du jour : unités de la seconde devise pour une unité de la devise de la boutique. */
+    public static function exchangeRate(): float
+    {
+        return max(0, (float) Setting::read('shop_exchange_rate', 0));
+    }
+
+    /** Alerte avant péremption, en jours. */
+    public static function expiryDays(): int
+    {
+        return max(1, min(365, (int) Setting::read('shop_expiry_days', 30)));
+    }
+
     /** La boutique peut-elle être utilisée sur ce site ? (site hébergé : selon son offre) */
     public static function available(): bool
     {

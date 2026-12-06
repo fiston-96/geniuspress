@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Shop;
 use App\Commerce\Commerce;
 use App\Commerce\Models\Customer;
 use App\Commerce\Models\Payment;
+use App\Commerce\Models\PriceList;
 use App\Commerce\Models\Sale;
 use App\Commerce\Money;
 use App\Commerce\Payments;
@@ -44,7 +45,7 @@ class CustomerController extends Controller
 
     public function create()
     {
-        return view('admin.shop.customers.form', ['customer' => new Customer(['is_active' => true])]);
+        return view('admin.shop.customers.form', ['customer' => new Customer(['is_active' => true]), 'priceLists' => $this->priceLists()]);
     }
 
     public function store(Request $request)
@@ -79,7 +80,7 @@ class CustomerController extends Controller
 
     public function edit(Customer $customer)
     {
-        return view('admin.shop.customers.form', ['customer' => $customer]);
+        return view('admin.shop.customers.form', ['customer' => $customer, 'priceLists' => $this->priceLists()]);
     }
 
     public function update(Request $request, Customer $customer)
@@ -163,6 +164,7 @@ class CustomerController extends Controller
         return response()->json($customers->map(fn (Customer $c) => [
             'id' => $c->id, 'name' => $c->name, 'phone' => $c->phone, 'email' => $c->email,
             'balance' => $balances[$c->id] ?? 0.0, 'credit_limit' => $c->credit_limit === null ? null : (float) $c->credit_limit,
+            'price_list_id' => $c->price_list_id,
         ]));
     }
 
@@ -173,7 +175,7 @@ class CustomerController extends Controller
         $data = $request->validate(['name' => ['required', 'string', 'max:150'], 'phone' => ['nullable', 'string', 'max:40'], 'email' => ['nullable', 'email', 'max:190']]);
         $customer = Customer::create(array_map(fn ($v) => is_string($v) ? (trim($v) ?: null) : $v, $data) + ['is_active' => true]);
 
-        return response()->json(['id' => $customer->id, 'name' => $customer->name, 'phone' => $customer->phone, 'email' => $customer->email, 'balance' => 0.0, 'credit_limit' => null], 201);
+        return response()->json(['id' => $customer->id, 'name' => $customer->name, 'phone' => $customer->phone, 'email' => $customer->email, 'balance' => 0.0, 'credit_limit' => null, 'price_list_id' => null], 201);
     }
 
     /**
@@ -210,6 +212,14 @@ class CustomerController extends Controller
             ." + COALESCE((SELECT SUM(CASE WHEN p.direction = 'out' THEN p.amount ELSE -p.amount END) FROM shop_payments p WHERE p.customer_id = shop_customers.id AND p.cancelled_at IS NULL), 0)";
     }
 
+    /** Tarifs proposés sur la fiche (option « tarifs », gérants). */
+    private function priceLists()
+    {
+        return Commerce::feature('price_lists') && request()->user()->can('shop.manage')
+            ? PriceList::query()->orderBy('name')->get(['id', 'name', 'is_active'])
+            : null;
+    }
+
     private function validated(Request $request): array
     {
         $data = $request->validate([
@@ -223,6 +233,10 @@ class CustomerController extends Controller
         ]);
         $data = array_map(fn ($v) => is_string($v) ? (trim($v) ?: null) : $v, $data);
         $data['credit_limit'] = isset($data['credit_limit']) && $data['credit_limit'] !== '' ? Money::round((float) $data['credit_limit']) : null;
+        // Le tarif d'un client change ses prix : seul un gérant le choisit.
+        if (Commerce::feature('price_lists') && $request->user()->can('shop.manage') && $request->has('price_list_id')) {
+            $data += $request->validate(['price_list_id' => ['nullable', 'integer', Rule::exists('shop_price_lists', 'id')]]);
+        }
 
         return $data;
     }

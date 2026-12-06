@@ -15,6 +15,7 @@ use App\Commerce\SaleException;
 use App\Commerce\Sequence;
 use App\Commerce\Stock;
 use App\Commerce\StockException;
+use App\Commerce\SupplierReturns;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -67,7 +68,7 @@ class PurchaseController extends Controller
 
     public function show(Purchase $purchase)
     {
-        $purchase->load(['supplier', 'location', 'user', 'lines.product.unit']);
+        $purchase->load(['supplier', 'location', 'user', 'lines.product.unit', 'returns.lines', 'returns.user']);
 
         return view('admin.shop.purchases.show', [
             'purchase' => $purchase,
@@ -110,14 +111,18 @@ class PurchaseController extends Controller
     /** Réception : quantités reçues par ligne (« all » : tout le reste). */
     public function receive(Request $request, Purchase $purchase)
     {
-        $data = $request->validate(['received' => ['nullable', 'array'], 'received.*' => ['nullable', 'numeric', 'min:0'], 'all' => ['nullable', 'boolean']]);
+        $data = $request->validate([
+            'received' => ['nullable', 'array'], 'received.*' => ['nullable', 'numeric', 'min:0'], 'all' => ['nullable', 'boolean'],
+            'lots' => ['nullable', 'array'], 'lots.*.number' => ['nullable', 'string', 'max:60'], 'lots.*.expires_at' => ['nullable', 'date'],
+            'serials' => ['nullable', 'array'], 'serials.*' => ['nullable', 'string', 'max:20000'],
+        ]);
         $received = $request->boolean('all')
             ? $purchase->lines->mapWithKeys(fn ($l) => [$l->id => $l->remaining()])->all()
             : array_map('floatval', array_filter($data['received'] ?? [], fn ($v) => $v !== null && $v !== ''));
         try {
-            Stock::receive($purchase, $received);
+            Stock::receive($purchase, $received, $data['lots'] ?? [], $data['serials'] ?? []);
         } catch (StockException $e) {
-            return back()->withErrors(['receive' => $e->getMessage()]);
+            return back()->withInput()->withErrors(['receive' => $e->getMessage()]);
         }
 
         return back()->with('status', $purchase->fresh()->status === Purchase::RECEIVED ? __('Achat reçu en totalité : le stock est à jour.') : __('Réception enregistrée : le stock est à jour.'));
@@ -146,6 +151,41 @@ class PurchaseController extends Controller
         }
 
         return back()->with('status', __('Paiement du fournisseur enregistré.'));
+    }
+
+    /** Retour au fournisseur : quantités rendues par ligne reçue. */
+    public function returnGoods(Request $request, Purchase $purchase)
+    {
+        $data = $request->validate([
+            'returned' => ['required', 'array'], 'returned.*' => ['nullable', 'numeric', 'min:0'],
+            'reason' => ['nullable', 'string', 'max:255'],
+        ]);
+        $forced = Commerce::locationOf($request->user());
+        abort_if($forced && $forced !== $purchase->location_id, 403);
+        try {
+            $return = SupplierReturns::create($purchase, array_map('floatval', array_filter($data['returned'], fn ($v) => $v !== null && $v !== '')), $request->user(), trim((string) ($data['reason'] ?? '')) ?: null);
+        } catch (StockException $e) {
+            return back()->withInput()->withErrors(['returned' => $e->getMessage()]);
+        }
+
+        return back()->with('status', __('Retour :number enregistré : le stock et la dette du fournisseur sont à jour.', ['number' => $return->number]));
+    }
+
+    /** Remboursement reçu du fournisseur, après un retour sur un achat déjà payé. */
+    public function refund(Request $request, Purchase $purchase)
+    {
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'gt:0', 'max:9999999999'],
+            'method' => ['required', Rule::in(Payment::METHODS)],
+            'reference' => ['nullable', 'string', 'max:80'],
+        ]);
+        try {
+            Payments::fromSupplier($purchase, (float) $data['amount'], $data['method'], $request->user(), $data['reference'] ?? null);
+        } catch (SaleException $e) {
+            return back()->withErrors(['refund' => $e->getMessage()]);
+        }
+
+        return back()->with('status', __('Remboursement du fournisseur enregistré.'));
     }
 
     private function formData(Purchase $purchase): array
@@ -197,7 +237,7 @@ class PurchaseController extends Controller
         $subtotal = 0.0;
         $tax = 0.0;
         foreach ($rows as $row) {
-            $product = Product::query()->with('unit')->findOrFail($row['product_id']);
+            $product = Product::query()->sellable()->with('unit')->findOrFail($row['product_id']);
             $packaging = ! empty($row['packaging_id']) ? Packaging::query()->where('product_id', $product->id)->find($row['packaging_id']) : null;
             $qty = round((float) $row['quantity'], 3);
             $cost = round((float) $row['unit_cost'], 2);

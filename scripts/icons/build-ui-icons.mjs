@@ -35,6 +35,8 @@ const UI = [
     'circle-pause', 'circle-play', 'calendar-plus', 'hard-drive', 'user-plus', 'user-x', 'user-check', 'rotate-ccw', 'log-in', 'database', 'cloud-upload', 'user-cog', 'send',
     // Ventes et caisse (phase 2)
     'minus', 'calculator', 'file-plus', 'file-minus', 'hand-coins', 'user-search', 'maximize', 'minimize', 'delete', 'percent', 'ban', 'circle-x', 'notebook-pen', 'scroll-text', 'lock', 'lock-open', 'smartphone-nfc', 'landmark',
+    // Options du marchand, étiquettes, import (phase 2b)
+    'barcode', 'upload', 'download', 'file-spreadsheet', 'hash', 'coins', 'package-minus', 'circle-alert', 'calendar-x', 'undo-dot', 'list-tree', 'badge-percent',
 ];
 
 /** Contenu du SVG (formes Lucide), sans l'enveloppe ni le commentaire de licence. */

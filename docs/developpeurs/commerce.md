@@ -64,9 +64,10 @@ de la boutique. Toute quantité stockée est en **unité de base** du produit.
 
 ### Phase 2 — caisse, clients, factures
 
-Phase **2a livrée** (clients, documents, règlements, caisse) ; la phase **2b** ajoute les options
-du marchand (lots, variantes, double devise, tarifs, numéros de série), les étiquettes code-barres,
-l'import CSV et les retours fournisseurs.
+Phase **2a livrée** (clients, documents, règlements, caisse) ; phase **2b livrée** : options du
+marchand (lots, variantes, double devise, tarifs, numéros de série, voir plus bas), étiquettes
+code-barres, import/export CSV des produits et retours fournisseurs. Tests :
+`tests/Feature/CommerceOptionsTest.php`.
 
 - `shop_customers` : client (téléphone, e-mail, adresse, n° fiscal, plafond de crédit `credit_limit` :
   vide = sans limite, 0 = pas de crédit). Données personnelles : jamais dans un export de site.
@@ -131,12 +132,12 @@ Fonctions de base, toujours présentes. ✅ = livré, sinon phase prévue.
 - ✅ Stock par magasin et dépôt, seuil d'alerte, ajustements (fixer, entrée, sortie, perte, retour)
 - ✅ Journal des mouvements immuable, contrôle `geniuspress:shop-stock --check`
 - ✅ Transferts entre magasins (vérification du stock disponible), inventaires (seuls les produits comptés changent)
-- Étiquettes code-barres imprimables, import/export CSV des produits (phase 2b)
+- ✅ Étiquettes code-barres imprimables, import/export CSV des produits
 
 **Fournisseurs et achats**
 - ✅ Fiche fournisseur, commandes, réceptions partielles ou totales, coût moyen pondéré, montant dû
 - ✅ Règlements fournisseurs partiels ; échéancier des dettes fournisseurs (phase 3)
-- Retour de marchandise au fournisseur (sortie de stock + avoir fournisseur) (phase 2b)
+- ✅ Retour de marchandise au fournisseur (sortie de stock + avoir fournisseur)
 
 **Ventes, factures, clients**
 - ✅ Devis → facture (conversion en un clic), bon de livraison, ticket de caisse
@@ -169,13 +170,41 @@ sans perdre de données.
 
 | Option | Contenu | Phase |
 |---|---|---|
-| `lots` — Lots et péremption | n° de lot + date d'expiration à la réception, stock par lot, sortie du plus ancien d'abord (FEFO), alerte avant péremption, perte des lots expirés | 2b |
-| `variants` — Variantes | taille, couleur, parfum… : chaque variante a sa référence, son code-barres, son prix et son stock | 2b |
-| `dual_currency` — Double devise | prix dans la devise de la boutique, paiement aussi dans une seconde devise au taux du jour (saisi par le gérant), monnaie rendue dans l'une ou l'autre, caisse comptée par devise | 2b |
-| `price_lists` — Tarifs | listes de prix (détail, demi-gros, gros…), attribuées à un client ou à un groupe, prix par quantité | 2b |
-| `serials` — Numéros de série | saisis à la réception ou à la vente, retrouvés depuis la vente (garantie, SAV) | 2b |
+| `lots` — Lots et péremption | n° de lot + date d'expiration à la réception, stock par lot, sortie du plus ancien d'abord (FEFO), alerte avant péremption, perte des lots expirés | 2b ✅ |
+| `variants` — Variantes | taille, couleur, parfum… : chaque variante a sa référence, son code-barres, son prix et son stock | 2b ✅ |
+| `dual_currency` — Double devise | prix dans la devise de la boutique, paiement aussi dans une seconde devise au taux du jour (saisi par le gérant), monnaie rendue dans l'une ou l'autre, caisse comptée par devise | 2b ✅ |
+| `price_lists` — Tarifs | listes de prix (détail, demi-gros, gros…), attribuées à un client ou à un groupe, prix par quantité | 2b ✅ |
+| `serials` — Numéros de série | saisis à la réception ou à la vente, retrouvés depuis la vente (garantie, SAV) | 2b ✅ |
 | `loyalty` — Fidélité | points par montant acheté, utilisés comme remise, carte client à code-barres | 3 |
 | `commissions` — Commissions vendeurs | % par vendeur (ou par catégorie), calcul par période dans les rapports | 3 |
+
+### Fonctionnement des options livrées (phase 2b)
+
+- **Tarifs** (`App\Commerce\Pricing`, miroir `resources/js/pos/pricing.js`) : liste du client, sinon
+  liste par défaut ; ligne du produit (ou de son conditionnement, ou du modèle pour une variante) au
+  plus grand seuil `min_quantity` atteint, sinon remise de la liste, sinon prix du catalogue. Écran
+  `/admin/boutique/tarifs` (gérant), liste choisie sur la fiche client.
+- **Variantes** (`App\Commerce\Variants`) : le produit modèle porte `variant_options` (3 options,
+  200 combinaisons au plus) et ne se vend ni ne se stocke (`Product::isModel`, `scopeSellable`) ; les
+  variantes sont des produits enfants (`parent_id`, `variant_values`, nom « Modèle — v1 / v2 »), avec
+  référence, code-barres, prix et stock propres. Les champs communs sont recopiés depuis le modèle ;
+  une combinaison retirée est désactivée, jamais supprimée.
+- **Lots** (`App\Commerce\Lots`, `shop_lots`) : numéro et péremption saisis à la réception ; chaque
+  sortie est découpée par `Stock::moveAll` (un mouvement par lot) en FEFO : lots non périmés du plus
+  proche au plus lointain, puis périmés, puis sans date ; le reste va au lot sans numéro.
+  `Lots::reconcile` rattache à ce lot l'écart entre stock et somme des lots. Les transferts gardent
+  numéro et date, un avoir rend aux lots de la vente, un retour fournisseur prend d'abord les lots de
+  l'achat. Écran des lots (bientôt périmés, périmés, perte), alerte au tableau de bord.
+- **Numéros de série** (`App\Commerce\Serials`, `shop_serials`, `shop_sale_lines.serials`) : facultatifs
+  à la réception, obligatoires à la validation d'une vente (quantité × facteur) ; un numéro inconnu
+  est créé vendu, un numéro déjà vendu est refusé. Avoir = retour en stock, transfert = changement de
+  magasin, retour fournisseur = « retourné ». Recherche sur l'écran des numéros de série.
+- **Double devise** : taux = unités de la seconde devise pour 1 unité de la devise de la boutique
+  (`Commerce::secondCurrency`). La session de caisse fixe sa seconde devise à l'ouverture (fond en
+  seconde devise) ; un règlement en seconde devise garde `currency`, `foreign_amount`, `rate` et ses
+  effets sur le tiroir (`cash_main`, `cash_foreign`). Monnaie rendue dans l'une ou l'autre devise ;
+  rapport X/Z et clôture comptés par devise (`Registers::expectedForeign`).
+- `Stock::check` (`geniuspress:shop-stock --check`) vérifie aussi la somme des lots et les lots numérotés.
 
 ## Règles
 

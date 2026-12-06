@@ -4,10 +4,14 @@
 @section('content')
     <a href="{{ route('admin.shop.products.index') }}" class="text-sm text-slate-500 hover:text-night">← {{ __('Produits') }}</a>
     <h1 class="mt-2 text-2xl font-semibold tracking-tight text-night">{{ $editing ? $product->name : __('Nouveau produit') }}</h1>
+    @if ($product->parent)
+        <p class="mt-2 text-sm text-slate-600">{!! __('Variante de :model : catégorie, unité, taxe et description suivent le modèle.', ['model' => '<a href="'.e(route('admin.shop.products.edit', $product->parent)).'" class="font-medium text-brand-700 hover:underline">'.e($product->parent->name).'</a>']) !!}</p>
+    @endif
     @include('admin.shop.partials.errors')
 
     <div class="mt-6 grid grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <form method="POST" action="{{ $editing ? route('admin.shop.products.update', $product) : route('admin.shop.products.store') }}" class="min-w-0 space-y-6" id="product-form">
+        <div class="min-w-0 space-y-6">
+        <form method="POST" action="{{ $editing ? route('admin.shop.products.update', $product) : route('admin.shop.products.store') }}" class="space-y-6" id="product-form">
             @csrf
             @if ($editing) @method('PUT') @endif
 
@@ -53,6 +57,12 @@
                     <p class="text-xs text-slate-500 sm:col-span-3">{{ __('Coût moyen pondéré') }} : <strong class="text-night">{{ \App\Commerce\Money::format($product->cost_price) }}</strong> / {{ $product->unit?->symbol }} — {{ __('recalculé à chaque réception d’achat.') }}</p>
                 @endif
                 <label class="flex items-center gap-2 text-sm sm:col-span-3"><input type="hidden" name="track_stock" value="0"><input type="checkbox" name="track_stock" value="1" @checked(old('track_stock', $product->track_stock))>{{ __('Suivre le stock (décochez pour un service)') }}</label>
+                @if (\App\Commerce\Commerce::feature('lots'))
+                    <label class="flex items-center gap-2 text-sm sm:col-span-3"><input type="hidden" name="track_lots" value="0"><input type="checkbox" name="track_lots" value="1" @checked(old('track_lots', $product->track_lots))>{{ __('Suivre par lot et date de péremption (sorties : le plus proche de la péremption d’abord)') }}</label>
+                @endif
+                @if (\App\Commerce\Commerce::feature('serials'))
+                    <label class="flex items-center gap-2 text-sm sm:col-span-3"><input type="hidden" name="track_serials" value="0"><input type="checkbox" name="track_serials" value="1" @checked(old('track_serials', $product->track_serials))>{{ __('Numéro de série par unité (saisi à la vente, garantie)') }}</label>
+                @endif
                 <label class="flex items-center gap-2 text-sm sm:col-span-3"><input type="hidden" name="is_active" value="0"><input type="checkbox" name="is_active" value="1" @checked(old('is_active', $product->is_active))>{{ __('Produit actif (vendable, visible dans les listes)') }}</label>
             </section>
 
@@ -108,12 +118,18 @@
 
             <button class="rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Enregistrer') }}</button>
         </form>
+        @if ($editing && ! $product->parent_id && (\App\Commerce\Commerce::feature('variants') || $product->isModel()))
+            @include('admin.shop.products.variants')
+        @endif
+        </div>
 
         @if ($editing)
             <aside class="space-y-6">
                 <section class="rounded-2xl border border-line bg-white p-6">
                     <h2 class="text-sm font-semibold text-night">{{ __('Stock par magasin') }}</h2>
-                    @if ($product->track_stock)
+                    @if ($product->isModel())
+                        <p class="mt-2 text-sm text-slate-500">{{ __('Le stock est suivi par variante.') }}</p>
+                    @elseif ($product->track_stock)
                         <ul class="mt-3 divide-y divide-line text-sm">
                             @foreach ($locations as $location)
                                 <li class="flex justify-between py-2"><span>{{ $location->name }}</span><span class="tabular-nums font-medium">{{ \App\Commerce\Money::quantity($product->stockAt($location->id)) }} {{ $product->unit?->symbol }}</span></li>
@@ -140,6 +156,22 @@
                         @endforelse
                     </section>
                 @endcan
+                @unless ($product->isModel())
+                <section class="rounded-2xl border border-line bg-white p-6">
+                    <h2 class="text-sm font-semibold text-night">{{ __('Code-barres') }}</h2>
+                    @if ($product->barcode || $product->sku)
+                        <div class="mt-3 rounded-lg border border-line p-3">{!! \App\Commerce\Barcode::svg($product->barcode ?: $product->sku, 40) !!}<p class="mt-1 text-center font-mono text-xs text-slate-600">{{ $product->barcode ?: $product->sku }}</p></div>
+                    @endif
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        <a href="{{ route('admin.shop.labels.index', ['produit' => $product->id]) }}" class="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-night hover:bg-paper"><x-icon name="printer" class="h-4 w-4" />{{ __('Étiquettes') }}</a>
+                        @unless ($product->barcode)
+                            <form method="POST" action="{{ route('admin.shop.labels.generate') }}">@csrf<input type="hidden" name="products[]" value="{{ $product->id }}">
+                                <button class="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-night hover:bg-paper"><x-icon name="barcode" class="h-4 w-4" />{{ __('Créer un code interne') }}</button>
+                            </form>
+                        @endunless
+                    </div>
+                </section>
+                @endunless
                 <form method="POST" action="{{ route('admin.shop.products.destroy', $product) }}" onsubmit="return confirm(@js(__('Retirer ce produit du catalogue ? Son historique (mouvements, achats) est conservé.')))">
                     @csrf @method('DELETE')
                     <button class="inline-flex items-center gap-2 text-sm text-red-700 hover:underline"><x-icon name="trash-2" class="h-4 w-4" />{{ __('Retirer du catalogue') }}</button>

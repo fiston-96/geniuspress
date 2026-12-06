@@ -34,6 +34,14 @@
             <tr><td>{{ __('Espèces comptées') }}</td><td class="r num">{{ \App\Commerce\Money::format($session->counted_cash) }}</td></tr>
             <tr><td class="strong">{{ __('Écart') }}</td><td class="r num strong">{{ \App\Commerce\Money::format($session->difference) }}</td></tr>
         @endif
+        @if ($session->foreign_currency)
+            <tr><td>{{ __('Fond de caisse en :currency', ['currency' => $session->foreign_currency]) }}</td><td class="r num">{{ \App\Commerce\Money::format($session->opening_foreign, $session->foreign_currency) }}</td></tr>
+            <tr><td class="strong">{{ __('Attendu en :currency', ['currency' => $session->foreign_currency]) }}</td><td class="r num strong">{{ \App\Commerce\Money::format($summary['expected_foreign'], $session->foreign_currency) }}</td></tr>
+            @if ($session->closed_at)
+                <tr><td>{{ __('Compté en :currency', ['currency' => $session->foreign_currency]) }}</td><td class="r num">{{ \App\Commerce\Money::format($session->counted_foreign, $session->foreign_currency) }}</td></tr>
+                <tr><td class="strong">{{ __('Écart en :currency', ['currency' => $session->foreign_currency]) }}</td><td class="r num strong">{{ \App\Commerce\Money::format($session->difference_foreign, $session->foreign_currency) }}</td></tr>
+            @endif
+        @endif
     </table>
     @if ($session->note)<div class="sep"></div><div class="small">{{ $session->note }}</div>@endif
 </div>

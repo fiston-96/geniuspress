@@ -3,7 +3,6 @@
 namespace App\Commerce;
 
 use App\Commerce\Models\Customer;
-use App\Commerce\Models\Packaging;
 use App\Commerce\Models\Product;
 use App\Commerce\Models\RegisterSession;
 use App\Commerce\Models\Sale;
@@ -52,6 +51,8 @@ final class Sales
     public static function buildLines(array $rows, bool $inclusive, User $user, float $globalDiscount = 0, ?Sale $sale = null): array
     {
         $manager = $user->can('shop.manage');
+        // Tarif du client (option « tarifs ») : prix par quantité ou remise sur le catalogue.
+        $list = Pricing::listFor($sale?->customer_id ? Customer::query()->find($sale->customer_id) : null);
         $lines = [];
         foreach ($rows as $row) {
             $qty = round((float) ($row['quantity'] ?? 0), 3);
@@ -62,10 +63,16 @@ final class Sales
             if (! $product && trim((string) ($row['label'] ?? '')) === '') {
                 continue;
             }
+            if ($product?->isModel()) {
+                throw new SaleException(__('« :name » a des variantes : choisissez la variante vendue.', ['name' => $product->name]));
+            }
             $packaging = $product && ! empty($row['packaging_id']) ? $product->packagings->firstWhere('id', (int) $row['packaging_id']) : null;
-            $catalog = $packaging ? $packaging->price() : (float) ($product?->sale_price ?? 0);
+            $catalog = $product ? Pricing::price($product, $packaging, $qty, $list) : 0.0;
             $price = $catalog;
-            if (isset($row['unit_price']) && is_numeric($row['unit_price']) && ($manager || ! $product)) {
+            // Un prix envoyé égal au prix de base du catalogue n'est pas une modification : le tarif s'applique.
+            $base = $product ? Pricing::catalog($product, $packaging) : null;
+            if (isset($row['unit_price']) && is_numeric($row['unit_price']) && ($manager || ! $product)
+                && ! ($product && abs((float) $row['unit_price'] - $base) < 0.005)) {
                 $price = Money::round(max(0, (float) $row['unit_price']));
                 if ($product && abs($price - $catalog) >= 0.005 && $sale) {
                     ShopLog::record('sale.price_changed', $sale, ['product' => $product->name, 'catalog' => $catalog, 'price' => $price]);
@@ -82,6 +89,7 @@ final class Sales
                 'discount' => Money::round(max(0, (float) ($row['discount'] ?? 0))),
                 'tax_rate' => $rate,
                 'unit_cost' => round((float) ($product?->cost_price ?? 0), 4),
+                'serials' => Serials::tracked($product) ? (Serials::normalize($row['serials'] ?? []) ?: null) : null,
             ];
         }
         // Remise globale répartie au prorata du montant de chaque ligne.
@@ -119,7 +127,7 @@ final class Sales
         $sale->lines()->delete();
         $subtotal = $tax = $total = $discount = $cost = 0.0;
         foreach ($lines as $line) {
-            $sale->lines()->create(array_intersect_key($line, array_flip(['product_id', 'packaging_id', 'source_line_id', 'label', 'factor', 'quantity', 'unit_price', 'discount', 'tax_rate', 'tax', 'total', 'unit_cost'])));
+            $sale->lines()->create(array_intersect_key($line, array_flip(['product_id', 'packaging_id', 'source_line_id', 'label', 'factor', 'quantity', 'unit_price', 'discount', 'tax_rate', 'tax', 'total', 'unit_cost', 'serials'])));
             $subtotal += $line['ht'];
             $tax += $line['tax'];
             $total += $line['total'];
@@ -219,6 +227,37 @@ final class Sales
         ]));
     }
 
+    /**
+     * Lots d'où un produit vendu est sorti, moins ce que les avoirs précédents y ont déjà remis :
+     * [[lot, quantité], …] ; le reste (sans lot connu) va au lot sans numéro.
+     */
+    private static function returnLots(Sale $sale, Product $product, float $quantity): array
+    {
+        if (! Lots::tracked($product)) {
+            return [[null, $quantity]];
+        }
+        $credits = Sale::query()->where('parent_id', $sale->id)->where('type', Sale::CREDIT_NOTE)->pluck('id');
+        $taken = StockMovement::query()->where(['product_id' => $product->id, 'source_type' => 'sale', 'type' => StockMovement::SALE, 'source_id' => $sale->id])
+            ->whereNotNull('lot_id')->orderBy('id')->get(['lot_id', 'quantity']);
+        $back = StockMovement::query()->where(['product_id' => $product->id, 'source_type' => 'sale', 'type' => StockMovement::RETURN])->whereIn('source_id', $credits)
+            ->whereNotNull('lot_id')->selectRaw('lot_id, SUM(quantity) as total')->groupBy('lot_id')->pluck('total', 'lot_id');
+        $parts = [];
+        $remaining = $quantity;
+        foreach ($taken->groupBy('lot_id') as $lot => $rows) {
+            $free = round(-$rows->sum('quantity') - (float) ($back[$lot] ?? 0), 3);
+            $qty = round(min($free, $remaining), 3);
+            if ($qty > 0) {
+                $parts[] = [(int) $lot, $qty];
+                $remaining = round($remaining - $qty, 3);
+            }
+        }
+        if ($remaining > 0.0005) {
+            $parts[] = [null, $remaining];
+        }
+
+        return $parts;
+    }
+
     /** Sortie de stock d'une vente validée, en unités de base, après contrôle des quantités. */
     private static function takeStock(Sale $sale, $lines): void
     {
@@ -241,6 +280,7 @@ final class Sales
             if ($line->product && $line->product->track_stock) {
                 Stock::move($line->product, $sale->location_id, -round($line->quantity * $line->factor, 3), StockMovement::SALE, $sale, (float) $line->unit_cost);
             }
+            Serials::sell($line, $sale->location_id);
         }
     }
 
@@ -274,11 +314,21 @@ final class Sales
             self::fill($sale, $lines);
             $total = (float) $sale->total;
 
-            // Règlements : la monnaie rendue sort de l'espèce reçue.
-            $payments = collect($data['payments'] ?? [])->filter(fn ($p) => (float) ($p['amount'] ?? 0) > 0 && in_array($p['method'] ?? '', \App\Commerce\Models\Payment::METHODS, true))->values();
-            $tendered = Money::round($payments->sum(fn ($p) => (float) $p['amount']));
+            // Règlements : la monnaie rendue sort de l'espèce reçue. Double devise : un règlement
+            // peut être reçu dans la seconde devise (converti au taux du jour), la monnaie rendue dans l'une ou l'autre.
+            $second = $session->foreign_currency && $session->foreign_currency === Commerce::secondCurrency() ? $session->foreign_currency : null;
+            $rate = Commerce::exchangeRate();
+            $payments = collect($data['payments'] ?? [])->filter(fn ($p) => (float) ($p['amount'] ?? 0) > 0 && in_array($p['method'] ?? '', \App\Commerce\Models\Payment::METHODS, true))
+                ->map(function ($p) use ($second, $rate) {
+                    $foreign = $second && ($p['currency'] ?? null) === $second ? Money::round((float) $p['amount'], $second) : null;
+
+                    return $p + ['foreign' => $foreign, 'main' => $foreign !== null ? Money::round($foreign / $rate) : Money::round((float) $p['amount'])];
+                })->values();
+            $tendered = Money::round($payments->sum('main'));
             $change = max(0, Money::round($tendered - $total));
-            $cash = Money::round($payments->where('method', 'cash')->sum(fn ($p) => (float) $p['amount']));
+            $cash = Money::round($payments->where('method', 'cash')->sum('main'));
+            $changeForeign = $second && ($data['change_currency'] ?? null) === $second;
+            $changeOut = $changeForeign ? Money::round($change * $rate, $second) : $change;
             if ($change > $cash + 0.004) {
                 throw new SaleException(__('Le montant reçu dépasse le total : seule une partie en espèces peut être rendue.'));
             }
@@ -286,23 +336,41 @@ final class Sales
             self::validate($sale, $user, (bool) ($data['force_credit'] ?? false), $paid);
             $sale->refresh();
             $toReturn = $change;
+            $toReturnOut = $changeOut;
             foreach ($payments as $p) {
-                $amount = Money::round((float) $p['amount']);
+                $amount = $p['main'];
+                $back = 0.0;
                 if ($p['method'] === 'cash' && $toReturn > 0) {
                     $back = min($amount, $toReturn);
                     $amount = Money::round($amount - $back);
                     $toReturn = Money::round($toReturn - $back);
                 }
+                $extra = $p['foreign'] !== null ? ['currency' => $second, 'foreign_amount' => $p['foreign'], 'rate' => $rate] : [];
+                if ($second && $p['method'] === 'cash') {
+                    // Effet sur le tiroir, devise par devise : reçu moins la monnaie rendue par ce règlement.
+                    $cashMain = $p['foreign'] === null ? $p['main'] : 0.0;
+                    $cashForeign = $p['foreign'] ?? 0.0;
+                    if ($back > 0) {
+                        $out = $toReturn <= 0 ? $toReturnOut : ($changeForeign ? Money::round($back * $rate, $second) : $back);
+                        $toReturnOut = Money::round($toReturnOut - $out, $changeForeign ? $second : null);
+                        $changeForeign ? $cashForeign -= $out : $cashMain -= $out;
+                    }
+                    $extra += ['cash_main' => Money::round($cashMain), 'cash_foreign' => Money::round($cashForeign, $second)];
+                }
                 if ($amount > 0) {
-                    Payments::forSale($sale, $amount, $p['method'], $user, $session, $p['reference'] ?? null);
+                    Payments::forSale($sale, $amount, $p['method'], $user, $session, $p['reference'] ?? null, null, null, $extra);
                     $sale->refresh();
+                } elseif (abs($extra['cash_main'] ?? 0) > 0.004 || abs($extra['cash_foreign'] ?? 0) > 0.004) {
+                    // Espèces reçues puis entièrement rendues dans l'autre devise : rien d'imputé, mais le tiroir a bougé.
+                    \App\Commerce\Models\Payment::create(['direction' => 'in', 'method' => 'cash', 'amount' => 0, 'sale_id' => $sale->id, 'customer_id' => $sale->customer_id,
+                        'register_session_id' => $session->id, 'user_id' => $user->id, 'paid_at' => now()] + $extra);
                 }
             }
             if ($sale->customer_id) {
                 Payments::allocate($sale->customer);
             }
 
-            return ['sale' => $sale->refresh(), 'change' => $change, 'created' => true];
+            return ['sale' => $sale->refresh(), 'change' => $change, 'change_out' => $changeOut, 'change_currency' => $changeForeign ? $second : Commerce::currency(), 'created' => true];
         });
     }
 
@@ -347,7 +415,11 @@ final class Sales
                 $row['line']->update(['returned_quantity' => round($row['line']->returned_quantity + $row['qty'], 3)]);
                 $product = $row['line']->product;
                 if ($restock && $product && $product->track_stock) {
-                    Stock::move($product, $sale->location_id, round($row['qty'] * $row['factor'], 3), StockMovement::RETURN, $credit, (float) $row['unit_cost']);
+                    // Retour dans les lots d'où la marchandise était sortie.
+                    foreach (self::returnLots($sale, $product, round($row['qty'] * $row['factor'], 3)) as [$lot, $qty]) {
+                        Stock::move($product, $sale->location_id, $qty, StockMovement::RETURN, $credit, (float) $row['unit_cost'], null, null, $lot ? ['ids' => [$lot]] : null);
+                    }
+                    Serials::restore($row['line'], (int) round($row['qty'] * $row['factor']), $sale->location_id);
                 }
             }
             $sale->update(['credited_total' => Money::round((float) $sale->credited_total + (float) $credit->total)]);

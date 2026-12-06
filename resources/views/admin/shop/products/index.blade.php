@@ -38,13 +38,22 @@
                                 @else
                                     <span class="grid h-10 w-10 place-items-center rounded-lg bg-paper text-slate-400"><x-icon name="package" class="h-5 w-5" /></span>
                                 @endif
-                                <span><span class="block font-medium text-night">{{ $product->name }}</span><span class="block text-xs text-slate-500">{{ $product->sku ?: '—' }}</span></span>
+                                <span><span class="block font-medium text-night">{{ $product->name }}</span><span class="block text-xs text-slate-500">@if ($product->isModel()){{ trans_choice(':count variante|:count variantes', $product->variants_count) }}@else{{ $product->sku ?: '—' }}@endif</span></span>
                             </a>
                         </td>
                         <td class="px-4 py-3 text-slate-600">{{ $product->category?->name ?? '—' }}</td>
-                        <td class="px-4 py-3 text-right tabular-nums">{{ \App\Commerce\Money::format($product->sale_price) }}</td>
+                        @php($stats = $product->isModel() ? ($variantStats[$product->id] ?? ['stock' => 0.0, 'min' => (float) $product->sale_price, 'max' => (float) $product->sale_price]) : null)
                         <td class="px-4 py-3 text-right tabular-nums">
-                            @if ($product->track_stock)
+                            @if ($stats && $stats['min'] !== $stats['max'])
+                                {{ \App\Commerce\Money::format($stats['min']) }} – {{ \App\Commerce\Money::format($stats['max']) }}
+                            @else
+                                {{ \App\Commerce\Money::format($stats['min'] ?? $product->sale_price) }}
+                            @endif
+                        </td>
+                        <td class="px-4 py-3 text-right tabular-nums">
+                            @if ($stats)
+                                {{ $product->track_stock ? \App\Commerce\Money::quantity($stats['stock']).' '.$product->unit?->symbol : __('Sans stock') }}
+                            @elseif ($product->track_stock)
                                 <span @class(['text-red-700 font-medium' => $product->isLow((float) $product->on_hand) && (float) $product->on_hand <= 0, 'text-amber-700 font-medium' => $product->isLow((float) $product->on_hand) && (float) $product->on_hand > 0])>{{ \App\Commerce\Money::quantity($product->on_hand) }} {{ $product->unit?->symbol }}</span>
                             @else
                                 <span class="text-slate-400">{{ __('Sans stock') }}</span>

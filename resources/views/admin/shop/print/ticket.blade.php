@@ -25,11 +25,18 @@
         <tr><td class="strong" style="font-size: 15px">{{ __('TOTAL') }}</td><td class="r num strong" style="font-size: 15px">{{ \App\Commerce\Money::format($sale->total) }}</td></tr>
         @php($methods = \App\Commerce\Models\Payment::methodLabels())
         {{-- Montant remis en espèces = encaissé + monnaie rendue (ajoutée au premier règlement en espèces). --}}
-        @php($cashIndex = $sale->payments->search(fn ($p) => $p->method === 'cash'))
+        @php($dual = ($changeCurrency ?? null) || $sale->payments->contains(fn ($p) => $p->currency))
+        @php($cashIndex = $dual ? false : $sale->payments->search(fn ($p) => $p->method === 'cash'))
         @foreach ($sale->payments as $i => $payment)
-            <tr><td>{{ $methods[$payment->method] ?? $payment->method }}</td><td class="r num">{{ \App\Commerce\Money::format((float) $payment->amount + ($i === $cashIndex ? $change : 0)) }}</td></tr>
+            @if ($payment->currency)
+                {{-- Reçu dans la seconde devise : montant remis et taux appliqué. --}}
+                <tr><td>{{ $methods[$payment->method] ?? $payment->method }} ({{ $payment->currency }})</td><td class="r num">{{ \App\Commerce\Money::format($payment->foreign_amount, $payment->currency) }}</td></tr>
+                <tr><td class="small muted" colspan="2">{{ __('Taux : 1 :main = :rate :foreign', ['main' => \App\Commerce\Commerce::currency(), 'rate' => rtrim(rtrim(number_format((float) $payment->rate, 4, ',', ' '), '0'), ','), 'foreign' => $payment->currency]) }}</td></tr>
+            @elseif ((float) $payment->amount > 0)
+                <tr><td>{{ $methods[$payment->method] ?? $payment->method }}</td><td class="r num">{{ \App\Commerce\Money::format((float) $payment->amount + ($i === $cashIndex ? $change : 0)) }}</td></tr>
+            @endif
         @endforeach
-        @if ($change > 0)<tr><td>{{ __('Rendu') }}</td><td class="r num">{{ \App\Commerce\Money::format($change) }}</td></tr>@endif
+        @if ($change > 0)<tr><td>{{ __('Rendu') }}</td><td class="r num">{{ \App\Commerce\Money::format($change, $changeCurrency ?? null) }}</td></tr>@endif
         @if ($sale->isSale() && $sale->due() > 0)<tr><td class="strong">{{ __('Reste dû') }}</td><td class="r num strong">{{ \App\Commerce\Money::format($sale->due()) }}</td></tr>@endif
     </table>
     <div class="sep"></div>

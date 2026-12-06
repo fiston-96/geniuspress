@@ -60,7 +60,16 @@ class SettingsController extends Controller
             'shop_negative_stock' => ['nullable', 'boolean'],
             'shop_max_discount' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'shop_due_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+            'shop_features' => ['nullable', 'array'],
+            'shop_features.*' => [Rule::in(Commerce::FEATURES)],
+            'shop_second_currency' => ['nullable', Rule::in(array_keys(Commerce::CURRENCIES))],
+            'shop_exchange_rate' => ['nullable', 'numeric', 'min:0', 'max:1000000000'],
+            'shop_expiry_days' => ['nullable', 'integer', 'min:1', 'max:365'],
         ]);
+        $features = array_values(array_unique($data['shop_features'] ?? []));
+        if (in_array('dual_currency', $features, true) && (empty($data['shop_second_currency']) || $data['shop_second_currency'] === $data['shop_currency'] || (float) ($data['shop_exchange_rate'] ?? 0) <= 0)) {
+            return back()->withInput()->withErrors(['shop_exchange_rate' => __('Double devise : choisissez une seconde devise différente de celle de la boutique et un taux supérieur à zéro.')]);
+        }
         $taxes = collect($data['taxes'] ?? [])
             ->filter(fn ($t) => trim((string) ($t['name'] ?? '')) !== '' && is_numeric($t['rate'] ?? null))
             ->map(fn ($t) => ['name' => trim($t['name']), 'rate' => round((float) $t['rate'], 2)])->values()->all();
@@ -76,7 +85,15 @@ class SettingsController extends Controller
             'shop_negative_stock' => $request->boolean('shop_negative_stock'),
             'shop_max_discount' => round((float) ($data['shop_max_discount'] ?? 0), 2),
             'shop_due_days' => (int) ($data['shop_due_days'] ?? 0),
+            'shop_features' => $features,
+            'shop_second_currency' => $data['shop_second_currency'] ?? null,
+            'shop_exchange_rate' => isset($data['shop_exchange_rate']) ? round((float) $data['shop_exchange_rate'], 6) : null,
+            'shop_expiry_days' => (int) ($data['shop_expiry_days'] ?? 30),
         ]);
+        // Lots (ré)activés : le stock bougé entre-temps rejoint le lot « sans numéro ».
+        if (in_array('lots', $features, true)) {
+            \App\Commerce\Models\Product::query()->where('track_lots', true)->each(fn ($p) => \App\Commerce\Lots::reconcileProduct($p));
+        }
         // Désactiver la boutique : réservé aux administrateurs du site ; les données sont gardées.
         if ($request->user()->isAdmin() && $request->has('commerce_enabled') && ! $request->boolean('commerce_enabled')) {
             Setting::write(['commerce_enabled' => false]);

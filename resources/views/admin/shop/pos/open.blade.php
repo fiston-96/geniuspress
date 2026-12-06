@@ -24,6 +24,11 @@
                 <label class="block text-sm font-medium text-night">{{ __('Fond de caisse') }}
                     <input type="number" name="opening_cash" value="{{ old('opening_cash', 0) }}" min="0" step="0.01" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
                 </label>
+                @if ($second = \App\Commerce\Commerce::secondCurrency())
+                    <label class="block text-sm font-medium text-night">{{ __('Fond de caisse en :currency', ['currency' => $second]) }}
+                        <input type="number" name="opening_foreign" value="{{ old('opening_foreign', 0) }}" min="0" step="0.01" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
+                    </label>
+                @endif
                 <button class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700"><x-icon name="lock-open" class="h-4 w-4" />{{ __('Ouvrir la caisse') }}</button>
             </form>
         @endif

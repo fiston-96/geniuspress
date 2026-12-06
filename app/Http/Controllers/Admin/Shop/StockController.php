@@ -18,7 +18,7 @@ class StockController extends Controller
     {
         $forced = Commerce::locationOf($request->user());
         $locations = Location::query()->active()->when($forced, fn ($q, $id) => $q->whereKey($id))->orderBy('name')->get();
-        $products = Product::query()->active()->where('track_stock', true)->with(['unit', 'stocks', 'category'])
+        $products = Product::query()->active()->sellable()->where('track_stock', true)->with(['unit', 'stocks', 'category'])
             ->search($request->query('q'))
             ->when($request->query('etat') === 'alerte', fn ($q) => $q->whereNotNull('min_stock')
                 ->whereRaw('(select coalesce(sum(quantity), 0) from shop_stocks where shop_stocks.product_id = shop_products.id) <= shop_products.min_stock'))

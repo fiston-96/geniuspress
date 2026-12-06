@@ -25,6 +25,16 @@
         </div>
     @endif
 
+    @if ($expiring && ($expiring['expired'] || $expiring['soon']))
+        <a href="{{ route('admin.shop.lots.index', ['filtre' => $expiring['expired'] ? 'perimes' : 'bientot']) }}" class="mt-6 flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900 hover:bg-amber-100">
+            <x-icon name="calendar-x" class="h-5 w-5 shrink-0" />
+            <span>
+                @if ($expiring['expired']){{ trans_choice(':count lot périmé encore en stock.|:count lots périmés encore en stock.', $expiring['expired']) }}@endif
+                @if ($expiring['soon']){{ trans_choice(':count lot périme dans les :days prochains jours.|:count lots périment dans les :days prochains jours.', $expiring['soon'], ['days' => \App\Commerce\Commerce::expiryDays()]) }}@endif
+            </span>
+        </a>
+    @endif
+
     <div class="mt-6 grid gap-4 sm:grid-cols-3">
         @foreach ([[__('Produits actifs'), number_format($products, 0, ',', ' ')], [__('Valeur du stock (au coût)'), \App\Commerce\Money::format($stockValue)], [__('Magasins et dépôts'), $locations]] as [$label, $value])
             <div class="rounded-2xl border border-line bg-white p-5"><p class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ $label }}</p><p class="mt-2 text-2xl font-semibold text-night">{{ $value }}</p></div>

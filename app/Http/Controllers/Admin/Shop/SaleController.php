@@ -13,6 +13,7 @@ use App\Commerce\Payments;
 use App\Commerce\Registers;
 use App\Commerce\SaleException;
 use App\Commerce\Sales;
+use App\Commerce\Serials;
 use App\Commerce\StockException;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -218,6 +219,8 @@ class SaleController extends Controller
         return view($format === 'ticket' ? 'admin.shop.print.ticket' : 'admin.shop.print.document', [
             'sale' => $sale, 'delivery' => $format === 'livraison', 'shop' => Commerce::identity(),
             'autoprint' => $request->boolean('auto'), 'change' => (float) $request->query('rendu', 0),
+            // Monnaie rendue dans la seconde devise (double devise).
+            'changeCurrency' => $request->query('devise') === Commerce::secondCurrency() ? Commerce::secondCurrency() : null,
         ]);
     }
 
@@ -276,6 +279,7 @@ class SaleController extends Controller
                 'packaging_id' => $l->packaging_id, 'quantity' => (float) $l->quantity, 'unit_price' => (float) $l->unit_price,
                 'discount' => (float) $l->discount, 'tax_rate' => (float) $l->tax_rate, 'price' => (float) ($l->product?->sale_price ?? $l->unit_price),
                 'packagings' => $l->product?->packagings->map(fn ($k) => ['id' => $k->id, 'name' => $k->name, 'quantity' => (float) $k->quantity, 'price' => $k->price()])->values() ?? [],
+                'serials_tracked' => Serials::tracked($l->product), 'serials' => implode(PHP_EOL, (array) $l->serials),
             ])->values() : collect()),
         ];
     }
@@ -293,6 +297,7 @@ class SaleController extends Controller
                 'packaging_id' => $row['packaging_id'] ?? null, 'quantity' => (float) ($row['quantity'] ?? 1), 'unit_price' => (float) ($row['unit_price'] ?? 0),
                 'discount' => (float) ($row['discount'] ?? 0), 'tax_rate' => (float) ($p?->tax_rate ?? $row['tax_rate'] ?? 0), 'price' => (float) ($p?->sale_price ?? 0),
                 'packagings' => $p?->packagings->map(fn ($k) => ['id' => $k->id, 'name' => $k->name, 'quantity' => (float) $k->quantity, 'price' => $k->price()])->values() ?? [],
+                'serials_tracked' => Serials::tracked($p), 'serials' => (string) ($row['serials'] ?? ''),
             ];
         })->values();
     }
@@ -313,6 +318,7 @@ class SaleController extends Controller
             'lines.*.quantity' => ['required', 'numeric', 'gt:0', 'max:100000000'],
             'lines.*.unit_price' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
             'lines.*.discount' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
+            'lines.*.serials' => ['nullable', 'string', 'max:20000'], // un numéro par ligne
             'lines.*.tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ], [], ['customer_id' => __('client'), 'lines' => __('lignes')]);
         $forced = Commerce::locationOf($request->user());

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Règlement : encaissement d'un client (in) ou paiement d'un fournisseur / remboursement (out).
  * Jamais supprimé : une erreur s'annule (cancelled_at), ce qui recalcule le document lié.
  */
-#[Fillable(['direction', 'method', 'amount', 'sale_id', 'purchase_id', 'customer_id', 'supplier_id', 'register_session_id', 'account_id', 'user_id', 'reference', 'note', 'paid_at', 'cancelled_at', 'cancelled_by'])]
+#[Fillable(['direction', 'method', 'amount', 'sale_id', 'purchase_id', 'customer_id', 'supplier_id', 'register_session_id', 'account_id', 'user_id', 'reference', 'note', 'paid_at', 'cancelled_at', 'cancelled_by', 'currency', 'foreign_amount', 'rate', 'cash_main', 'cash_foreign'])]
 class Payment extends Model
 {
     public const IN = 'in';

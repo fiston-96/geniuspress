@@ -69,6 +69,7 @@
         <span data-k="remove">{{ __('Retirer la ligne') }}</span>
         <span data-k="stock">{{ __('en stock') }}</span>
         <span data-k="label">{{ __('Désignation') }}</span>
+        <span data-k="serials">{{ __('Numéros de série, un par ligne') }}</span>
     </template>
 </div>
 @once
@@ -145,6 +146,12 @@
                 tr.append(cell(input(`lines[${i}][label]`, values.label ?? '', { required: '', maxlength: '190', placeholder: text.label, 'aria-label': text.label })));
             } else {
                 tr.append(cell(el('input', { type: 'hidden', name: `lines[${i}][product_id]`, value: p.id }), name, sub));
+                // Numéros de série (un par unité vendue), exigés à la validation.
+                if (selling && (p.serials || values.serials_tracked)) {
+                    const serials = el('textarea', { name: `lines[${i}][serials]`, rows: '2', placeholder: text.serials, 'aria-label': text.serials, class: 'mt-1 w-full rounded-lg border border-line px-2 py-1 font-mono text-xs' });
+                    serials.value = values.serials ?? '';
+                    tr.firstElementChild.append(serials);
+                }
             }
             if (selling) {
                 const select = el('select', { name: `lines[${i}][packaging_id]`, class: 'w-full rounded-lg border border-line px-2 py-1.5 text-sm' },
@@ -233,7 +240,7 @@
 
         JSON.parse(root.querySelector('[data-lines-initial]').textContent || '[]').forEach((l) => addLine({
             id: l.product_id, name: l.name, unit: l.unit, sku: l.sku, decimals: l.decimals ?? 3, cost: l.unit_cost ?? 0, tax_rate: l.tax_rate ?? 0,
-            stock: l.stock ?? 0, packagings: l.packagings ?? [], price: l.price ?? l.unit_price ?? 0, free: !l.product_id,
+            stock: l.stock ?? 0, packagings: l.packagings ?? [], price: l.price ?? l.unit_price ?? 0, free: !l.product_id, serials: l.serials_tracked ?? false,
         }, l));
         refresh();
     });

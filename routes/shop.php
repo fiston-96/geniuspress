@@ -14,6 +14,7 @@ Route::prefix('boutique')->name('shop.')->group(function () {
     Route::post('/activer', [Shop\SettingsController::class, 'activate'])->middleware('can:admin')->name('activate');
 
     Route::middleware('can:shop')->group(function () {
+        Route::get('/numeros-de-serie', [Shop\SerialController::class, 'index'])->name('serials.index');
         Route::get('/', Shop\DashboardController::class)->name('dashboard');
         Route::get('/produits/recherche', [Shop\ProductController::class, 'search'])->name('products.search');
         // Clients : recherche et création rapide (caisse, factures).
@@ -31,6 +32,11 @@ Route::prefix('boutique')->name('shop.')->group(function () {
         Route::post('/caisses', [Shop\RegisterController::class, 'store'])->name('registers.store');
         Route::put('/caisses/{register}', [Shop\RegisterController::class, 'update'])->name('registers.update');
         Route::post('/reglements/{payment}/annuler', [Shop\PaymentController::class, 'cancel'])->name('payments.cancel');
+        Route::get('/tarifs', [Shop\PriceListController::class, 'index'])->name('price-lists.index');
+        Route::post('/tarifs', [Shop\PriceListController::class, 'store'])->name('price-lists.store');
+        Route::get('/tarifs/{priceList}', [Shop\PriceListController::class, 'edit'])->name('price-lists.edit');
+        Route::put('/tarifs/{priceList}', [Shop\PriceListController::class, 'update'])->name('price-lists.update');
+        Route::delete('/tarifs/{priceList}', [Shop\PriceListController::class, 'destroy'])->name('price-lists.destroy');
     });
 
     // Caisse : ouverture, vente (JSON, idempotente), clôture et rapport de session.
@@ -77,10 +83,17 @@ Route::prefix('boutique')->name('shop.')->group(function () {
 
     Route::middleware('can:shop.catalog')->group(function () {
         Route::get('/produits', [Shop\ProductController::class, 'index'])->name('products.index');
+        Route::get('/produits/import', [Shop\ProductImportController::class, 'index'])->name('products.import');
+        Route::post('/produits/import', [Shop\ProductImportController::class, 'import'])->name('products.import.store');
+        Route::get('/produits/export', [Shop\ProductImportController::class, 'export'])->name('products.export');
+        Route::get('/etiquettes', [Shop\LabelController::class, 'index'])->name('labels.index');
+        Route::get('/etiquettes/imprimer', [Shop\LabelController::class, 'print'])->name('labels.print');
+        Route::post('/etiquettes/codes', [Shop\LabelController::class, 'generate'])->name('labels.generate');
         Route::get('/produits/nouveau', [Shop\ProductController::class, 'create'])->name('products.create');
         Route::post('/produits', [Shop\ProductController::class, 'store'])->name('products.store');
         Route::get('/produits/{product}', [Shop\ProductController::class, 'edit'])->name('products.edit');
         Route::put('/produits/{product}', [Shop\ProductController::class, 'update'])->name('products.update');
+        Route::put('/produits/{product}/variantes', [Shop\ProductController::class, 'variants'])->name('products.variants');
         Route::delete('/produits/{product}', [Shop\ProductController::class, 'destroy'])->name('products.destroy');
         Route::get('/categories', [Shop\CategoryController::class, 'index'])->name('categories.index');
         Route::post('/categories', [Shop\CategoryController::class, 'store'])->name('categories.store');
@@ -94,6 +107,8 @@ Route::prefix('boutique')->name('shop.')->group(function () {
         Route::get('/stock', [Shop\StockController::class, 'index'])->name('stock.index');
         Route::get('/stock/mouvements', [Shop\StockController::class, 'movements'])->name('stock.movements');
         Route::post('/stock/{product}/ajuster', [Shop\StockController::class, 'adjust'])->name('stock.adjust');
+        Route::get('/lots', [Shop\LotController::class, 'index'])->name('lots.index');
+        Route::post('/lots/{lot}/perte', [Shop\LotController::class, 'loss'])->name('lots.loss');
         Route::get('/transferts', [Shop\TransferController::class, 'index'])->name('transfers.index');
         Route::get('/transferts/nouveau', [Shop\TransferController::class, 'create'])->name('transfers.create');
         Route::post('/transferts', [Shop\TransferController::class, 'store'])->name('transfers.store');
@@ -125,5 +140,7 @@ Route::prefix('boutique')->name('shop.')->group(function () {
         Route::post('/achats/{purchase}/recevoir', [Shop\PurchaseController::class, 'receive'])->name('purchases.receive');
         Route::post('/achats/{purchase}/annuler', [Shop\PurchaseController::class, 'cancel'])->name('purchases.cancel');
         Route::post('/achats/{purchase}/reglement', [Shop\PurchaseController::class, 'pay'])->name('purchases.pay');
+        Route::post('/achats/{purchase}/retour', [Shop\PurchaseController::class, 'returnGoods'])->name('purchases.return');
+        Route::post('/achats/{purchase}/remboursement', [Shop\PurchaseController::class, 'refund'])->name('purchases.refund');
     });
 });

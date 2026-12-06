@@ -28,6 +28,16 @@
                 <input type="number" name="credit_limit" value="{{ old('credit_limit', $customer->credit_limit) }}" min="0" step="0.01" placeholder="{{ __('Sans plafond') }}" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
                 <span class="mt-1 block text-xs font-normal text-slate-500">{{ __('Vide : sans plafond. 0 : jamais à crédit. Au-delà, seul un gérant peut accepter la vente.') }}</span>
             </label>
+            @if ($priceLists)
+                <label class="block text-sm font-medium text-night">{{ __('Tarif') }}
+                    <select name="price_list_id" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
+                        <option value="">{{ __('Tarif par défaut') }}</option>
+                        @foreach ($priceLists as $list)
+                            <option value="{{ $list->id }}" @selected((int) old('price_list_id', $customer->price_list_id) === $list->id)>{{ $list->name }}{{ $list->is_active ? '' : ' ('.__('inactif').')' }}</option>
+                        @endforeach
+                    </select>
+                </label>
+            @endif
             <label class="block text-sm font-medium text-night sm:col-span-2">{{ __('Note') }}
                 <textarea name="note" rows="3" maxlength="2000" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">{{ old('note', $customer->note) }}</textarea>
             </label>
