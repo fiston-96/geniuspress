@@ -5,11 +5,13 @@
  * et presse (6 packs × 2 modèles), puis 25 packs métiers internationaux × 2 modèles
  * (avocats, comptables, agences, immobilier, hôtels, voyages, santé, université,
  * formation, sport, culture, mairies, artisans, BTP, transport, agriculture, beauté,
- * événementiel, SaaS), puis des packs à structure d'accueil propre (options.layout) : 6 packs créateurs,
+ * événementiel, SaaS), puis des packs à structure d'accueil propre : 6 packs créateurs,
  * associations et startups (musicien, blog créateur et portfolio × 3 modèles ; association, startup et
- * coopérative × 2) et 11 packs pour l'immobilier (annonces, prestige, promoteur), le tourisme (aventure,
+ * coopérative × 2), 11 packs pour l'immobilier (annonces, prestige, promoteur), le tourisme (aventure,
  * destination, croisière), l'agriculture (cueillette, domaine, agro) et l'événementiel (festival, lieu
- * de réception) = 151 modèles, 8 pages chacun, en français et en anglais.
+ * de réception), et 8 packs pour les agences, artisans, transport et beauté (studio, communication,
+ * rénovation, paysagiste, déménagement, chauffeur, institut, bar à ongles) = 159 modèles, 8 pages
+ * chacun, en français et en anglais.
  * Un modèle = un pack de secteur (templates/sectors/{pack}.php :
  * pages et textes ; par défaut le pack porte le nom du secteur) + un thème. Construire avec :
  *
@@ -19,6 +21,8 @@
  * La principale porte du texte blanc (contraste ≥ 4,5) ; l'accent porte du
  * texte foncé (boutons d'appel). Polices disponibles : SettingController::FONTS.
  * Héros : split | center | image | gradient. Cartes : shadow | border | flat | tinted.
+ * Dernier argument facultatif : en-tête et pied de page de la bibliothèque du thème
+ * (App\Templates\ThemeParts), par exemple ['header-pill', 'footer-giant'].
  */
 
 use App\Templates\Theme;
@@ -224,6 +228,10 @@ return [
         ['#be185d', '#1e0b2e', '#fde047', '#fdf2f8'], 'Poppins', null, 'center', 'shadow', 'pill', 20, 'agence-marketing'),
     'agence-marketing-signal' => $tpl('agence', ['Signal', 'Signal'], ['Énergique : orange brûlé et turquoise, photo plein écran, cartes encadrées, angles nets.', 'Energetic: burnt orange and turquoise, full-screen photo, outlined cards, sharp corners.'], ['digital', 'réseaux sociaux'],
         ['#c2410c', '#111827', '#5eead4', '#fff7ed', '#1c1917', '#57534e'], 'Plus Jakarta Sans', 'Montserrat', 'image', 'border', 'square', 6, 'agence-marketing'),
+    'agence-studio-monolithe' => $tpl('agence', ['Monolithe', 'Monolith'], ['Studio créatif au titre géant : mots qui défilent, bandeau de disciplines, études de cas en grand alternées, menu en pilule et très grand pied de page.', 'Creative studio with a giant headline: rotating words, disciplines ticker, large alternating case studies, pill menu and giant footer.'], ['studio', 'typographique'],
+        ['#2b3cf0', '#0b0b0f', '#d9f99d', '#f4f4f0', '#0b0b0f', '#52525b'], 'Inter', 'Plus Jakarta Sans', 'center', 'flat', 'pill', 4, 'agence-studio', ['header-pill', 'footer-giant']),
+    'agence-communication-prisme' => $tpl('agence', ['Prisme', 'Prism'], ['Agence corporate et relations presse : accueil scindé bord à bord, expertises en liste numérotée, références en grille asymétrique, titres à empattements.', 'Corporate and PR agency: edge-to-edge split welcome, numbered list of services, asymmetric references grid, serif headings.'], ['corporate', 'relations presse'],
+        ['#0e6a85', '#0c1a2b', '#f4b860', '#f3f6f9'], 'Lato', 'Merriweather', 'split', 'border', 'square', 2, 'agence-communication', ['header-topbar', 'footer-five']),
     'architecte-beton' => $tpl('agence', ['Béton', 'Concrete'], ['Minéral et épuré : anthracite et sable, photo plein écran, cartes à plat, angles nets.', 'Mineral and minimal: charcoal and sand, full-screen photo, flat cards, sharp corners.'], ['architecture', 'minimaliste'],
         ['#44403c', '#1c1917', '#e7b98a', '#f5f5f4', '#1c1917', '#57534e'], 'DM Sans', 'Instrument Serif', 'image', 'flat', 'square', 2, 'architecte'),
     'architecte-lumiere' => $tpl('agence', ['Lumière naturelle', 'Daylight'], ['Doux et naturel : vert sauge et miel, photo à côté du titre, cartes encadrées, titres élégants.', 'Soft and natural: sage green and honey, photo beside the headline, outlined cards, elegant headings.'], ['architecture intérieure', 'nature'],
@@ -312,6 +320,10 @@ return [
         ['#1e3a5f', '#0b1726', '#f59e0b', '#f1f5f9'], 'Inter', 'Montserrat', 'image', 'flat', 'square', 2, 'btp'),
     'btp-beton' => $tpl('artisans', ['Béton armé', 'Reinforced'], ['Moderne et sobre : ardoise et orange, photo à côté du titre, cartes teintées.', 'Modern and understated: slate and orange, photo beside the headline, tinted cards.'], ['bâtiment', 'moderne'],
         ['#475569', '#1e293b', '#fb923c', '#f8fafc'], 'DM Sans', 'Plus Jakarta Sans', 'split', 'tinted', 'rounded', 8, 'btp'),
+    'artisan-renovation-copeau' => $tpl('artisans', ['Copeau', 'Woodshaving'], ['Rénovation et menuiserie : mosaïque de chantiers dès l’accueil, avant/après à curseur, réalisations filtrables, zone d’intervention, téléphone dans l’en-tête.', 'Renovation and carpentry: project mosaic on the welcome screen, before/after sliders, filterable portfolio, service area, phone in the header.'], ['rénovation', 'menuiserie'],
+        ['#9a3412', '#1c1917', '#fbbf24', '#faf6f1', '#1c1917', '#57534e'], 'DM Sans', 'Fraunces', 'split', 'shadow', 'rounded', 10, 'artisan-renovation', ['header-phone', 'footer-contact-cards']),
+    'artisan-paysagiste-canopee' => $tpl('artisans', ['Canopée', 'Canopy'], ['Paysagiste : grande photo sous un en-tête transparent, demande de devis dans l’accueil, jardin au fil des saisons en onglets, bandeau en parallaxe.', 'Landscaper: large photo under a transparent header, quote request in the welcome screen, seasonal tabs, parallax band.'], ['jardin', 'nature'],
+        ['#3f6212', '#14281d', '#e9c46a', '#f4f7ef', '#1b2a1f', '#4d5b4f'], 'Nunito', 'Playfair Display', 'image', 'tinted', 'pill', 18, 'artisan-paysagiste', ['header-transparent', 'footer-big-cta']),
 
     // ─── Transport et automobile ───────────────────────────────────────────
     'logistique-fret' => $tpl('transport', ['Fret', 'Freight'], ['Dynamique et international : dégradé bleu océan, cartes avec ombre, boutons arrondis.', 'Dynamic and international: ocean-blue gradient, shadowed cards, pill buttons.'], ['logistique', 'international'],
@@ -322,6 +334,10 @@ return [
         ['#dc2626', '#111827', '#fbbf24', '#f3f4f6'], 'Roboto', 'Montserrat', 'image', 'flat', 'square', 4, 'garage'),
     'garage-confiance' => $tpl('transport', ['Confiance', 'Trusted'], ['Accueillant et rassurant : sarcelle, photo à côté du titre, cartes avec ombre, boutons arrondis.', 'Welcoming and reassuring: teal, photo beside the headline, shadowed cards, pill buttons.'], ['entretien', 'familial'],
         ['#0f766e', '#042f2e', '#fcd34d', '#f0fdfa'], 'Nunito', 'Poppins', 'split', 'shadow', 'pill', 16, 'garage'),
+    'transport-demenagement-grand-depart' => $tpl('transport', ['Grand départ', 'Big Move'], ['Déménagement : devis express dans l’accueil, formules en cartes qui se retournent, réseau de partenaires sur une carte du monde, FAQ avec recherche.', 'Moving company: instant quote in the welcome screen, flip-card packages, partner network on a world map, searchable FAQ.'], ['déménagement', 'devis'],
+        ['#6d28d9', '#1e1033', '#facc15', '#f6f3ff', '#1c1530', '#524a66'], 'Poppins', null, 'image', 'shadow', 'pill', 16, 'transport-demenagement', ['header-double', 'footer-cta']),
+    'transport-chauffeur-nocturne' => $tpl('transport', ['Nocturne', 'Nightfall'], ['Chauffeur privé haut de gamme : diaporama plein écran, réservation juste dessous, flotte en accordéon d’images, forfaits façon carte, noir et or.', 'Premium private driver: full-screen slideshow, booking form right below, fleet image accordion, menu-style flat rates, black and gold.'], ['chauffeur', 'luxe'],
+        ['#7a5c1e', '#0b0b0d', '#d4af6a', '#f6f4ef', '#141414', '#57534e'], 'Montserrat', 'DM Serif Display', 'image', 'flat', 'square', 2, 'transport-chauffeur', ['header-dark', 'footer-minimal']),
 
     // ─── Agriculture et alimentation ───────────────────────────────────────
     'ferme-potager' => $tpl('agriculture', ['Potager', 'Garden'], ['Frais et naturel : vert olive et jaune, photo à côté du titre, cartes teintées, titres à empattements.', 'Fresh and natural: olive green and yellow, photo beside the headline, tinted cards, serif headings.'], ['ferme', 'paniers'],
@@ -346,6 +362,10 @@ return [
         ['#3f7a5c', '#1f2e27', '#e9c46a', '#f3f7f4', '#1c2620', '#4b5a52'], 'Nunito', 'Fraunces', 'center', 'tinted', 'pill', 20, 'spa'),
     'spa-sable' => $tpl('beaute', ['Sable', 'Sand'], ['Chaleureux et minéral : terre cuite et sable, photo plein écran, cartes encadrées.', 'Warm and earthy: terracotta and sand, full-screen photo, outlined cards.'], ['bien-être', 'chaleureux'],
         ['#9a5b3c', '#2b1d16', '#f2c9a0', '#fbf6f0', '#231a15', '#5c5048'], 'Lato', 'Instrument Serif', 'image', 'border', 'rounded', 12, 'spa'),
+    'beaute-institut-camelia' => $tpl('beaute', ['Camélia', 'Camellia'], ['Institut de beauté éditorial : grand titre à empattements, large photo et carte d’informations qui la chevauche, carte des soins façon carte de restaurant, logo au centre du menu.', 'Editorial beauty institute: large serif headline, wide photo with an overlapping info card, menu-style treatment list, logo in the middle of the menu.'], ['institut', 'éditorial'],
+        ['#94485a', '#2b1a1f', '#f2c4c9', '#fbf5f3', '#2b1a1f', '#6b5459'], 'Lato', 'Instrument Serif', 'center', 'border', 'pill', 14, 'beaute-institut', ['header-logo-center', 'footer-hours']),
+    'beaute-ongles-cerise' => $tpl('beaute', ['Cerise', 'Cherry'], ['Bar à ongles et cils pop : accueil scindé coloré, bandeau défilant incliné, prestations en cartes qui se retournent, galerie filtrable, abonnements.', 'Pop nail and lash bar: colorful split welcome, tilted scrolling band, flip-card services, filterable gallery, memberships.'], ['ongles', 'pop'],
+        ['#a21caf', '#2a0a2e', '#bef264', '#fdf4ff', '#24101f', '#5f4a5a'], 'Poppins', null, 'split', 'flat', 'pill', 24, 'beaute-ongles', ['header-announcement', 'footer-newsletter']),
 
     // ─── Événementiel et photographie ──────────────────────────────────────
     'evenementiel-ceremonie' => $tpl('evenementiel', ['Cérémonie', 'Ceremony'], ['Romantique et festif : bordeaux et or, photo plein écran, cartes avec ombre.', 'Romantic and festive: burgundy and gold, full-screen photo, shadowed cards.'], ['mariage', 'élégant'],

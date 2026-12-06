@@ -622,7 +622,8 @@ form.gp-search-form button { padding: 12px 20px; border: 0; border-radius: 10px;
 .gp-iacc__title { font-family: var(--gp-heading-font); font-weight: 700; font-size: 1.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gp-iacc__text { font-size: .9rem; opacity: 0; max-height: 0; transition: opacity .3s; }
 .gp-iacc__item:hover .gp-iacc__text, .gp-iacc__item:focus .gp-iacc__text { opacity: .9; max-height: 6em; }
-@media (max-width: 767px) { .gp-iacc { flex-direction: column; height: auto; } .gp-iacc__item { flex: none; height: 180px; } .gp-iacc__text { opacity: .9; max-height: none; } }
+/* Sur mobile, les volets s'empilent (180 px chacun) : la hauteur réglée pour l'ordinateur ou la tablette ne s'applique plus. */
+@media (max-width: 767px) { .gp-iacc { flex-direction: column; height: auto !important; } .gp-iacc__item { flex: none; height: 180px; } .gp-iacc__text { opacity: .9; max-height: none; } }
 /* Double bouton */
 .gp-dbtn { --gp-dbtn-r: 999px; display: flex; }
 .gp-dbtn__group { position: relative; display: inline-flex; }

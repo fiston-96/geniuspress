@@ -130,6 +130,15 @@ final class TemplateBuilder
             }
         }
 
+        // En-tête et pied de page de la bibliothèque du thème, adaptés au modèle (après les médias :
+        // la bibliothèque remet Kit à zéro pour chacun de ses modèles).
+        foreach ($navigations as $lang => [$nav, $prefix]) {
+            foreach (ThemeParts::layouts($def['parts'] ?? [], $lang, $nav, $theme, $prefix) as $layout) {
+                $layouts[] = ['name' => $layout['name'], 'type' => $layout['type'], 'content' => $this->localize($layout['content'], $prefix)]
+                    + ['id' => count($layouts) + 1, 'locale' => $lang, 'status' => 'published', 'priority' => 0, 'conditions' => [['mode' => 'include', 'target' => 'all']]];
+            }
+        }
+
         $settings = $theme->settings() + ['navigation' => $navigation, 'locales' => self::LOCALES] + ($blog['locales'] ? ['blog' => $blog] : []);
 
         @mkdir($outputDir, 0775, true);

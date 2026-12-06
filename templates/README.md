@@ -1,9 +1,10 @@
 # Modèles de sites
 
-Le catalogue compte **151 modèles** dans 21 secteurs : 10 secteurs × 6 thèmes, le secteur Médias et
+Le catalogue compte **159 modèles** dans 21 secteurs : 10 secteurs × 6 thèmes, le secteur Médias et
 presse (6 packs × 2 thèmes), 25 packs métiers internationaux × 2 thèmes, 6 packs créateurs,
-associations et startups (15 modèles à structure propre) et 11 packs à structure propre pour
-l'immobilier, le tourisme, l'agriculture et l'événementiel (14 modèles), 8 pages chacun, en
+associations et startups (15 modèles à structure propre), 11 packs à structure propre pour
+l'immobilier, le tourisme, l'agriculture et l'événementiel (14 modèles) et 8 packs à structure
+propre pour les agences, artisans, transport et beauté (8 modèles), 8 pages chacun, en
 français et en anglais. Chaque modèle s'installe comme une
 sauvegarde de site et se prévisualise sans installation.
 
@@ -67,6 +68,14 @@ sauvegarde de site et se prévisualise sans installation.
 | ONG : association, espace membres | `association` | accueil, l'association, activités, actualités, adhérer, soutenir, espace membres (mot de passe), contact |
 | Tech : startup, application mobile | `startup` | accueil, fonctionnalités, tarifs, entreprises, à propos, blog, accès anticipé, contact |
 | ONG : coopérative, syndicat | `cooperative` | accueil, qui sommes-nous, services, adhérer, documents, actualités, questions, contact |
+| Agences : studio créatif | `agence-studio` | accueil, projets, expertises, studio, méthode, offres, journal, contact |
+| Agences : communication et relations presse | `agence-communication` | accueil, expertises, références, relations presse, communication de crise, l'agence, actualités, contact |
+| Artisans : rénovation et menuiserie | `artisan-renovation` | accueil, rénovation, menuiserie, réalisations, devis, l'entreprise, conseils, contact |
+| Artisans : paysagiste | `artisan-paysagiste` | accueil, création de jardins, entretien, réalisations, contrats et tarifs, équipe, journal du jardin, contact |
+| Transport : déménagement | `transport-demenagement` | accueil, particuliers, entreprises, garde-meubles, international, devis, conseils, contact |
+| Transport : chauffeur privé | `transport-chauffeur` | accueil, services, flotte, tarifs, entreprises, mariages et événements, journal, contact |
+| Beauté : institut | `beaute-institut` | accueil, soins, forfaits et cures, l'institut, équipe, cartes cadeaux, conseils beauté, contact |
+| Beauté : bar à ongles et cils | `beaute-ongles` | accueil, prestations, galerie, abonnements, réserver, le studio, tendances, contact |
 
 Un secteur peut réunir plusieurs packs : les modèles du secteur `medias` et des packs métiers déclarent leur pack
 (`'pack' => 'medias-radio'`, dernier argument de `$tpl` dans `catalog.php`). Les emplacements de
@@ -131,6 +140,16 @@ changé (pack `association` : « espace-membres » / « members-area »).
   Options du blog : `layout` (`share` : barre de lecture et boutons de partage sur l'article ;
   `terms` : rubriques et sujets populaires, appliquées par `MediaBlocks::blogLayouts`) et
   `interval` (jours entre deux articles d'exemple).
+- **Blocs de mise en page** (`App\Templates\StructureBlocks`) : les 8 packs à mise en page propre ne
+  commencent pas par le héros commun mais par le leur (`heroGiant` titre géant, `heroSplit` accueil
+  scindé bord à bord, `heroMosaic` mosaïque, `heroForm` formulaire dans l'accueil, `heroEditorial`,
+  `heroSlider`) et ont leur propre en-tête de page (`pageTitle` : giant, photo, band, serif). Sections :
+  texte défilant, études de cas alternées, index de projets, manifeste, accordéon d'images, cartes
+  retournables, avant/après, mosaïque filtrable, carte des prix, onglets, grille asymétrique,
+  formulaire avancé, zone d'intervention, points sur une carte, bandeau en parallaxe, horaires,
+  carrousels, chiffres en ligne, liste numérotée, appel géant, FAQ avec recherche, photo et texte qui
+  se chevauchent. Ces modèles déclarent aussi un en-tête et un pied de page de la bibliothèque du
+  thème (`ThemeParts`, dernier argument de `$tpl`).
 - **Blocs des médias** (`App\Templates\MediaBlocks`, à part des blocs communs) : `ticker` (flash
   info), `headlines` (la une : diaporama et dernières infos), `live` (direct radio ou télévision, lien
   externe vers le flux), `videos` (replays), `table` (grille des programmes), `chart` (audience),
@@ -165,7 +184,7 @@ Les crédits (photographe, lien, source) figurent dans l'index du catalogue et s
 
 ```bash
 php artisan geniuspress:templates:check eglise   # contrôle un pack (8 pages, réglages, icônes, liens)
-php artisan geniuspress:templates                # construit dist/catalog/v1 (index.json + 72 zips)
+php artisan geniuspress:templates                # construit dist/catalog/v1 (index.json + un zip par modèle)
 php artisan geniuspress:templates --only=eglise-lumiere
 ```
 

@@ -22,7 +22,7 @@ class TemplateCatalogTest extends TestCase
 
     private string $catalog;
 
-    /** Le catalogue (151 modèles) n'est construit qu'une fois pour toute la classe. */
+    /** Le catalogue (159 modèles) n'est construit qu'une fois pour toute la classe. */
     private static ?string $built = null;
 
     protected function setUp(): void
