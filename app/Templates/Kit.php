@@ -22,6 +22,15 @@ final class Kit
     private static string $scope = '';
 
     /**
+     * Fichiers d'exemple autres que des photos (son, animation Lottie, PDF), fabriqués par
+     * App\Templates\Assets à la construction du modèle. Numéros de médias à partir de 1000 :
+     * ils ne croisent jamais ceux des photos.
+     *
+     * @var array<string, array{id: int, ext: string, alt: string, make: array}>
+     */
+    private static array $files = [];
+
+    /**
      * @param  string  $scope  quelques lettres ajoutées aux identifiants, pour qu'un contenu fait à part
      *                         (en-tête de la bibliothèque) n'ait pas ceux d'un autre (page d'un modèle)
      */
@@ -29,7 +38,27 @@ final class Kit
     {
         self::$seq = 0;
         self::$slots = [];
+        self::$files = [];
         self::$scope = $scope;
+    }
+
+    /** @return array<string, array{id: int, ext: string, alt: string, make: array}> */
+    public static function files(): array
+    {
+        return self::$files;
+    }
+
+    /**
+     * Fichier d'exemple d'un modèle (adresse et numéro de média), fabriqué par Assets::make($make).
+     * $make : ['audio', 'morceau'], ['lottie', 'pulse'], ['pdf', titre, lignes]…
+     *
+     * @return array{url: string, media_id: int}
+     */
+    public static function file(string $name, string $ext, string $alt, array $make): array
+    {
+        self::$files[$name] ??= ['id' => 1000 + count(self::$files), 'ext' => $ext, 'alt' => $alt, 'make' => $make];
+
+        return ['url' => '/storage/templates/'.$name.'.'.$ext, 'media_id' => self::$files[$name]['id']];
     }
 
     /** @return array<string, array{id: int, icon: string, alt: string}> */

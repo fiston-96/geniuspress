@@ -62,10 +62,17 @@ final class PhotoLibrary
         'evenementiel' => 'event planning wedding reception',
         'photographe' => 'professional photographer camera',
         'saas' => 'software team laptop dashboard',
+        // Packs créateurs, associations et startups (internationaux).
+        'musicien' => 'musician concert stage',
+        'blog-createur' => 'lifestyle blogger',
+        'portfolio' => 'graphic designer studio',
+        'association' => 'community volunteers neighborhood',
+        'startup' => 'smartphone app friends',
+        'cooperative' => 'farmers cooperative harvest',
     ];
 
     /** Packs dont les portraits d'équipe ne précisent pas d'origine (public international). */
-    private const INTERNATIONAL = ['avocats', 'comptable', 'agence-marketing', 'architecte', 'immobilier', 'hotel', 'voyage', 'pharmacie', 'dentiste', 'universite', 'formation', 'club-sport', 'fitness', 'culture', 'mairie', 'artisan', 'btp', 'logistique', 'garage', 'ferme', 'salon', 'spa', 'evenementiel', 'photographe', 'saas'];
+    private const INTERNATIONAL = ['avocats', 'comptable', 'agence-marketing', 'architecte', 'immobilier', 'hotel', 'voyage', 'pharmacie', 'dentiste', 'universite', 'formation', 'club-sport', 'fitness', 'culture', 'mairie', 'artisan', 'btp', 'logistique', 'garage', 'ferme', 'salon', 'spa', 'evenementiel', 'photographe', 'saas', 'musicien', 'blog-createur', 'portfolio', 'association', 'startup', 'cooperative'];
 
     public static function path(string $file = ''): string
     {

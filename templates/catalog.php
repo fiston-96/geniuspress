@@ -5,7 +5,9 @@
  * et presse (6 packs × 2 modèles), puis 25 packs métiers internationaux × 2 modèles
  * (avocats, comptables, agences, immobilier, hôtels, voyages, santé, université,
  * formation, sport, culture, mairies, artisans, BTP, transport, agriculture, beauté,
- * événementiel, SaaS) = 122 modèles, 8 pages chacun, en français et en anglais. Un modèle = un pack de secteur (templates/sectors/{pack}.php :
+ * événementiel, SaaS), et 6 packs créateurs, associations et startups (musicien, blog créateur et
+ * portfolio × 3 modèles ; association, startup et coopérative × 2), chacun avec sa propre
+ * structure d'accueil (options.layout) = 137 modèles, 8 pages chacun, en français et en anglais. Un modèle = un pack de secteur (templates/sectors/{pack}.php :
  * pages et textes ; par défaut le pack porte le nom du secteur) + un thème. Construire avec :
  *
  *   php artisan geniuspress:templates
@@ -18,10 +20,14 @@
 
 use App\Templates\Theme;
 
-$tpl = function (string $sector, array $name, array $description, array $tags, array $c, string $font, ?string $heading, string $hero, string $cards, string $buttons, int $radius, ?string $pack = null): array {
+$tpl = function (string $sector, array $name, array $description, array $tags, array $c, string $font, ?string $heading, string $hero, string $cards, string $buttons, int $radius, ?string $pack = null, array $parts = []): array {
     return [
         'sector' => $sector,
         ...($pack ? ['pack' => $pack] : []),
+        // En-tête et pied de page de la bibliothèque du thème (ThemeParts), adaptés au modèle.
+        ...($parts ? ['parts' => ['header' => $parts[0], 'footer' => $parts[1]]] : []),
+        // Variante d'accueil du pack (structure de la page d'accueil et des en-têtes de pages), troisième élément de $parts.
+        ...(isset($parts[2]) ? ['options' => ['layout' => $parts[2]]] : []),
         'name' => ['fr' => $name[0], 'en' => $name[1]],
         'description' => ['fr' => $description[0], 'en' => $description[1]],
         'tags' => $tags,
@@ -329,4 +335,49 @@ return [
         ['#4f46e5', '#0f172a', '#22d3ee', '#eef2ff'], 'Inter', 'Plus Jakarta Sans', 'gradient', 'shadow', 'rounded', 14, 'saas'),
     'saas-pixel' => $tpl('tech', ['Pixel', 'Pixel'], ['Frais et produit : émeraude et vert citron, capture du logiciel à côté du titre, cartes encadrées.', 'Fresh and product-led: emerald and lime, product shot beside the headline, outlined cards.'], ['logiciel', 'produit'],
         ['#047857', '#052e2b', '#a3e635', '#ecfdf5'], 'DM Sans', null, 'split', 'border', 'pill', 10, 'saas'),
+
+    // ═══ Créateurs, associations et startups : widgets récents du builder, trois thèmes par pack,
+    // chacun avec son en-tête et son pied de page de la bibliothèque du thème ═══
+
+    // ─── Artistes et créateurs : musicien ou groupe ────────────────────────
+    'musicien-scene' => $tpl('createurs', ['Scène', 'Stage'], ['Affiche de concert : photo plein écran sous un en-tête transparent, nom géant en capitales, dates en rangées façon billetterie, pied de page au nom géant.', 'Concert poster: full-screen photo under a transparent header, giant name in capitals, ticket-style date rows, giant-name footer.'], ['musique', 'concert'],
+        ['#a21caf', '#1a0b2e', '#f0abfc', '#faf5ff', '#1e1b2e', '#5b5470'], 'Poppins', 'Montserrat', 'image', 'flat', 'pill', 16, 'musicien', ['header-transparent', 'footer-giant', 'scene']),
+    'musicien-studio' => $tpl('createurs', ['Studio', 'Studio'], ['DJ et électro : titre typographique XXL sur fond nuit et particules, compte à rebours de la sortie, menu plein écran derrière un bouton.', 'DJ and electro: XXL typographic headline on a night background with particles, release countdown, full-screen menu behind a button.'], ['électro', 'dj'],
+        ['#1d4ed8', '#0b1020', '#22d3ee', '#eff6ff'], 'DM Sans', 'Plus Jakarta Sans', 'center', 'border', 'square', 2, 'musicien', ['header-burger', 'footer-centered', 'studio']),
+    'musicien-acoustique' => $tpl('createurs', ['Acoustique', 'Acoustic'], ['Folk et chanson : accueil scindé pleine hauteur (texte en italique sur fond crème, portrait bord à bord), citation de presse, galerie en mosaïque, logo au centre du menu.', 'Folk and songwriting: full-height split home (italic text on cream, edge-to-edge portrait), press quote, masonry gallery, logo in the middle of the menu.'], ['folk', 'chanson'],
+        ['#9a3412', '#291a12', '#fbbf24', '#fdf8f3', '#231a15', '#5c5048'], 'Lato', 'Fraunces', 'split', 'shadow', 'rounded', 14, 'musicien', ['header-logo-center', 'footer-newsletter', 'acoustique']),
+
+    // ─── Artistes et créateurs : blog personnel, créateur de contenu ────────
+    'blog-journal' => $tpl('createurs', ['Journal', 'Journal'], ['Magazine en ligne : bandeau de titre centré, la une (grand article et ses voisins) dès le haut de page, rubriques en index, enchaînement dense.', 'Online magazine: centered masthead, front page (lead story and neighbours) right at the top, sections as an index, dense rhythm.'], ['magazine', 'éditorial'],
+        ['#0f766e', '#0b1f1d', '#fcd34d', '#f5f5f0', '#1a1f1e', '#4f5655'], 'Inter', 'DM Serif Display', 'split', 'flat', 'square', 2, 'blog-createur', ['header-centered', 'footer-centered', 'journal']),
+    'blog-carnet' => $tpl('createurs', ['Carnet', 'Notebook'], ['Blog personnel : portrait rond et salutation manuscrite, une seule colonne de lecture, derniers articles en liste, lettre d’information.', 'Personal blog: round portrait and handwritten greeting, a single reading column, latest posts as a list, newsletter.'], ['blog', 'voyage'],
+        ['#3f6212', '#1c2414', '#d9f99d', '#f7f9f2', '#1f2419', '#55604b'], 'Open Sans', 'Merriweather', 'split', 'border', 'rounded', 10, 'blog-createur', ['header-social', 'footer-minimal', 'carnet']),
+    'blog-pop' => $tpl('createurs', ['Pop', 'Pop'], ['Créatrice de contenu : titre XXL sur fond d’accent avec bandeau de photos, lettre d’information en tête, articles en carrousel, menu en capsule.', 'Content creator: XXL headline on an accent background with a photo strip, newsletter first, posts in a carousel, pill menu.'], ['créateur', 'réseaux sociaux'],
+        ['#be185d', '#2a0f1f', '#fde047', '#fff1f7', '#24131c', '#5f4a55'], 'Nunito', 'Poppins', 'center', 'shadow', 'pill', 20, 'blog-createur', ['header-pill', 'footer-newsletter', 'pop']),
+
+    // ─── Artistes et créateurs : portfolio, CV personnel ────────────────────
+    'portfolio-studio' => $tpl('createurs', ['Index', 'Index'], ['Designer ou développeur : une phrase de présentation en très grand, puis la liste numérotée des projets façon index, menu plein écran, sobre et typographique.', 'Designer or developer: a large one-line introduction, then a numbered project list like an index, full-screen menu, sober and typographic.'], ['design', 'cv'],
+        ['#4338ca', '#0a0a12', '#a5b4fc', '#f5f5f7', '#111118', '#4b4b5a'], 'DM Sans', 'Instrument Serif', 'split', 'flat', 'square', 0, 'portfolio', ['header-burger', 'footer-minimal', 'index']),
+    'portfolio-galerie' => $tpl('createurs', ['Galerie', 'Gallery'], ['Photographe : thème sombre, mosaïque asymétrique de photos dès l’accueil, galerie filtrable, très peu de texte.', 'Photographer: dark theme, asymmetric photo mosaic on the home page, filterable gallery, very little text.'], ['photo', 'illustration'],
+        ['#be123c', '#1a1014', '#fecdd3', '#fbf7f5', '#1c1416', '#5b4c50'], 'Plus Jakarta Sans', 'Playfair Display', 'image', 'border', 'rounded', 6, 'portfolio', ['header-dark', 'footer-centered', 'galerie']),
+    'portfolio-lumiere' => $tpl('createurs', ['Lumière', 'Light'], ['Indépendant créatif : accueil scindé (photo pleine hauteur, bloc de couleur), services en grille bento, études de cas en zigzag, grand appel à l’action.', 'Creative freelancer: split home (full-height photo, colour block), services in a bento grid, zigzag case studies, big call to action.'], ['freelance', 'créatif'],
+        ['#c2410c', '#1f1309', '#fed7aa', '#fff8f1', '#1f160f', '#5c4c40'], 'Open Sans', 'Montserrat', 'split', 'tinted', 'rounded', 18, 'portfolio', ['header-classic', 'footer-big-cta', 'lumiere']),
+
+    // ─── ONG et associations : association locale, espace membres ──────────
+    'association-cercle' => $tpl('ong', ['Cercle', 'Circle'], ['Association de quartier : grande photo puis carte de présentation qui la chevauche avec les chiffres clés, agenda en rangées, barre d’informations en haut.', 'Neighborhood association: large photo, then an overlapping intro card with key figures, calendar as rows, top info bar.'], ['association', 'membres'],
+        ['#0e7490', '#0c2329', '#fde68a', '#f0fbfd', '#0f1f24', '#4a5d63'], 'Nunito', null, 'split', 'shadow', 'rounded', 14, 'association', ['header-topbar', 'footer-contact-cards', 'cercle']),
+    'association-quartier' => $tpl('ong', ['Quartier', 'Neighborhood'], ['Vie locale : diaporama plein largeur (activités, assemblée, adhésion), activités en grille bento, en-tête sur deux lignes, horaires en pied de page.', 'Local life: full-width slideshow (activities, general meeting, membership), activities in a bento grid, two-row header, opening hours in the footer.'], ['quartier', 'local'],
+        ['#15803d', '#0f2417', '#bef264', '#f3faf4', '#132017', '#4a5a4e'], 'Open Sans', 'Merriweather', 'center', 'border', 'rounded', 10, 'association', ['header-double', 'footer-hours', 'quartier']),
+
+    // ─── Tech : startup, application mobile ─────────────────────────────────
+    'startup-lancement' => $tpl('tech', ['Lancement', 'Launch'], ['Lancement d’application : bandeau en dégradé avec particules, capture de l’appli qui chevauche la section suivante, fonctionnalités en bento, menu en capsule.', 'App launch: gradient band with particles, app screenshot overlapping the next section, bento features, pill menu.'], ['application', 'lancement'],
+        ['#6d28d9', '#0d0721', '#5eead4', '#f6f3ff', '#130f1f', '#4e4862'], 'Inter', 'Plus Jakarta Sans', 'gradient', 'shadow', 'pill', 16, 'startup', ['header-pill', 'footer-big-cta', 'lancement']),
+    'startup-appli' => $tpl('tech', ['Appli', 'App'], ['Produit mobile : accueil scindé clair (texte à gauche, photo pleine hauteur à droite), fonctionnalités en zigzag, chiffres, questions fréquentes.', 'Mobile product: light split home (text left, full-height photo right), zigzag features, figures, FAQ.'], ['mobile', 'produit'],
+        ['#2563eb', '#0b1530', '#fbbf24', '#f1f5ff', '#0f172a', '#475569'], 'DM Sans', null, 'split', 'border', 'rounded', 14, 'startup', ['header-classic', 'footer-cta', 'appli']),
+
+    // ─── ONG et associations : coopérative, syndicat ────────────────────────
+    'cooperative-terroir' => $tpl('ong', ['Terroir', 'Homeland'], ['Coopérative de producteurs : mosaïque de photos des membres et des récoltes, chiffres sur bandeau, services en cartes, barre d’annonce des prix de saison.', 'Producers’ cooperative: mosaic of members and harvest photos, figures on a band, services as cards, seasonal price announcement bar.'], ['coopérative', 'agriculture'],
+        ['#4d7c0f', '#1a2410', '#fde047', '#f8faf0', '#1a1f12', '#535c46'], 'Nunito', 'Fraunces', 'split', 'border', 'rounded', 10, 'cooperative', ['header-announcement', 'footer-hours', 'terroir']),
+    'cooperative-syndicat' => $tpl('ong', ['Syndicat', 'Union'], ['Syndicat ou mutuelle : slogan géant en capitales sur bloc rouge et bandeau de photos, manifeste, actualités en premier, documents, en-tête sombre.', 'Union or mutual: giant slogan in capitals on a red block with a photo strip, manifesto, news first, documents, dark header.'], ['syndicat', 'mutuelle'],
+        ['#b91c1c', '#1a0f0f', '#fca5a5', '#faf6f5', '#1c1414', '#5a4a4a'], 'Roboto', 'Montserrat', 'image', 'flat', 'square', 2, 'cooperative', ['header-dark', 'footer-contact-cards', 'syndicat']),
 ];

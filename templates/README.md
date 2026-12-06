@@ -1,7 +1,8 @@
 # Modèles de sites
 
-Le catalogue compte **122 modèles** dans 20 secteurs : 10 secteurs × 6 thèmes, le secteur Médias et
-presse (6 packs × 2 thèmes) et 25 packs métiers internationaux × 2 thèmes, 8 pages chacun, en
+Le catalogue compte **137 modèles** dans 21 secteurs : 10 secteurs × 6 thèmes, le secteur Médias et
+presse (6 packs × 2 thèmes), 25 packs métiers internationaux × 2 thèmes et 6 packs créateurs,
+associations et startups (15 modèles à structure propre), 8 pages chacun, en
 français et en anglais. Chaque modèle s'installe comme une
 sauvegarde de site et se prévisualise sans installation.
 
@@ -48,12 +49,58 @@ sauvegarde de site et se prévisualise sans installation.
 | Événementiel : agence, mariages | `evenementiel` | accueil, mariages, entreprises, formules, réalisations, l'agence, inspirations, contact |
 | Événementiel : photographe | `photographe` | accueil, portfolio, mariage, portrait, entreprise, tarifs, journal, contact |
 | Tech : logiciel en ligne (SaaS) | `saas` | accueil, fonctionnalités, intégrations, tarifs, sécurité, clients, ressources, contact |
+| Artistes et créateurs : musicien | `musicien` | accueil, musique, concerts, biographie, galerie, presse, actualités, contact |
+| Artistes et créateurs : blog | `blog-createur` | accueil, articles, rubriques, à propos, newsletter, collaborations, ressources, contact |
+| Artistes et créateurs : portfolio | `portfolio` | accueil, projets, parcours (CV), services, à propos, journal, démarrer un projet, contact |
+| ONG : association, espace membres | `association` | accueil, l'association, activités, actualités, adhérer, soutenir, espace membres (mot de passe), contact |
+| Tech : startup, application mobile | `startup` | accueil, fonctionnalités, tarifs, entreprises, à propos, blog, accès anticipé, contact |
+| ONG : coopérative, syndicat | `cooperative` | accueil, qui sommes-nous, services, adhérer, documents, actualités, questions, contact |
 
 Un secteur peut réunir plusieurs packs : les modèles du secteur `medias` et des packs métiers déclarent leur pack
 (`'pack' => 'medias-radio'`, dernier argument de `$tpl` dans `catalog.php`). Les emplacements de
 photos sont alors préfixés par le nom du pack (`medias-radio-accueil`). Les packs métiers sont
 internationaux : coordonnées neutres (`[Ville]`, `[Pays]`), prix en € ou $, et leurs photos se cherchent
 sans origine imposée (`PhotoLibrary::INTERNATIONAL`).
+
+Les six packs créateurs, associations et startups ne se distinguent pas seulement par leurs couleurs :
+chaque modèle a sa propre **structure d'accueil** (`options.layout`, troisième élément du dernier
+argument de `$tpl`), composée par `App\Templates\LayoutBlocks` (`L::`) — plein écran à titre géant,
+titre typographique XXL, mosaïque, diaporama, accueil scindé pleine hauteur, carte en chevauchement,
+portrait centré, une de magazine, index de projets, grille bento, zigzag, dates façon billetterie,
+manifeste, compte à rebours — et son style d'en-tête des pages intérieures (`L::pageTitle` : filet,
+capitales géantes ou italique sur fond clair). L'en-tête `header-burger` (menu plein écran derrière
+un bouton) est propre à ces modèles (`ThemeParts`). `geniuspress:templates:check` et
+`geniuspress:templates:photos` passent par chaque variante déclarée (`TemplateBuilder::packOptions`).
+
+| Modèle | Accueil | Navigation | Ce qui le distingue |
+|---|---|---|---|
+| `musicien-scene` | photo plein écran, nom géant en capitales | transparente | dates façon billetterie, fond nuit, pied de page au nom géant |
+| `musicien-studio` | titre typographique XXL, particules, sans photo | menu plein écran | compte à rebours de la sortie, texte défilant incliné |
+| `musicien-acoustique` | scindé pleine hauteur, italique sur fond crème | logo au centre | citation de presse, galerie en mosaïque, rythme aéré |
+| `blog-journal` | une de magazine (grand article et voisins) | titre centré | titres de rubrique à filet, manifeste éditorial, dense |
+| `blog-carnet` | portrait rond et salutation manuscrite | réseaux sociaux | une seule colonne de lecture, articles en liste |
+| `blog-pop` | titre XXL sur fond d'accent, bandeau de photos | capsule | lettre d'information en tête, carrousel d'articles |
+| `portfolio-studio` | phrase de présentation géante | menu plein écran | index numéroté des projets, typographique |
+| `portfolio-galerie` | mosaïque asymétrique sur fond sombre | sombre | galerie filtrable, très peu de texte |
+| `portfolio-lumiere` | scindé : photo pleine hauteur et bloc de couleur | classique | services en bento, études de cas en zigzag |
+| `association-cercle` | photo et carte qui la chevauche (chiffres clés) | barre d'infos | agenda en rangées, encadré espace membres |
+| `association-quartier` | diaporama plein largeur | deux lignes | activités en bento, chiffres sur bandeau |
+| `startup-lancement` | bandeau en dégradé à particules, capture qui chevauche | capsule | fonctionnalités en bento, animation Lottie |
+| `startup-appli` | scindé clair, photo pleine hauteur | classique | fonctionnalités en zigzag, questions fréquentes |
+| `cooperative-terroir` | mosaïque claire des membres et des récoltes | barre d'annonce | chiffres, services en cartes, gouvernance |
+| `cooperative-syndicat` | slogan géant en capitales sur bloc rouge | sombre | actualités en premier, manifeste, documents |
+
+Ils utilisent aussi les widgets
+récents du builder par les blocs `App\Templates\CreatorBlocks` (`C::`) : lecteur audio, agenda de
+concerts, galerie filtrable, Lottie, texte défilant, particules, parallaxe à couches, texte image,
+grille magazine, cartes de catégories, auteur et commentaires des articles, FAQ avec recherche,
+documents, dons, newsletter et formulaire avancé. Leurs fichiers d'exemple (sons wav, animations
+Lottie, PDF) sont générés à la construction aux couleurs du thème (`App\Templates\Assets`, déclarés
+par `Kit::file`) et importés dans la médiathèque. Chacun de leurs modèles reçoit aussi un en-tête et
+un pied de page de la bibliothèque du thème (`'parts'`, dernier argument de `$tpl`), adaptés au pack
+par `App\Templates\ThemeParts` : menu, liens, appel à l'action et barre d'annonce du pack. Une page
+peut être protégée (`'password' => '…'`) : le mot de passe est haché à l'installation et doit être
+changé (pack `association` : « espace-membres » / « members-area »).
 
 ## Comment c'est construit
 
