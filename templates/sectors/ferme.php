@@ -70,7 +70,7 @@ return [
                     'title' => $T('Du champ à votre table, sans détour', 'From our fields to your table'),
                     'text' => $T('Nous cultivons légumes, fruits et céréales dans le respect du sol et des saisons. Retrouvez-les dans nos paniers, à la boutique de la ferme et sur les marchés.', 'We grow vegetables, fruit and grain with care for the soil and the seasons. Find them in our farm boxes, at the farm shop and at local markets.'),
                     'buttons' => [[$T('Découvrir les paniers', 'See our farm boxes'), $baskets], [$T('Nos produits', 'Our produce'), $products]],
-                    'photo' => ['ferme-accueil', 'sprout', $T('Agricultrice tenant une caisse de légumes fraîchement récoltés dans un champ au lever du soleil', 'Farmer holding a crate of freshly harvested vegetables in a field at sunrise')],
+                    'photo' => ($o['layout'] ?? null) === 'b' ? ['ferme-accueil-b', 'sprout', $T('Ferme familiale entourée de champs et de prés au soleil couchant', 'Family farm surrounded by fields and meadows at sunset')] : ['ferme-accueil', 'sprout', $T('Agricultrice tenant une caisse de légumes fraîchement récoltés dans un champ au lever du soleil', 'Farmer holding a crate of freshly harvested vegetables in a field at sunrise')],
                 ]),
                 B::features($theme, ['eyebrow' => $T('Nos produits', 'Our produce'), 'title' => $T('Ce qui pousse à la ferme', 'What grows on the farm'), 'items' => $range]),
                 B::split($theme, [

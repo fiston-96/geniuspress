@@ -75,7 +75,7 @@ return [
                     'title' => $T('Des images vraies, pour des souvenirs qui durent', 'Honest images, for memories that last'),
                     'text' => $T('Mariages, portraits, familles et entreprises : je capte les moments tels qu’ils sont, avec discrétion et un regard attentif à la lumière.', 'Weddings, portraits, families and businesses: I capture moments as they are, discreetly and with an eye for light.'),
                     'buttons' => [[$T('Réserver une séance', 'Book a session'), $contact], [$T('Voir le portfolio', 'View portfolio'), $portfolio]],
-                    'photo' => ['photographe-accueil', 'camera', $T('Photographe tenant un appareil reflex en extérieur à la lumière dorée', 'Photographer holding a camera outdoors in golden light')],
+                    'photo' => ($o['layout'] ?? null) === 'b' ? ['photographe-accueil-b', 'camera', $T('Couple photographié dans un champ à l’heure dorée', 'Couple photographed in a field at golden hour')] : ['photographe-accueil', 'camera', $T('Photographe tenant un appareil reflex en extérieur à la lumière dorée', 'Photographer holding a camera outdoors in golden light')],
                 ]),
                 B::cards($theme, ['eyebrow' => $T('Mes univers', 'What I shoot'), 'title' => $T('Trois façons de raconter une histoire', 'Three ways to tell a story'), 'more' => $T('Découvrir', 'Discover'), 'items' => [
                     [$weddingPhotos[0][0], 'heart', $T('Mariage', 'Weddings'), $T('Un reportage documentaire, des préparatifs à la soirée, en photo et en film.', 'Documentary coverage, from getting ready to the party, in photo and film.'), $wedding],

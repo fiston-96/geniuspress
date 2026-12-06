@@ -57,7 +57,7 @@ return [
                     'title' => $T('Des voyages pensés pour vous, du rêve au retour', 'Trips designed for you, from the dream to the return'),
                     'text' => $T('Circuits accompagnés, itinéraires sur mesure et voyages de groupe : nos conseillers ont parcouru les destinations qu’ils vous proposent.', 'Escorted tours, tailor-made itineraries and group travel: our advisers have explored the destinations they recommend.'),
                     'buttons' => [[$T('Demander un devis', 'Request a quote'), $contact], [$T('Explorer les destinations', 'Explore destinations'), $destinations]],
-                    'photo' => ['voyage-accueil', 'plane', $T('Voyageuse avec sac à dos admirant un panorama de montagnes au lever du soleil', 'Traveler with a backpack admiring a mountain panorama at sunrise')],
+                    'photo' => ($o['layout'] ?? null) === 'b' ? ['voyage-accueil-b', 'plane', $T('Plage de sable blanc et eau turquoise sous les palmiers', 'White sand beach and turquoise water under palm trees')] : ['voyage-accueil', 'plane', $T('Voyageuse avec sac à dos admirant un panorama de montagnes au lever du soleil', 'Traveler with a backpack admiring a mountain panorama at sunrise')],
                 ]),
                 B::pillars($theme, ['eyebrow' => $T('Trois façons de voyager', 'Three ways to travel'), 'title' => $T('Le voyage qui vous ressemble', 'The trip that suits you'), 'items' => [
                     ['compass', $T('Circuits accompagnés', 'Escorted tours'), $T('Des itinéraires éprouvés en petits groupes, avec un guide francophone ou anglophone.', 'Proven itineraries in small groups, with an English- or French-speaking guide.')],

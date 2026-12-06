@@ -34,6 +34,8 @@ return [
 
         $sq = fn (int $m2) => $T(number_format($m2, 0, ',', ' ').' m²', number_format((int) round($m2 * 10.764)).' sq ft');
         $onRequest = $T('Prix sur demande', 'Price on request');
+        // Modèle « Riviera » : même pack, mais une page d'accueil construite autrement que « Signature ».
+        $riviera = ($o['layout'] ?? null) === 'riviera';
 
         // [slot, icône, titre, étiquette, prix, caractéristiques, lien, lieu]
         $villa = ['immobilier-prestige-villa-mer', 'waves', $T('Villa contemporaine face à la mer', 'Contemporary seafront villa'), $T('Exclusivité', 'Exclusive'), $onRequest,
@@ -66,12 +68,46 @@ return [
 
         $pages[] = ['key' => 'home', 'home' => true, 'slug' => $u('accueil', 'home'), 'title' => $T('Accueil', 'Home'),
             'description' => $T('Agence d’immobilier de prestige : villas en bord de mer, chalets, hôtels particuliers et domaines, vendus avec discrétion auprès d’acheteurs du monde entier.', 'Luxury real estate agency: seafront villas, chalets, private mansions and estates, sold with discretion to buyers from around the world.'),
-            'sections' => [
+            'sections' => $riviera ? [
+                L::splitScreen($theme, ['tone' => 'light', 'eyebrow' => $T('Riviera · Alpes · Grandes villes', 'Riviera · Alps · Great cities'),
+                    'title' => $T('Des maisons rares, montrées à peu de personnes', 'Rare homes, shown to very few people'),
+                    'text' => $T('Villas sur la crique, chalets, domaines et hôtels particuliers : une sélection courte, des visites privées et une vente menée en toute discrétion.', 'Villas above the cove, chalets, estates and private mansions: a short selection, private viewings and a sale handled with complete discretion.'),
+                    'photo' => ['immobilier-prestige-accueil-riviera', 'waves', $T('Terrasse d’une villa méditerranéenne surplombant la mer en plein soleil', 'Terrace of a Mediterranean villa overlooking the sea in full sun')],
+                    'buttons' => [[$T('Voir les propriétés', 'View the properties'), $properties], [$T('Vendre en toute discrétion', 'Sell discreetly'), $sell, 'outline']]]),
+                L::facts($theme, ['items' => [
+                    ['gem', $T('25 ans', '25 years'), $T('d’exigence et de discrétion', 'of high standards and discretion')],
+                    ['shield-check', '60 %', $T('des ventes conclues hors marché', 'of sales closed off-market')],
+                    ['globe', $T('14 pays', '14 countries'), $T('d’où viennent nos acquéreurs', 'our buyers come from')],
+                    ['clock', $T('9 semaines', '9 weeks'), $T('de délai moyen de vente', 'average time to sale')],
+                ]]),
+                L::listings($theme, ['eyebrow' => $T('Nouveautés', 'Just in'), 'title' => $T('Arrivées cette saison', 'New this season'), 'more' => $T('Découvrir', 'Discover'),
+                    'items' => [$hillside, $beach, $olive], 'buttons' => [[$T('Toutes les propriétés', 'All properties'), $properties, 'outline']]]),
+                L::bento($theme, ['bg' => 'light', 'eyebrow' => $T('Collections', 'Collections'), 'title' => $T('Où aimeriez-vous vous réveiller ?', 'Where would you like to wake up?'), 'rows' => [
+                    [['photo', 62, ['immobilier-prestige-collection-mer', 'waves', $T('Villa blanche au-dessus d’une crique turquoise', 'White villa above a turquoise cove')], $T('Bord de mer', 'Seafront'), $T('Villas sur la crique, maisons de plage, accès privés.', 'Villas above the cove, beach houses, private access.')],
+                        ['stat', 38, '120', $T('propriétés présentées cette année, dont la moitié jamais publiées', 'properties presented this year, half of them never published'), 'dark']],
+                    [['color', 34, 'mountain', $T('Montagne', 'Mountain'), $T('Chalets skis aux pieds et refuges d’architecte, de la vallée aux sommets.', 'Ski-in chalets and architect-designed retreats, from the valley to the peaks.'), 'accent'],
+                        ['photo', 66, ['immobilier-prestige-collection-villes', 'landmark', $T('Grand salon d’appartement ancien avec moulures et hautes fenêtres', 'Grand living room in a period apartment with moldings and tall windows')], $T('Grandes villes', 'Great cities'), $T('Hôtels particuliers, penthouses, appartements de réception.', 'Private mansions, penthouses, grand apartments.')]],
+                    [['photo', 50, ['immobilier-prestige-collection-campagne', 'sprout', $T('Domaine en pierre au milieu des vignes et des cyprès', 'Stone estate among vineyards and cypress trees')], $T('Campagne et vignobles', 'Countryside and vineyards'), $T('Domaines, bastides, haras et vignobles.', 'Estates, manor houses, stud farms and vineyards.')],
+                        ['photo', 50, ['immobilier-prestige-collection-lacs', 'gem', $T('Maison avec ponton en bois sur un lac de montagne au matin', 'House with a wooden dock on a mountain lake in the morning')], $T('Lacs', 'Lakes'), $T('Maisons d’architecte, pontons privés et rives préservées.', 'Architect-designed houses, private docks and unspoiled shores.')]],
+                ]]),
+                L::overlap($theme, ['eyebrow' => $T('Notre manifeste', 'Our manifesto'), 'title' => $T('Une maison ne se vend pas, elle se transmet', 'A home is not sold, it is handed on'),
+                    'photo' => ['immobilier-prestige-villa-piscine', 'droplet', $T('Vue aérienne d’une villa moderne avec piscine à débordement face à la mer', 'Aerial view of a modern villa with an infinity pool facing the sea')],
+                    'html' => $T('Nous choisissons peu de propriétés, nous les montrons à peu de personnes et nous prenons le temps qu’il faut. Chaque vendeur a un seul interlocuteur, du premier rendez-vous à la signature.', 'We take on few properties, show them to few people and take all the time it requires. Every seller has a single point of contact, from the first meeting to the signing.'),
+                    'bullets' => [$T('Estimation argumentée sous dix jours', 'A well-argued valuation within ten days'), $T('Photographe d’architecture et film du domaine', 'Architectural photographer and a film of the grounds'), $T('Dossier traduit pour nos acquéreurs étrangers', 'File translated for our international buyers')],
+                    'buttons' => [[$T('Découvrir l’agence', 'About the agency'), $agency, 'outline']]]),
+                L::numbered($theme, ['bg' => 'dark', 'eyebrow' => $T('Acheter avec nous', 'Buying with us'), 'title' => $T('Une recherche en quatre temps', 'A search in four steps'), 'items' => [
+                    [$T('Un entretien', 'A conversation'), $T('Votre façon de vivre, vos lieux, votre calendrier : nous écoutons avant de proposer quoi que ce soit.', 'How you live, where, and when: we listen before suggesting anything at all.')],
+                    [$T('Une sélection courte', 'A short list'), $T('Trois à cinq propriétés, dont certaines jamais publiées, avec un dossier complet pour chacune.', 'Three to five properties, some never published, each with a complete file.')],
+                    [$T('Des visites groupées', 'Viewings in one trip'), $T('Toutes les visites organisées en une ou deux journées, transferts compris.', 'All viewings arranged over one or two days, transfers included.')],
+                    [$T('Jusqu’aux clés', 'Through to the keys'), $T('Négociation, notaire, artisans et installation : nous restons à vos côtés après la signature.', 'Negotiation, notary, craftspeople and moving in: we stay by your side after the signing.')],
+                ]]),
+                L::reviews($theme, array_merge($reviews, ['bg' => 'light'])),
+                C::newsletter($theme, ['tone' => 'dark', 'eyebrow' => $T('Hors marché', 'Off-market'), 'title' => $T('Recevoir les propriétés confidentielles', 'Receive our confidential listings'),
+                    'text' => $T('Une lettre par mois, réservée à nos acquéreurs : les biens présentés avant toute publication.', 'One letter a month, for our buyers only: homes presented before they are ever published.'),
+                    'button' => $T('Recevoir la lettre', 'Get the letter'), 'name' => false]),
+            ] : [
                 L::slider($theme, ['slides' => [
-                    // Chaque modèle du pack a sa propre photo d'accueil (variante « riviera » du catalogue).
-                    [($o['layout'] ?? null) === 'riviera' ? 'immobilier-prestige-accueil-riviera' : $villa[0], 'waves', ($o['layout'] ?? null) === 'riviera'
-                        ? $T('Terrasse d’une villa méditerranéenne surplombant la mer en plein soleil', 'Terrace of a Mediterranean villa overlooking the sea in full sun')
-                        : $T('Villa contemporaine éclairée au crépuscule, piscine face à la mer', 'Contemporary villa lit up at dusk, pool facing the sea'), $T('Bord de mer', 'Seafront'), $T('L’horizon pour seul voisin', 'The horizon as your only neighbor'), $T('Une villa de 480 m² sur la crique, six suites et un accès privé à la mer.', 'A 5,170 sq ft villa above the cove, six suites and private access to the sea.'), $T('Découvrir la villa', 'Discover the villa'), $property],
+                    [$villa[0], 'waves', $T('Villa contemporaine éclairée au crépuscule, piscine face à la mer', 'Contemporary villa lit up at dusk, pool facing the sea'), $T('Bord de mer', 'Seafront'), $T('L’horizon pour seul voisin', 'The horizon as your only neighbor'), $T('Une villa de 480 m² sur la crique, six suites et un accès privé à la mer.', 'A 5,170 sq ft villa above the cove, six suites and private access to the sea.'), $T('Découvrir la villa', 'Discover the villa'), $property],
                     [$chalet[0], 'mountain', $T('Chalet en bois et pierre sous la neige, fenêtres éclairées à la tombée de la nuit', 'Timber and stone chalet in the snow, windows glowing at nightfall'), $T('Montagne', 'Mountain'), $T('Skis aux pieds, feu de cheminée', 'Ski in, fire on'), $T('Un chalet d’altitude avec spa, cinq suites et vue sur les sommets.', 'A high-altitude chalet with a spa, five suites and views of the peaks.'), $T('Voir les chalets', 'View chalets'), $collections],
                     [$mansion[0], 'landmark', $T('Façade en pierre d’un hôtel particulier éclairée le soir, porte cochère', 'Stone facade of a private mansion lit up in the evening, carriage gate'), $T('Grandes villes', 'Great cities'), $T('Le calme d’un jardin, au cœur de la ville', 'A quiet garden in the heart of the city'), $T('Un hôtel particulier de 650 m², présenté hors marché.', 'A 7,000 sq ft private mansion, offered off-market.'), $T('Toutes les propriétés', 'All properties'), $properties],
                 ]]),

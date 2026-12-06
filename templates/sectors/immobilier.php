@@ -65,7 +65,7 @@ return [
                     'title' => $T('Le bon bien, au bon prix, au bon moment', 'The right home, at the right price, at the right time'),
                     'text' => $T('Acheter, vendre, louer ou faire gérer : des conseillers qui connaissent chaque rue du secteur vous accompagnent de la première visite à la signature.', 'Buying, selling, renting or managing: agents who know every street in the area guide you from the first viewing to closing.'),
                     'buttons' => [[$T('Voir les biens', 'Browse listings'), $buy], [$T('Estimer mon bien', 'Value my property'), $valuation]],
-                    'photo' => ['immobilier-accueil', 'house', $T('Façade d’une maison moderne avec jardin et allée sous un ciel bleu', 'Front of a modern house with a garden and driveway under a blue sky')],
+                    'photo' => ($o['layout'] ?? null) === 'b' ? ['immobilier-accueil-b', 'house', $T('Salon lumineux d’un appartement avec grandes fenêtres', 'Bright apartment living room with large windows')] : ['immobilier-accueil', 'house', $T('Façade d’une maison moderne avec jardin et allée sous un ciel bleu', 'Front of a modern house with a garden and driveway under a blue sky')],
                 ]),
                 B::features($theme, ['cols' => 4, 'items' => [
                     ['key', $T('Acheter', 'Buy'), $T('Une sélection de biens vérifiés et des visites ciblées.', 'A selection of verified properties and targeted viewings.'), $buy, $T('Voir les biens', 'Browse')],

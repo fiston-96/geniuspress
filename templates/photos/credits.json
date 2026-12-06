@@ -4711,6 +4711,14 @@
         "url": "https://pixabay.com/photos/food-vegetables-healthy-market-7039506/",
         "license": "Pixabay Content License"
     },
+    "ferme-accueil-b": {
+        "id": 10071292,
+        "source": "pixabay",
+        "photographer": "fietzfotos",
+        "photographer_url": "https://pixabay.com/users/fietzfotos-6795508/",
+        "url": "https://pixabay.com/photos/landscape-mountain-panorama-winter-10071292/",
+        "license": "Pixabay Content License"
+    },
     "ferme-agro-accueil": {
         "id": 2843338,
         "source": "pixabay",
@@ -6389,6 +6397,14 @@
         "photographer": "Pexels",
         "photographer_url": "https://pixabay.com/users/Pexels-2286921/",
         "url": "https://pixabay.com/photos/house-architecture-front-yard-1836070/",
+        "license": "Pixabay Content License"
+    },
+    "immobilier-accueil-b": {
+        "id": 2650994,
+        "source": "pixabay",
+        "photographer": "Hencyx",
+        "photographer_url": "https://pixabay.com/users/Hencyx-6194733/",
+        "url": "https://pixabay.com/photos/indoor-home-bedroom-2650994/",
         "license": "Pixabay Content License"
     },
     "immobilier-annonces-accueil": {
@@ -9255,6 +9271,14 @@
         "url": "https://pixabay.com/photos/photographer-taking-photos-sunset-3986846/",
         "license": "Pixabay Content License"
     },
+    "photographe-accueil-b": {
+        "id": 1867098,
+        "source": "pixabay",
+        "photographer": "Pexels",
+        "photographer_url": "https://pixabay.com/users/Pexels-2286921/",
+        "url": "https://pixabay.com/photos/couple-lovers-portrait-man-woman-1867098/",
+        "license": "Pixabay Content License"
+    },
     "photographe-blog-aise": {
         "id": 1869534,
         "source": "pixabay",
@@ -11093,6 +11117,14 @@
         "photographer": "Mrexentric",
         "photographer_url": "https://pixabay.com/users/Mrexentric-3816210/",
         "url": "https://pixabay.com/photos/switzerland-sunrise-mountain-clouds-4290226/",
+        "license": "Pixabay Content License"
+    },
+    "voyage-accueil-b": {
+        "id": 1836335,
+        "source": "pixabay",
+        "photographer": "Pexels",
+        "photographer_url": "https://pixabay.com/users/Pexels-2286921/",
+        "url": "https://pixabay.com/photos/beach-island-ocean-sea-seascape-1836335/",
         "license": "Pixabay Content License"
     },
     "voyage-agence": {
