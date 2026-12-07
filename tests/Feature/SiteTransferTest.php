@@ -120,6 +120,25 @@ class SiteTransferTest extends TestCase
         $this->get('/')->assertOk()->assertSee($media->url, false);
     }
 
+    public function test_reimporting_the_same_site_reuses_identical_media(): void
+    {
+        $media = $this->buildSite();
+        $zip = app(SiteExporter::class)->export($this->sandbox.'/export.zip');
+
+        $report = app(SiteImporter::class)->import($zip, $this->admin, replace: true);
+
+        $this->assertSame(0, $report['media']);
+        $this->assertSame($media->id, Media::sole()->id);
+        $home = Page::where('locale', 'fr')->where('is_home', true)->sole();
+        $this->assertSame($media->id, $this->widgetsOf($home->content)[0]['settings']['media_id']);
+        $this->assertSame($media->url, $home->content['elements'][0]['settings']['background_image']);
+
+        // Même nom, contenu différent : l'image du site n'est pas prise pour celle de l'archive.
+        Storage::disk('public')->put($media->path, str_repeat('x', $media->size));
+        $this->assertSame(1, app(SiteImporter::class)->import($zip, $this->admin, replace: true)['media']);
+        $this->assertSame(2, Media::count());
+    }
+
     public function test_merge_mode_keeps_the_current_home_page_and_renames_conflicts(): void
     {
         $this->buildSite();

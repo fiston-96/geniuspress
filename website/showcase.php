@@ -194,7 +194,7 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
                 K::w('carousel', [
                     'items' => array_map(fn ($id) => K::photoFields(S::captureSlot($id, $lang) ?? 'capture-'.$id, 'layout-template', $catalog[$id]['name'][$lang]) + [
                         'title' => $catalog[$id]['name'][$lang], 'text' => $sectors[$catalog[$id]['sector']]['name'][$lang] ?? '', 'link' => S::demoUrl($id, $lang),
-                    ], ['ong-horizon', 'medias-tv-ecran', 'ecole-excellence', 'eglise-grace', 'restaurant-lac', 'medias-radio-onde', 'hopital-soin', 'tech-nova', 'gouvernement-republique', 'commerce-elegance', 'art-deco-wax', 'cabinet-justice']),
+                    ], ['ong-horizon', 'boutique-mobile-comptoir', 'medias-tv-ecran', 'ecole-excellence', 'eglise-grace', 'boutique-chaussures-foulee', 'restaurant-lac', 'medias-radio-onde', 'hopital-soin', 'tech-nova', 'boutique-auto-piston', 'gouvernement-republique', 'commerce-elegance', 'art-deco-wax', 'cabinet-justice']),
                     'per_view' => 3, 'per_view_tablet' => 2, 'per_view_mobile' => 1, 'gap' => 24, 'ratio' => '16:9', 'card' => true, 'autoplay' => true, 'interval' => 5,
                     'arrows' => true, 'dots' => true, 'radius' => 10, 'title_color' => $encre,
                 ]),
@@ -337,6 +337,13 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
                         $t('Plugins : widgets, routes, hooks, traductions ; un plugin défaillant est désactivé tout seul.', 'Plugins: widgets, routes, hooks, translations; a faulty plugin is switched off automatically.'),
                         $t('Installation par navigateur, ligne de commande, paquet zip ou Docker.', 'Install from the browser, the command line, a zip package or Docker.'),
                     ])],
+                    ['title' => $t('Boutique et caisse', 'Store and point of sale'), 'html' => $li([
+                        $t('Boutique en ligne : rayons, variantes, panier, livraison et retrait, suivi des commandes.', 'Online store: departments, variants, cart, delivery and pickup, order tracking.'),
+                        $t('Paiement à la livraison, par carte ou Mobile Money, avec votre propre compte Stripe, Flutterwave ou CinetPay.', 'Cash on delivery, card or Mobile Money, with your own Stripe, Flutterwave or CinetPay account.'),
+                        $t('Caisse, tickets, factures, devis et avoirs ; clients, acomptes et dettes.', 'Point of sale, receipts, invoices, quotes and credit notes; customers, deposits and balances.'),
+                        $t('Un seul stock pour la boutique en ligne et les magasins ; fournisseurs et achats.', 'One stock for the online store and your shops; suppliers and purchases.'),
+                        $t('Codes-barres, lots et péremption, numéros de série, tarifs par client : activés seulement si vous en avez besoin.', 'Barcodes, batches and expiry dates, serial numbers, customer pricing: switched on only if you need them.'),
+                    ])],
                 ]]),
             ], ['gap' => 32]),
 
@@ -373,8 +380,8 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
                     ]), 'icon_color' => 'global:accent', 'gap' => 12]),
                 ], '55%', ['gap' => 18, 'justify' => 'center']),
                 K::col([
-                    K::w('counter', ['number' => count($sectors), 'label' => $t('secteurs connus de l’assistant', 'sectors known to the assistant'), 'number_color' => 'global:primary', 'number_size' => 64, 'align' => 'center']),
-                    K::w('counter', ['number' => $pagesPerLang * 2, 'label' => $t('pages de modèles qu’il peut rédiger pour vous', 'template pages it can write for you'), 'number_color' => 'global:primary', 'number_size' => 64, 'align' => 'center', 'separator' => 'space']),
+                    K::w('counter', ['number' => count($sectors), 'label' => $t('secteurs connus de l’assistant', 'sectors known to the assistant'), 'number_color' => 'global:primary', 'number_size' => 64, 'number_size_mobile' => 40, 'align' => 'center']),
+                    K::w('counter', ['number' => $pagesPerLang * 2, 'label' => $t('pages de modèles qu’il peut rédiger pour vous', 'template pages it can write for you'), 'number_color' => 'global:primary', 'number_size' => 64, 'number_size_mobile' => 40, 'align' => 'center', 'separator' => 'space']),
                 ], '45%', $theme->card(['gap' => 28, 'justify' => 'center', 'padding' => ['t' => 48, 'r' => 32, 'b' => 48, 'l' => 32]])),
             ], ['gap' => 56, 'gap_tablet' => 32, 'align' => 'center'])], ['css_id' => 'ia']),
 
@@ -394,13 +401,25 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
                 'eyebrow' => $t('Pour les ONG', 'For NGOs'),
                 'title' => $t('Racontez votre impact, dans toutes vos langues', 'Tell your impact story, in all your languages'),
                 'html' => $t(
-                    '<p>Pages de projets, chiffres d’impact, appels aux dons, contenus en plusieurs langues pour vos partenaires et vos bénéficiaires. Six modèles sont conçus pour les ONG et associations.</p><p>Le plugin officiel de dons, par carte bancaire, Mobile Money et autres moyens de paiement, est prévu dans une prochaine phase.</p>',
-                    '<p>Project pages, impact figures, calls for donations, content in several languages for your partners and the people you serve. Six templates are designed for NGOs and nonprofits.</p><p>The official donations plugin, with card, Mobile Money and other payment methods, is planned for a later phase.</p>'
+                    '<p>Pages de projets, chiffres d’impact, appels aux dons, contenus en plusieurs langues pour vos partenaires et vos bénéficiaires. '.count(S::bySector('ong')).' modèles sont conçus pour les ONG et associations.</p><p>Le plugin officiel de dons, par carte bancaire, Mobile Money et autres moyens de paiement, est prévu dans une prochaine phase.</p>',
+                    '<p>Project pages, impact figures, calls for donations, content in several languages for your partners and the people you serve. '.count(S::bySector('ong')).' templates are designed for NGOs and nonprofits.</p><p>The official donations plugin, with card, Mobile Money and other payment methods, is planned for a later phase.</p>'
                 ),
                 'buttons' => [[$t('Modèles pour ONG', 'NGO templates'), $u('templates', 'ong')]],
                 'photo' => ['ong-equipe-terrain', 'users', $t('Équipe de terrain avec des habitants', 'Field team with residents')],
                 'reverse' => true,
             ]) + [],
+
+            B::split($theme, [
+                'eyebrow' => $t('Pour les commerçants', 'For merchants'),
+                'title' => $t('Vendez en ligne et en magasin, avec un seul stock', 'Sell online and in store, with a single stock'),
+                'html' => $t(
+                    '<p>Partez d’un modèle de boutique déjà garni de produits : mode, épicerie, téléphones, pièces auto, bijoux… Ouvrez la démonstration, remplissez le panier, puis remplacez les produits par les vôtres.</p><p>La caisse, les factures et le stock utilisent les mêmes produits que la boutique en ligne.</p>',
+                    '<p>Start from a store template already stocked with products: fashion, groceries, phones, car parts, jewelry… Open the demo, fill the cart, then swap in your own products.</p><p>The point of sale, invoices and stock use the same products as the online store.</p>'
+                ),
+                'buttons' => [[$t('Modèles de boutiques', 'Store templates'), $u('templates', 'boutique')]],
+                'photo' => ['boutique-mobile-accueil', 'shopping-cart', $t('Bureau avec ordinateur portable et téléphone', 'Desk with a laptop and a phone')],
+                'bg' => 'light',
+            ]),
 
             B::cta($theme, [
                 'title' => $t('Essayez un modèle maintenant', 'Try a template now'),
@@ -434,8 +453,8 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
         'title' => $t('Modèles', 'Templates'),
         'meta_title' => $t($templates.' modèles de sites · GeniusPress', $templates.' website templates · GeniusPress'),
         'meta_description' => $t(
-            $templates.' modèles de sites pour églises, écoles, ONG, hôpitaux, commerces, restaurants et plus, dont un gratuit dans chaque secteur : 8 pages chacun, en français et en anglais, avec démonstration en direct.',
-            $templates.' website templates for churches, schools, NGOs, hospitals, shops, restaurants and more, including a free one in every sector: 8 pages each, in French and English, with a live demo.'
+            $templates.' modèles de sites pour églises, écoles, ONG, hôpitaux, boutiques en ligne, restaurants et plus, dont un gratuit dans chaque secteur : 8 pages chacun, en français et en anglais, avec démonstration en direct.',
+            $templates.' website templates for churches, schools, NGOs, hospitals, online stores, restaurants and more, including a free one in every sector: 8 pages each, in French and English, with a live demo.'
         ),
         'elements' => [
             $pageHead($t(($templates * 16).' pages prêtes, en français et en anglais', ($templates * 16).' ready pages, in French and English'),

@@ -98,7 +98,7 @@ class SiteImporter
             }
 
             // Les fichiers sont copiés avant la transaction ; supprimés si elle échoue.
-            [$mediaIds, $urlMap, $created] = $this->importMedia($zip, $mediaList, $manifest, $author, $report);
+            [$mediaIds, $urlMap, $created] = $this->importMedia($zip, $mediaList, $manifest, $author, $report, $replace);
 
             try {
                 DB::transaction(function () use ($pages, $terms, $posts, $layouts, $settings, $shop, $locales, $withSettings, $replace, $author, $mediaIds, $urlMap, &$report) {
@@ -153,7 +153,7 @@ class SiteImporter
     }
 
     /** @return array{0: array<int,int>, 1: array<string,string>, 2: list<Media>} */
-    private function importMedia(ZipArchive $zip, array $list, array $manifest, ?User $author, array &$report): array
+    private function importMedia(ZipArchive $zip, array $list, array $manifest, ?User $author, array &$report, bool $replace = false): array
     {
         $ids = [];
         $urls = [];
@@ -182,6 +182,14 @@ class SiteImporter
                 continue;
             }
 
+            // Réimport du même site : une image déjà présente à l'identique est réutilisée, pas dupliquée.
+            if ($replace && ($same = $this->identicalMedia($item, $data))) {
+                $ids[(int) $item['id']] = $same->id;
+                $this->mapMediaUrls($urls, $item, $oldStorage, $same);
+
+                continue;
+            }
+
             $name = Str::slug(pathinfo((string) ($item['original_name'] ?? 'fichier'), PATHINFO_FILENAME)) ?: 'fichier';
             $path = 'uploads/'.now()->format('Y/m').'/'.$name.'-'.Str::lower(Str::random(6)).'.'.$ext;
             Storage::disk('public')->put($path, $data);
@@ -201,12 +209,7 @@ class SiteImporter
             $created[] = $media;
             $ids[(int) $item['id']] = $media->id;
 
-            // Adresses de l'ancien fichier telles qu'elles apparaissent dans le contenu des pages.
-            $old = ltrim((string) $item['path'], '/');
-            if ($oldStorage !== '') {
-                $urls[$oldStorage.'/'.$old] = $media->url;
-            }
-            $urls['/storage/'.$old] = parse_url($media->url, PHP_URL_PATH) ?: $media->url;
+            $this->mapMediaUrls($urls, $item, $oldStorage, $media);
             $report['media']++;
         }
 
@@ -214,6 +217,28 @@ class SiteImporter
         uksort($urls, fn ($a, $b) => strlen($b) <=> strlen($a));
 
         return [$ids, $urls, $created];
+    }
+
+    /** Média déjà enregistré avec le même nom, la même taille et le même contenu (le plus récent). */
+    private function identicalMedia(array $item, string $data): ?Media
+    {
+        $name = Str::limit((string) ($item['original_name'] ?? ''), 250, '');
+        if ($name === '') {
+            return null;
+        }
+
+        return Media::query()->where('disk', 'public')->where('original_name', $name)->where('size', strlen($data))->latest('id')->limit(5)->get()
+            ->first(fn (Media $m) => Storage::disk('public')->exists($m->path) && Storage::disk('public')->get($m->path) === $data);
+    }
+
+    /** Adresses de l'ancien fichier, telles qu'elles apparaissent dans le contenu des pages → nouvelle adresse. */
+    private function mapMediaUrls(array &$urls, array $item, string $oldStorage, Media $media): void
+    {
+        $old = ltrim((string) $item['path'], '/');
+        if ($oldStorage !== '') {
+            $urls[$oldStorage.'/'.$old] = $media->url;
+        }
+        $urls['/storage/'.$old] = parse_url($media->url, PHP_URL_PATH) ?: $media->url;
     }
 
     private function importSettings(array $settings, bool $replace): void
