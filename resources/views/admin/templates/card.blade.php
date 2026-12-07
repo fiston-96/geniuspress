@@ -29,7 +29,7 @@
             <p class="rounded-md bg-brand-50 px-3 py-2 text-sm text-brand-900">✨ {{ $reason }}</p>
         @endif
         <p class="text-sm text-slate-600">{{ $t['description'][$lang] ?? '' }}</p>
-        <p class="text-xs text-slate-500">{{ implode(' · ', array_filter([$styleNames[$t['style']['hero'] ?? ''] ?? null, implode(' / ', $t['fonts'] ?? []), __(':count pages', ['count' => count($t['pages'] ?? [])])])) }}</p>
+        <p class="text-xs text-slate-500">{{ implode(' · ', array_filter([$styleNames[$t['style']['hero'] ?? ''] ?? null, implode(' / ', $t['fonts'] ?? []), __(':count pages', ['count' => count($t['pages'] ?? [])]), ! empty($t['products']) ? __('boutique de :count produits', ['count' => $t['products']]) : null])) }}</p>
         @if (! empty($t['credits']))
             @php
                 $names = array_values(array_unique(array_column($t['credits'], 'photographer')));

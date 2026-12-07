@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Setting;
 use App\Site\Permalinks;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * Réglages de la vente en ligne : ouverture, magasin d'expédition, livraison, retrait,
@@ -54,6 +55,9 @@ class OnlineController extends Controller
             'manual_instructions' => ['nullable', 'string', 'max:1000'],
             'per_page' => ['nullable', 'integer', 'min:4', 'max:48'],
             'show_out_of_stock' => ['nullable', 'boolean'],
+            'style' => ['nullable', Rule::in(Storefront::STYLES)],
+            'ratio' => ['nullable', Rule::in(Storefront::RATIOS)],
+            'radius' => ['nullable', 'integer', 'min:0', 'max:40'],
             'gateways' => ['nullable', 'array'],
             'gateways.*' => ['nullable', 'array'],
             'gateways.*.*' => ['nullable', 'string', 'max:500'],

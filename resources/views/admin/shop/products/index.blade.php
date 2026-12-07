@@ -7,6 +7,15 @@
     </div>
     <div class="mt-6">@include('admin.shop.partials.catalog-tabs')</div>
 
+    @if ($demoCount)
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <p class="flex items-start gap-2"><x-icon name="circle-alert" class="mt-0.5 h-4 w-4 shrink-0" /><span>{{ __(':count produits viennent du modèle de site. Modifiez-les pour les garder, ou supprimez-les avant d’ouvrir votre boutique.', ['count' => $demoCount]) }}</span></p>
+            <form method="POST" action="{{ route('admin.shop.products.demo.clear') }}" onsubmit="return confirm(@js(__('Supprimer définitivement les produits de démonstration ? Ceux que vous avez modifiés ou vendus sont gardés.')))">@csrf @method('DELETE')
+                <button class="inline-flex items-center gap-2 rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-semibold hover:bg-amber-100"><x-icon name="trash-2" class="h-4 w-4" />{{ __('Supprimer les exemples') }}</button>
+            </form>
+        </div>
+    @endif
+
     <form method="GET" class="flex flex-wrap items-center gap-2">
         <div class="relative w-full sm:w-80">
             <x-icon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />

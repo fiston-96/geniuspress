@@ -921,7 +921,8 @@ document.addEventListener('submit', async (event) => {
     const button = form.querySelector('[type="submit"]');
     button?.setAttribute('disabled', '');
     try {
-        const response = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+        // « form.action » désigne ici le champ caché du même nom : l'adresse se lit dans l'attribut.
+        const response = await fetch(form.getAttribute('action'), { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' }, credentials: 'same-origin' });
         const data = await response.json();
         document.querySelectorAll('[data-gp-cart-count]').forEach((el) => {
             el.textContent = String(data.count ?? 0);

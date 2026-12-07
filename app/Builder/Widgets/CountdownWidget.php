@@ -16,6 +16,7 @@ class CountdownWidget extends Widget
     {
         return [
             'date' => 'datetime',
+            'repeat' => 'enum:none,daily,weekly,monthly',
             'days_label' => 'string:30',
             'hours_label' => 'string:30',
             'minutes_label' => 'string:30',
@@ -30,7 +31,7 @@ class CountdownWidget extends Widget
 
     public function translatable(): array { return ['days_label', 'hours_label', 'minutes_label', 'seconds_label', 'expired_text']; }
 
-    public function aiExcluded(): array { return ['date']; }
+    public function aiExcluded(): array { return ['date', 'repeat']; }
 
     public function render(array $s, string $id, RenderContext $ctx): string
     {
@@ -44,6 +45,10 @@ class CountdownWidget extends Widget
 
         // Date saisie dans le fuseau horaire du site ; le reste est calculé au moment du rendu.
         $target = Carbon::parse($s['date'], config('app.timezone'));
+        // Offre du jour, de la semaine ou du mois : une fois passée, la date avance d'elle-même à la prochaine échéance.
+        if ($target->isPast() && ($step = ['daily' => 'day', 'weekly' => 'week', 'monthly' => 'month'][$s['repeat'] ?? 'none'] ?? null)) {
+            $target = $target->add($step, (int) floor($target->diffInUnit($step, now())) + 1);
+        }
         $left = max(0, $target->getTimestamp() - time());
         $parts = [
             'd' => [intdiv($left, 86400), $s['days_label'] ?? __('jours')],

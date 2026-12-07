@@ -104,6 +104,7 @@ Route::prefix('boutique')->name('shop.')->group(function () {
         Route::get('/produits/{product}', [Shop\ProductController::class, 'edit'])->name('products.edit');
         Route::put('/produits/{product}', [Shop\ProductController::class, 'update'])->name('products.update');
         Route::put('/produits/{product}/variantes', [Shop\ProductController::class, 'variants'])->name('products.variants');
+        Route::delete('/produits/demonstration', [Shop\ProductController::class, 'clearDemo'])->name('products.demo.clear');
         Route::delete('/produits/{product}', [Shop\ProductController::class, 'destroy'])->name('products.destroy');
         Route::get('/categories', [Shop\CategoryController::class, 'index'])->name('categories.index');
         Route::post('/categories', [Shop\CategoryController::class, 'store'])->name('categories.store');

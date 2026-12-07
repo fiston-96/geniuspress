@@ -156,6 +156,7 @@ export const THEME_WIDGETS = {
         icon: 'M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-5-5',
         defaults: {},
         controls: [
+            { key: 'scope', label: t('Chercher dans'), type: 'select', options: [{ value: 'posts', label: t('Les articles') }, { value: 'shop', label: t('Les produits de la boutique') }] },
             { key: 'placeholder', label: t('Texte d’invite'), type: 'text', placeholder: t('Rechercher dans le site…') },
             { key: 'button_text', label: t('Texte du bouton'), type: 'text', placeholder: t('Rechercher') },
             { key: 'button_color', label: t('Couleur du bouton'), type: 'color', tab: 'style' },

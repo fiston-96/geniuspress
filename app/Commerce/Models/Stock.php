@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['product_id', 'location_id', 'quantity'])]
 class Stock extends Model
 {
+    use UsesShopConnection;
+
     protected $table = 'shop_stocks';
 
     protected function casts(): array

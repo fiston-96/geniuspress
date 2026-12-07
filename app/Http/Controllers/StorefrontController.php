@@ -18,6 +18,7 @@ use App\Models\Setting;
 use App\Site\Permalinks;
 use App\Site\SiteContext;
 use App\Site\SiteResponder;
+use App\Templates\DemoShop;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
@@ -75,7 +76,8 @@ class StorefrontController extends Controller
 
         if ($rest === []) {
             // Une page publiée qui porte l'adresse de la boutique l'emporte (grilles de produits…).
-            $page = Page::query()->where('locale', $locale)->where('slug', $segments[0])->first();
+            // (Démonstration d'un modèle : ses pages sont cherchées avant, dans son archive.)
+            $page = DemoShop::active() ? null : Page::query()->where('locale', $locale)->where('slug', $segments[0])->first();
             if ($page && ($page->isPublished() || $request->user())) {
                 return null;
             }
@@ -106,6 +108,7 @@ class StorefrontController extends Controller
     {
         $site = new SiteContext($kind, $locale);
         $site->shop = $shop;
+        $site->library = DemoShop::$library;
 
         return $site;
     }
@@ -170,6 +173,7 @@ class StorefrontController extends Controller
     public function cart(Request $request)
     {
         abort_unless(Storefront::open(), 404);
+        $this->speak($request);
         $data = $request->validate([
             'action' => ['required', Rule::in(['add', 'set', 'remove'])],
             'product' => ['required', 'integer'],
@@ -211,6 +215,7 @@ class StorefrontController extends Controller
     public function checkout(Request $request)
     {
         abort_unless(Storefront::open(), 404);
+        $this->speak($request);
         $data = $request->validate([
             'locale' => ['nullable', 'string', 'max:10'],
             'name' => ['required', 'string', 'max:150'],
@@ -286,6 +291,13 @@ class StorefrontController extends Controller
         }
 
         return response()->json(['received' => true]);
+    }
+
+    /** Messages et erreurs du panier et de la commande : dans la langue de la page, pas dans celle du navigateur. */
+    private function speak(Request $request): void
+    {
+        $locale = $request->input('locale');
+        app()->setLocale($this->locale(is_string($locale) ? $locale : null));
     }
 
     private function locale(?string $locale): string

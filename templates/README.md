@@ -1,11 +1,11 @@
 # Modèles de sites
 
-Le catalogue compte **159 modèles** dans 21 secteurs : 10 secteurs × 6 thèmes, le secteur Médias et
+Le catalogue compte **168 modèles** dans 22 secteurs : 10 secteurs × 6 thèmes, le secteur Médias et
 presse (6 packs × 2 thèmes), 25 packs métiers internationaux × 2 thèmes, 6 packs créateurs,
 associations et startups (15 modèles à structure propre), 11 packs à structure propre pour
-l'immobilier, le tourisme, l'agriculture et l'événementiel (14 modèles) et 8 packs à structure
-propre pour les agences, artisans, transport et beauté (8 modèles), 8 pages chacun, en
-français et en anglais. Chaque modèle s'installe comme une
+l'immobilier, le tourisme, l'agriculture et l'événementiel (14 modèles), 8 packs à structure
+propre pour les agences, artisans, transport et beauté (8 modèles) et 9 boutiques en ligne avec
+leurs produits, 8 pages chacun, en français et en anglais. Chaque modèle s'installe comme une
 sauvegarde de site et se prévisualise sans installation.
 
 | Secteur | Pack | Pages |
@@ -76,6 +76,15 @@ sauvegarde de site et se prévisualise sans installation.
 | Transport : chauffeur privé | `transport-chauffeur` | accueil, services, flotte, tarifs, entreprises, mariages et événements, journal, contact |
 | Beauté : institut | `beaute-institut` | accueil, soins, forfaits et cures, l'institut, équipe, cartes cadeaux, conseils beauté, contact |
 | Beauté : bar à ongles et cils | `beaute-ongles` | accueil, prestations, galerie, abonnements, réserver, le studio, tendances, contact |
+| Boutique en ligne : mode | `boutique-mode` | accueil (photo plein écran), lookbook, la marque, guide des tailles, livraison et retours, FAQ, nos boutiques, contact |
+| Boutique en ligne : cosmétiques | `boutique-beaute` | accueil (titre centré, pastilles), rituels, ingrédients, notre histoire, conseil personnalisé, rapporter ses flacons, livraison, contact |
+| Boutique en ligne : épicerie | `boutique-epicerie` | accueil (vitrine en tuiles), panier de la semaine, producteurs, livraison, professionnels, le magasin, recettes, contact |
+| Boutique en ligne : high-tech | `boutique-tech` | accueil (produit vedette), comparer, réparation, reprise, garantie et livraison, entreprises, le magasin, contact |
+| Boutique en ligne : maison et décoration | `boutique-maison` | accueil (mosaïque, pièce à acheter), ambiances, artisans, échantillons, livraison et montage, conseil déco, showroom, contact |
+| Boutique en ligne : bijoux | `boutique-bijoux` | accueil (carte en chevauchement), sur mesure, mariage, l'atelier, entretien, guide des tailles, la boutique-atelier, contact |
+| Boutique en ligne : ordinateurs, téléphones et accessoires | `boutique-mobile` | accueil (rayons et promotions), bien choisir, payer en plusieurs fois, compatibilité, écoles et entreprises, livraison et garantie, nos magasins, contact |
+| Boutique en ligne : mécanique et pièces de rechange | `boutique-auto` | accueil (recherche de pièce), trouver sa pièce, montage au garage, carnet d'entretien, compte pro, livraison et retours, le magasin, contact |
+| Boutique en ligne : habits et souliers | `boutique-chaussures` | accueil (titre géant), tailles et pointures, cordonnerie, entretien, échanges gratuits, notre histoire, nos boutiques, contact |
 
 Un secteur peut réunir plusieurs packs : les modèles du secteur `medias` et des packs métiers déclarent leur pack
 (`'pack' => 'medias-radio'`, dernier argument de `$tpl` dans `catalog.php`). Les emplacements de
@@ -156,6 +165,19 @@ changé (pack `association` : « espace-membres » / « members-area »).
   `terms` (rubriques), `timeline` (parcours), `platforms` (plateformes d'écoute) et `posts` (grille
   d'articles avec `layout => carousel`). Les vidéos d'exemple sont des films libres de la Blender
   Foundation (CC BY), à remplacer par celles du média.
+- **Boutiques en ligne** (`App\Templates\ShopBlocks`) : le pack renvoie aussi `shop` (rayons, produits
+  avec prix, prix barré et options, livraisons, retrait), écrit dans `shop.json` de l'archive. Les
+  sections citent les produits et les rayons par leur clé (`'products' => ['robe', 'sac']`,
+  `S::url('robes')`). Accueils : `heroTiles`, `heroProduct`, `heroMarket` (rayons et promotions),
+  `heroFinder` (recherche de produit) ; sections : grilles, rayons, éditorial, silhouette à acheter,
+  offre avec compte à rebours qui recommence, rituel pas à pas, garanties. En-têtes `header-shop*`
+  avec panier. La démonstration (`App\Templates\DemoShop`) charge ces produits dans une base SQLite en
+  mémoire et fait tourner le vrai catalogue et le vrai panier, sans toucher au site ni accepter de
+  commande (extension PHP `pdo_sqlite`). À l'installation, `App\Transfer\ShopImporter` crée les
+  produits et ouvre la boutique ; les produits du marchand ne sont jamais remplacés, et ceux de
+  démonstration se suppriment en un clic depuis la liste des produits.
+- **Navigation du pack** : le pied de page mène à tous les `footer_links` (répartis entre ses listes, ou
+  dans sa ligne du bas) ; `announcement` remplit la barre d'annonce, `hours` les horaires du pied.
 - Les photos sont des **emplacements** (`{pack}-accueil`, `{pack}-equipe-1`…). Chacun reçoit une
   photo libre de droits de [Pixabay](https://pixabay.com/service/license-summary/) (ou
   [Pexels](https://www.pexels.com/license/)) ; un emplacement sans photo garde

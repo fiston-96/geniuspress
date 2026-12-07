@@ -72,6 +72,8 @@ final class TemplateBuilder
         $navigation = ['header' => ['enabled' => true, 'sticky' => true, 'style' => $def['header_style'] ?? 'light', 'cta_url' => null], 'footer' => ['enabled' => true, 'credit' => true], 'locales' => []];
         $summary = [];
         $navigations = [];
+        $shop = [];
+        $typography = [];
         foreach (self::LOCALES as $lang) {
             $site = ($pack['build'])($lang, $theme, $def['options'] ?? []);
             $prefix = $lang === 'fr' ? '' : '/'.$lang;
@@ -97,6 +99,12 @@ final class TemplateBuilder
             $navigation['locales'][$lang] = $this->localize(array_diff_key($site['navigation'], ['announcement' => 1]), $prefix);
             if (! empty($site['blog'])) {
                 $this->blog($id, $lang, $prefix, $theme, $site['blog'], $blog, $terms, $posts, $layouts);
+            }
+            // Boutique en ligne : produits de démonstration (mêmes identifiants dans chaque langue).
+            if (! empty($site['shop'])) {
+                $shop['locales'][$lang] = $site['shop'];
+                // Boutons des pages de la boutique (panier, fiche produit) : la forme de ceux du modèle.
+                $typography = ($site['typography'] ?? []) + ['buttons' => ['radius' => $theme->buttonRadius()]];
             }
         }
 
@@ -130,7 +138,7 @@ final class TemplateBuilder
             }
         }
 
-        $settings = $theme->settings() + ['navigation' => $navigation, 'locales' => self::LOCALES] + ($blog['locales'] ? ['blog' => $blog] : []);
+        $settings = $theme->settings() + ['navigation' => $navigation, 'locales' => self::LOCALES] + ($blog['locales'] ? ['blog' => $blog] : []) + ($typography ? ['typography' => $typography] : []);
 
         @mkdir($outputDir, 0775, true);
         $path = $outputDir.'/'.$id.'.zip';
@@ -152,6 +160,9 @@ final class TemplateBuilder
         $zip->addFromString('terms.json', $json($terms));
         $zip->addFromString('posts.json', $json($posts));
         $zip->addFromString('layouts.json', $json($layouts));
+        if ($shop) {
+            $zip->addFromString('shop.json', $json($shop));
+        }
         foreach ($files as $name => $data) {
             $zip->addFromString($name, $data);
         }
@@ -170,6 +181,7 @@ final class TemplateBuilder
             'locales' => self::LOCALES,
             'pages' => array_map(fn ($key, $p) => ['key' => $key, 'title' => $p['title']], array_keys($summary), $summary),
             'posts' => intdiv(count($posts), count(self::LOCALES)),
+            'products' => count($shop['locales']['fr']['products'] ?? []),
             'photos' => count($media),
             // Photos libres de droits (licences Pixabay ou Pexels : usage libre, crédit apprécié) ; le reste est illustré.
             'credits' => $credits,

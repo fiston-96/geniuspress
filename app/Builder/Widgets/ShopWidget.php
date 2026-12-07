@@ -26,7 +26,7 @@ abstract class ShopWidget extends Widget
     /** Formulaire « ajouter au panier » (marche sans script ; site.js l'envoie sans recharger). */
     protected function addForm(int $productId, string $locale, string $text, string $class = 'gp-btn gp-btn-md', bool $quantity = false): string
     {
-        return '<form class="gp-shop-buybtn" method="post" action="'.e(route('shop.cart')).'" data-gp-cart-form>'
+        return '<form class="gp-shop-buybtn" method="post" action="'.e(Storefront::cartAction()).'" data-gp-cart-form>'
             .'<input type="hidden" name="_token" value="'.e(csrf_token()).'">'
             .'<input type="hidden" name="action" value="add">'
             .'<input type="hidden" name="product" value="'.$productId.'">'

@@ -111,7 +111,12 @@ class TemplateController extends Controller
             $profile['sector'] = $entry['sector'];
             Setting::write(['site_profile' => $profile]);
         }
-        $message = __('Modèle « :name » installé : :count pages.', ['name' => $name, 'count' => $report['pages']]);
+        $message = $report['products']
+            ? __('Modèle « :name » installé : :count pages et :products produits de démonstration.', ['name' => $name, 'count' => $report['pages'], 'products' => $report['products']])
+            : __('Modèle « :name » installé : :count pages.', ['name' => $name, 'count' => $report['pages']]);
+        if ($report['warnings']) {
+            session()->flash('warnings', $report['warnings']);
+        }
 
         if ($request->boolean('fill') && ! empty($profile['name']) && app(LlmGateway::class)->isConfigured() && $report['page_ids']) {
             // Le nom et la présentation de l'organisation servent ensuite à toutes les rédactions.

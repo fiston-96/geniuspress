@@ -63,6 +63,12 @@ final class SectorKnowledge
             Tone: friendly, trustworthy, practical; simple calls to action.
             Never invent: prices, brands carried, delivery areas or fees, warranties, opening hours.
             TXT,
+        'boutique' => <<<'TXT'
+            Sector: online store (fashion, cosmetics, grocery, electronics, home, jewelry…). Audiences: online shoppers on mobile first, gift buyers.
+            Must show: product categories, best sellers, delivery options and times, returns, payment methods, guarantees, size or buying guides, FAQ, contact.
+            Tone: concrete, sensory, short sentences; one clear action per section (shop, add to cart).
+            Never invent: prices, stock, discounts, delivery fees or times, certifications, customer reviews. Products come from the shop module, never from page text.
+            TXT,
         'art-deco' => <<<'TXT'
             Sector: art, decoration, design, craftsmanship, photography. Audiences: private clients, businesses, event organisers.
             Must show: style and philosophy, services, portfolio/collections, process from brief to delivery, pricing or quote request, artisans, contacts and appointment.

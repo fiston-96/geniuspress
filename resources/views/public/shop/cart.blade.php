@@ -1,5 +1,5 @@
 {{-- Panier : quantités modifiables, retrait, total, passage à la commande. --}}
-<section class="gp-shop gp-shop-cart">
+<section class="gp-shop gp-shop-cart" style="{{ \App\Commerce\Online\Storefront::css() }}">
     <header class="gp-shop__header">
         <h1 class="gp-archive__title">{{ __('Panier', [], $locale) }}</h1>
     </header>
@@ -23,7 +23,7 @@
                         <a class="gp-shop-line__name" href="{{ $line['url'] }}">{{ $line['name'] }}</a>
                         <span class="gp-shop-note">{{ \App\Commerce\Money::format($line['unit_price']) }}</span>
                     </div>
-                    <form class="gp-shop-line__qty" method="post" action="{{ route('shop.cart') }}">
+                    <form class="gp-shop-line__qty" method="post" action="{{ \App\Commerce\Online\Storefront::cartAction() }}">
                         @csrf
                         <input type="hidden" name="action" value="set">
                         <input type="hidden" name="product" value="{{ $line['id'] }}">
@@ -35,7 +35,7 @@
                         <noscript><button type="submit" class="gp-btn gp-btn-sm">{{ __('Mettre à jour', [], $locale) }}</button></noscript>
                     </form>
                     <strong class="gp-shop-line__total">{{ \App\Commerce\Money::format($line['total']) }}</strong>
-                    <form method="post" action="{{ route('shop.cart') }}">
+                    <form method="post" action="{{ \App\Commerce\Online\Storefront::cartAction() }}">
                         @csrf
                         <input type="hidden" name="action" value="remove">
                         <input type="hidden" name="product" value="{{ $line['id'] }}">

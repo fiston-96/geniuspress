@@ -337,7 +337,13 @@ export const LIBRARY_IMPL = {
     countdown: {
         preview: (o) => {
             if (!o.date) return <Ph>{t('Choisissez la date de l’événement dans le panneau')}</Ph>;
-            const left = Math.max(0, Math.floor((Date.parse(o.date) - Date.now()) / 1000));
+            // Échéance suivante d'un compteur répété : même calcul que CountdownWidget.
+            const target = new Date(o.date);
+            while (['daily', 'weekly', 'monthly'].includes(o.repeat) && target < new Date()) {
+                if (o.repeat === 'monthly') target.setMonth(target.getMonth() + 1);
+                else target.setDate(target.getDate() + (o.repeat === 'weekly' ? 7 : 1));
+            }
+            const left = Math.max(0, Math.floor((target - Date.now()) / 1000));
             const parts = [
                 [Math.floor(left / 86400), o.days_label ?? t('jours')], [Math.floor((left % 86400) / 3600), o.hours_label ?? t('heures')],
                 [Math.floor((left % 3600) / 60), o.minutes_label ?? t('minutes')], [left % 60, o.seconds_label ?? t('secondes')],

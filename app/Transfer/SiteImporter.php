@@ -10,6 +10,7 @@ use App\Models\Page;
 use App\Models\Post;
 use App\Models\Setting;
 use App\Models\Term;
+use App\Site\Permalinks;
 use App\Site\ThemeLayouts;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -49,11 +50,14 @@ class SiteImporter
         'accent_color' => 'color',
     ];
 
+    /** Produits et catégories créés depuis shop.json (voir ShopImporter), ou null. */
+    private ?array $shopMap = null;
+
     public function __construct(private ContentSanitizer $sanitizer) {}
 
     /**
      * @param  list<string>|null  $locales  langues à importer (null = toutes) ; sert à installer un modèle dans une seule langue
-     * @return array{pages: int, posts: int, terms: int, layouts: int, media: int, settings: bool, warnings: list<string>, page_ids: list<int>}
+     * @return array{pages: int, posts: int, terms: int, layouts: int, media: int, settings: bool, warnings: list<string>, page_ids: list<int>, products: int}
      */
     public function import(string $zipPath, ?User $author = null, bool $replace = false, bool $withSettings = true, ?array $locales = null): array
     {
@@ -71,13 +75,16 @@ class SiteImporter
                 throw new RuntimeException(__('Cette archive vient d’une version plus récente de GeniusPress. Mettez GeniusPress à jour avant de l’importer.'));
             }
 
-            $report = ['pages' => 0, 'posts' => 0, 'terms' => 0, 'layouts' => 0, 'media' => 0, 'settings' => false, 'warnings' => [], 'page_ids' => []];
+            $report = ['pages' => 0, 'posts' => 0, 'terms' => 0, 'layouts' => 0, 'media' => 0, 'settings' => false, 'warnings' => [], 'page_ids' => [], 'products' => 0];
             $pages = array_slice((array) $this->json($zip, 'pages.json'), 0, self::MAX_PAGES);
             if ($locales !== null) {
                 $pages = array_values(array_filter($pages, fn ($p) => is_array($p) && in_array($p['locale'] ?? null, $locales, true)));
             }
             $mediaList = array_slice((array) $this->json($zip, 'media.json', []), 0, self::MAX_MEDIA);
             $settings = (array) $this->json($zip, 'settings.json', []);
+            // Boutique de démonstration d'un modèle (une sauvegarde de site n'en contient pas).
+            $shop = (array) $this->json($zip, 'shop.json', []);
+            $this->shopMap = null;
             // Articles, catégories et gabarits : absents des archives plus anciennes.
             $inLocales = fn ($rows) => $locales === null ? $rows : array_values(array_filter($rows, fn ($r) => is_array($r) && in_array($r['locale'] ?? null, $locales, true)));
             $terms = $inLocales(array_slice((array) $this->json($zip, 'terms.json', []), 0, self::MAX_PAGES));
@@ -94,7 +101,13 @@ class SiteImporter
             [$mediaIds, $urlMap, $created] = $this->importMedia($zip, $mediaList, $manifest, $author, $report);
 
             try {
-                DB::transaction(function () use ($pages, $terms, $posts, $layouts, $settings, $withSettings, $replace, $author, $mediaIds, $urlMap, &$report) {
+                DB::transaction(function () use ($pages, $terms, $posts, $layouts, $settings, $shop, $locales, $withSettings, $replace, $author, $mediaIds, $urlMap, &$report) {
+                    if ($shop) {
+                        // Avant les pages et les menus, qui pointent vers ses produits et catégories.
+                        $first = $withSettings && $replace ? array_values((array) ($settings['locales'] ?? []))[0] ?? null : null;
+                        $this->shopMap = ShopImporter::import($shop, $mediaIds, (string) ($first ?? Permalinks::defaultLocale()), $locales, $report);
+                        $settings['navigation'] = ShopImporter::remap($settings['navigation'] ?? null, $this->shopMap);
+                    }
                     if ($withSettings) {
                         $this->importSettings($settings, $replace);
                         $report['settings'] = true;
@@ -330,8 +343,8 @@ class SiteImporter
                 'translation_group' => $groups[$oldGroup],
                 'status' => ($item['status'] ?? null) === Page::STATUS_PUBLISHED ? Page::STATUS_PUBLISHED : Page::STATUS_DRAFT,
                 'is_home' => $isHome,
-                'content' => $this->sanitizer->sanitize($this->remap($item['content'] ?? [], $mediaIds, $urlMap)),
-                'draft_content' => isset($item['draft_content']) ? $this->sanitizer->sanitize($this->remap($item['draft_content'], $mediaIds, $urlMap)) : null,
+                'content' => $this->sanitizer->sanitize($this->content($item['content'] ?? [], $mediaIds, $urlMap)),
+                'draft_content' => isset($item['draft_content']) ? $this->sanitizer->sanitize($this->content($item['draft_content'], $mediaIds, $urlMap)) : null,
                 'meta_title' => isset($item['meta_title']) ? Str::limit((string) $item['meta_title'], 190, '') : null,
                 'meta_description' => isset($item['meta_description']) ? Str::limit((string) $item['meta_description'], 320, '') : null,
                 'published_at' => ! empty($item['published_at']) ? now()->parse($item['published_at']) : null,
@@ -432,8 +445,8 @@ class SiteImporter
                 'title' => Str::limit($item['title'], 190, ''),
                 'translation_group' => $groups[$oldGroup],
                 'status' => ($item['status'] ?? null) === Post::STATUS_PUBLISHED ? Post::STATUS_PUBLISHED : Post::STATUS_DRAFT,
-                'content' => $this->sanitizer->sanitize($this->remap($item['content'] ?? [], $mediaIds, $urlMap)),
-                'draft_content' => isset($item['draft_content']) ? $this->sanitizer->sanitize($this->remap($item['draft_content'], $mediaIds, $urlMap)) : null,
+                'content' => $this->sanitizer->sanitize($this->content($item['content'] ?? [], $mediaIds, $urlMap)),
+                'draft_content' => isset($item['draft_content']) ? $this->sanitizer->sanitize($this->content($item['draft_content'], $mediaIds, $urlMap)) : null,
                 'excerpt' => isset($item['excerpt']) ? Str::limit(strip_tags((string) $item['excerpt']), 500, '') : null,
                 'featured_media_id' => isset($item['featured_media_id']) ? ($mediaIds[(int) $item['featured_media_id']] ?? null) : null,
                 'meta_title' => isset($item['meta_title']) ? Str::limit((string) $item['meta_title'], 190, '') : null,
@@ -485,8 +498,8 @@ class SiteImporter
                 'conditions' => $conditions,
                 // Réglages d'une popup : seulement les valeurs connues et valides.
                 'options' => $item['type'] === 'popup' ? \App\Site\Popups::sanitize($item['options'] ?? []) : null,
-                'content' => $this->sanitizer->sanitize($this->remap($item['content'] ?? [], $mediaIds, $urlMap)),
-                'draft_content' => isset($item['draft_content']) ? $this->sanitizer->sanitize($this->remap($item['draft_content'], $mediaIds, $urlMap)) : null,
+                'content' => $this->sanitizer->sanitize($this->content($item['content'] ?? [], $mediaIds, $urlMap)),
+                'draft_content' => isset($item['draft_content']) ? $this->sanitizer->sanitize($this->content($item['draft_content'], $mediaIds, $urlMap)) : null,
             ])->save();
             $report['layouts']++;
         }
@@ -501,6 +514,12 @@ class SiteImporter
         }
 
         return $candidate;
+    }
+
+    /** Contenu d'une page, d'un article ou d'un gabarit : médias, puis produits de la boutique. */
+    private function content(mixed $value, array $mediaIds, array $urlMap): mixed
+    {
+        return ShopImporter::remap($this->remap($value, $mediaIds, $urlMap), $this->shopMap);
     }
 
     /** Remplace les anciens identifiants et adresses de médias par les nouveaux, partout dans le contenu. */

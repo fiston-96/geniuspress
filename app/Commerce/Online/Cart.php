@@ -6,6 +6,7 @@ use App\Commerce\Commerce;
 use App\Commerce\Models\Product;
 use App\Commerce\Money;
 use App\Commerce\Sales;
+use App\Templates\DemoShop;
 
 /**
  * Panier du visiteur, gardé en session : [identifiant du produit => quantité].
@@ -19,17 +20,23 @@ final class Cart
 
     public const MAX_QUANTITY = 999;
 
+    /** Panier à part pour chaque démonstration de modèle : ses produits ne sont pas ceux du site. */
+    private static function key(): string
+    {
+        return self::KEY.(DemoShop::active() ? '_demo_'.DemoShop::template() : '');
+    }
+
     /** @return array<int, float> */
     public static function items(): array
     {
-        $items = session(self::KEY, []);
+        $items = session(self::key(), []);
 
         return is_array($items) ? array_filter(array_map('floatval', $items), fn ($q) => $q > 0) : [];
     }
 
     private static function store(array $items): void
     {
-        session([self::KEY => $items]);
+        session([self::key() => $items]);
     }
 
     /** Ajoute une quantité ; renvoie la quantité finale dans le panier (limitée au disponible). */
@@ -76,7 +83,7 @@ final class Cart
 
     public static function clear(): void
     {
-        session()->forget(self::KEY);
+        session()->forget(self::key());
     }
 
     /** Nombre d'articles (pour le compteur du widget Panier). */

@@ -9,9 +9,10 @@
  * associations et startups (musicien, blog créateur et portfolio × 3 modèles ; association, startup et
  * coopérative × 2), 11 packs pour l'immobilier (annonces, prestige, promoteur), le tourisme (aventure,
  * destination, croisière), l'agriculture (cueillette, domaine, agro) et l'événementiel (festival, lieu
- * de réception), et 8 packs pour les agences, artisans, transport et beauté (studio, communication,
- * rénovation, paysagiste, déménagement, chauffeur, institut, bar à ongles) = 159 modèles, 8 pages
- * chacun, en français et en anglais.
+ * de réception), 8 packs pour les agences, artisans, transport et beauté (studio, communication,
+ * rénovation, paysagiste, déménagement, chauffeur, institut, bar à ongles), et 9 boutiques en ligne avec
+ * leurs produits (mode, cosmétiques, épicerie, high-tech, maison, bijoux, ordinateurs et téléphones, pièces
+ * auto, habits et souliers) = 168 modèles, 8 pages chacun, en français et en anglais.
  * Un modèle = un pack de secteur (templates/sectors/{pack}.php :
  * pages et textes ; par défaut le pack porte le nom du secteur) + un thème. Construire avec :
  *
@@ -432,4 +433,25 @@ return [
         ['#4d7c0f', '#1a2410', '#fde047', '#f8faf0', '#1a1f12', '#535c46'], 'Nunito', 'Fraunces', 'split', 'border', 'rounded', 10, 'cooperative', ['header-announcement', 'footer-hours', 'terroir']),
     'cooperative-syndicat' => $tpl('ong', ['Syndicat', 'Union'], ['Syndicat ou mutuelle : slogan géant en capitales sur bloc rouge et bandeau de photos, manifeste, actualités en premier, documents, en-tête sombre.', 'Union or mutual: giant slogan in capitals on a red block with a photo strip, manifesto, news first, documents, dark header.'], ['syndicat', 'mutuelle'],
         ['#b91c1c', '#1a0f0f', '#fca5a5', '#faf6f5', '#1c1414', '#5a4a4a'], 'Roboto', 'Montserrat', 'image', 'flat', 'square', 2, 'cooperative', ['header-dark', 'footer-contact-cards', 'syndicat']),
+
+    // ═══ Boutiques en ligne : un pack par métier, chacun avec sa boutique de démonstration (produits,
+    // rayons, livraison), son panier dans l'en-tête et sa propre structure d'accueil ═══
+    'boutique-mode-saison' => $tpl('boutique', ['Saison', 'Season'], ['Boutique de mode façon magazine : photo plein écran, produits en portrait, silhouette à acheter pièce par pièce, lookbook, guide des tailles.', 'Magazine-style fashion store: full-screen photo, portrait products, shop-the-look outfit, lookbook, size guide.'], ['mode', 'vêtements', 'panier'],
+        ['#292524', '#1c1917', '#e7d5c4', '#f7f3ee', '#1c1917', '#57534e'], 'DM Sans', 'Instrument Serif', 'image', 'flat', 'square', 0, 'boutique-mode', ['header-shop-center', 'footer-newsletter']),
+    'boutique-beaute-rituel' => $tpl('boutique', ['Rituel', 'Ritual'], ['Marque de cosmétiques : grand titre centré et photo large, rayons en pastilles rondes, rituel pas à pas avec le produit de chaque geste, ingrédients en onglets.', 'Cosmetics brand: large centered headline and wide photo, round category bubbles, step-by-step ritual with a product for each step, ingredient tabs.'], ['cosmétiques', 'soins', 'panier'],
+        ['#9d4460', '#3a1c28', '#f5cdbb', '#fcf4f0', '#2d1b22', '#6b525c'], 'Plus Jakarta Sans', 'Fraunces', 'center', 'flat', 'pill', 22, 'boutique-beaute', ['header-shop', 'footer-giant']),
+    'boutique-epicerie-marche' => $tpl('boutique', ['Marché', 'Market'], ['Épicerie en ligne : recherche de produits dans l’en-tête, vitrine en tuiles, offre de la semaine avec compte à rebours, rayons, recettes, zones et créneaux de livraison.', 'Online grocery: product search in the header, tiled storefront, weekly deal with a countdown, aisles, recipes, delivery areas and time slots.'], ['épicerie', 'livraison', 'panier'],
+        ['#15803d', '#12301e', '#fde047', '#f5faf0', '#16241a', '#4a5c4f'], 'Nunito', null, 'split', 'border', 'rounded', 16, 'boutique-epicerie', ['header-shop-search', 'footer-hours']),
+    'boutique-tech-onde' => $tpl('boutique', ['Onde', 'Wave'], ['Boutique high-tech : produit vedette sur fond sombre, acheté dès le premier écran, rayons en grandes tuiles, grille bento, comparatif, reprise et réparation.', 'Electronics store: hero product on a dark background, buyable from the first screen, large aisle tiles, bento grid, comparison, trade-in and repair.'], ['high-tech', 'réparation', 'panier'],
+        ['#4f46e5', '#0b0d17', '#a3e635', '#f3f4f8', '#0f1220', '#4d5266'], 'DM Sans', 'Plus Jakarta Sans', 'image', 'shadow', 'rounded', 14, 'boutique-tech', ['header-shop-dark', 'footer-columns']),
+    'boutique-maison-terre' => $tpl('boutique', ['Terre', 'Earth'], ['Meubles et décoration : mosaïque de photos, pièce à acheter en touchant les meubles, rayons en panoramiques, ambiances, artisans, échantillons gratuits.', 'Furniture and decor: photo mosaic, shop-the-room photo, panoramic category tiles, rooms, makers, free samples.'], ['meubles', 'décoration', 'panier'],
+        ['#9c4526', '#2b2620', '#eec373', '#f6f1ea', '#2b2620', '#635a4e'], 'Lato', 'DM Serif Display', 'split', 'flat', 'rounded', 6, 'boutique-maison', ['header-shop', 'footer-light']),
+    'boutique-bijoux-aube' => $tpl('boutique', ['Aube', 'Dawn'], ['Maison de bijoux : photo et carte en chevauchement, collections en accordéon d’images, trois pièces signatures, bijou sur mesure avec frise et formulaire.', 'Fine jewelry: photo with an overlapping card, collections in an image accordion, three signature pieces, bespoke jewelry with a timeline and form.'], ['bijoux', 'sur mesure', 'panier'],
+        ['#1f4d3f', '#0f2a22', '#dcbd7d', '#f7f5ef', '#14241f', '#53615b'], 'Lato', 'Playfair Display', 'image', 'flat', 'square', 2, 'boutique-bijoux', ['header-shop-center', 'footer-centered']),
+    'boutique-mobile-comptoir' => $tpl('boutique', ['Comptoir', 'Counter'], ['Ordinateurs, téléphones et accessoires, façon grand magasin : liste des rayons et promotions dès l’accueil, choix par usage, tableau de compatibilité, paiement en plusieurs fois, devis pour écoles et entreprises.', 'Computers, phones and accessories, department-store style: aisle list and deals on the home page, choice by use, compatibility table, installments, quotes for schools and businesses.'], ['ordinateurs', 'téléphones', 'panier'],
+        ['#0b5bd3', '#0a1f3d', '#ffc531', '#eef3fa', '#0f1b2d', '#4a5a70'], 'Roboto', null, 'split', 'border', 'rounded', 10, 'boutique-mobile', ['header-shop-search', 'footer-five']),
+    'boutique-auto-piston' => $tpl('boutique', ['Piston', 'Piston'], ['Pièces de rechange et mécanique : recherche de la pièce en grand dès l’accueil, rayons par organe du véhicule, montage au garage, carnet d’entretien, compte professionnel.', 'Spare parts and mechanics: large part search on the home page, aisles by vehicle system, workshop fitting, maintenance schedule, trade account.'], ['pièces auto', 'mécanique', 'panier'],
+        ['#c2410c', '#14181f', '#fbbf24', '#f1f2f4', '#171b22', '#50586a'], 'Roboto', 'Montserrat', 'image', 'border', 'square', 3, 'boutique-auto', ['header-shop-dark', 'footer-contact-cards']),
+    'boutique-chaussures-foulee' => $tpl('boutique', ['Foulée', 'Stride'], ['Habits et souliers pour toute la famille : titre géant sur fond jaune, bandeau de photos, paires et vêtements côte à côte, guide des pointures, cordonnerie, échanges gratuits.', 'Clothes and shoes for the whole family: giant headline on yellow, photo strip, shoes and clothes side by side, size guide, shoe repair, free exchanges.'], ['habits', 'souliers', 'panier'],
+        ['#1b1b1f', '#111114', '#ffd21f', '#f5f4ef', '#141417', '#56565e'], 'Poppins', null, 'split', 'flat', 'pill', 20, 'boutique-chaussures', ['header-shop-color', 'footer-giant']),
 ];

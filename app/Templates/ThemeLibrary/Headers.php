@@ -129,6 +129,56 @@ final class Headers
                     $p->group([$p->social(['color_mode' => 'brand', 'shape' => 'circle', 'size' => 15, 'align' => 'right'], ['facebook', 'instagram', 'tiktok', 'youtube'])], ['width' => '25%', 'align' => 'end', 'hide_mobile' => true]),
                 ])], ['border_style' => 'solid', 'border_width' => $p->edge('t', 4), 'border_color' => 'global:primary', 'box_shadow' => ['x' => 0, 'y' => 1, 'blur' => 0, 'spread' => 0, 'color' => 'rgba(0,0,0,0.08)'], 'padding' => $p->pad(16)]),
             ]],
+
+            // ─── Boutiques en ligne : le panier remplace le bouton d'appel (rien ne s'affiche si la vente en ligne est fermée).
+            ['header-shop', $T('En-tête de boutique', 'Shop header'), $T('Barre d’annonce, logo, menu et panier avec le nombre d’articles : pour vendre en ligne.', 'Announcement bar, logo, menu and cart with its item count: for selling online.'), fn () => [
+                K::box([$p->inner([K::p('<p><strong>'.$T('Livraison offerte', 'Free delivery').'</strong> — '.$T('dès 80 € d’achat.', 'on orders over $80.').' <a href="/blog" rel="noopener noreferrer">'.$T('En savoir plus', 'Learn more').' →</a></p>', [
+                    'align' => 'center', 'font_size' => 14, 'font_weight' => '500', 'color' => '#ffffff', 'link_color' => '#ffffff',
+                ])])], ['background_color' => 'global:secondary', 'padding' => $p->pad(9)]),
+                $p->bar([$p->row([
+                    $p->logo(),
+                    $p->group([$p->menu(['show_cta' => false, 'cta_color' => null]), $p->cart()], ['width' => 'auto', 'direction' => 'row', 'direction_mobile' => 'row', 'align' => 'center', 'justify' => 'end', 'gap' => 28, 'gap_mobile' => 18]),
+                ])], $line + ['padding' => $p->pad(16)]),
+            ]],
+
+            ['header-shop-center', $T('Boutique, logo au centre', 'Shop, centred logo'), $T('Menu à gauche, logo au milieu, réseaux et panier à droite : l’allure d’une marque de mode ou de bijoux.', 'Menu on the left, logo in the middle, social links and cart on the right: the look of a fashion or jewellery brand.'), fn () => [
+                $p->bar([$p->row([
+                    $p->group([$p->menu(['align' => 'left', 'show_cta' => false, 'show_languages' => false, 'gap' => 20, 'cta_color' => null, 'custom_css' => 'selector .gp-menu__burger { margin-left: 0; }'])], ['width' => '44%', 'width_mobile' => '20%']),
+                    $p->group([$p->logo(['align' => 'center', 'height' => 48, 'font_size' => 24, 'font_size_mobile' => 19])], ['width' => '16%', 'width_mobile' => '60%', 'align' => 'center']),
+                    $p->group([
+                        $p->social(['color_mode' => 'custom', 'color' => 'global:texte', 'color_hover' => 'global:primary', 'shape' => 'none', 'size' => 16, 'hide_tablet' => true, 'hide_mobile' => true], ['instagram', 'facebook', 'pinterest']),
+                        $p->cart(),
+                    ], ['width' => '40%', 'width_mobile' => '20%', 'direction' => 'row', 'direction_mobile' => 'row', 'justify' => 'end', 'align' => 'center', 'gap' => 22]),
+                ], ['max_width' => 1560])], $line + ['max_width' => 1560, 'padding' => $p->pad(20), 'padding_mobile' => ['t' => 12, 'b' => 12]]),
+            ]],
+
+            ['header-shop-search', $T('Boutique avec recherche de produits', 'Shop with product search'), $T('Logo, grande recherche de produits et panier, puis les rayons sur un bandeau coloré : pour un catalogue fourni.', 'Logo, large product search and cart, then the aisles on a coloured band: for a large catalogue.'), fn () => [
+                K::box([$p->row([
+                    $p->logo(['height' => 46, 'font_size' => 22]),
+                    $p->group([$p->searchForm(['scope' => 'shop', 'placeholder' => $T('Rechercher un produit', 'Search for a product'), 'button_text' => 'OK', 'radius' => 40])], ['width' => '50%', 'hide_mobile' => true]),
+                    $p->cart(['show_label' => true]),
+                ])], ['background_color' => '#ffffff', 'padding' => $p->pad(16)]),
+                $p->bar([$p->row([
+                    $p->menu(['align' => 'left', 'show_cta' => false, 'color' => '#ffffff', 'color_hover' => 'global:accent', 'cta_color' => null, 'gap' => 30]),
+                    K::w('icon-list', ['items' => [['icon' => 'lucide:truck', 'text' => $T('Livraison rapide', 'Fast delivery')], ['icon' => 'lucide:phone', 'text' => '+000 000 000 000']], 'layout' => 'horizontal', 'icon_color' => 'global:accent', 'icon_size' => 16, 'text_color' => '#ffffff', 'gap' => 22, 'hide_tablet' => true, 'hide_mobile' => true]),
+                ])], ['background_color' => 'global:primary', 'padding' => $p->pad(12)]),
+            ]],
+
+            ['header-shop-dark', $T('En-tête de boutique sombre', 'Dark shop header'), $T('Logo, menu centré et panier sur fond sombre : pour l’électronique, le sport ou l’automobile.', 'Logo, centred menu and cart on a dark background: for electronics, sports or cars.'), fn () => [
+                $p->bar([$p->row([
+                    $p->logo(['color' => '#ffffff']),
+                    $p->menu(['align' => 'center', 'show_cta' => false, 'color' => '#ffffff', 'color_hover' => 'global:accent', 'cta_color' => null, 'grow' => true]),
+                    $p->cart(['color' => '#ffffff', 'color_hover' => 'global:accent']),
+                ])], ['background_color' => 'global:secondary', 'padding' => $p->pad(18)]),
+            ]],
+
+            ['header-shop-color', $T('En-tête de boutique coloré', 'Colourful shop header'), $T('Bandeau de la couleur d’accent : logo et menu à gauche, panier à droite. Pour une marque de mode urbaine, de sport ou pour enfants.', 'Accent-coloured band: logo and menu on the left, cart on the right. For a streetwear, sports or kids’ brand.'), fn () => [
+                $p->bar([$p->row([
+                    $p->group([$p->logo(['color' => 'global:secondary', 'font_size' => 26, 'font_size_mobile' => 20])], ['width' => 'auto']),
+                    $p->menu(['align' => 'left', 'show_cta' => false, 'color' => 'global:secondary', 'color_hover' => 'global:primary', 'cta_color' => null, 'gap' => 28, 'grow' => true]),
+                    $p->cart(['color' => 'global:secondary', 'color_hover' => 'global:primary']),
+                ], ['gap' => 40, 'gap_mobile' => 16])], ['background_color' => 'global:accent', 'padding' => $p->pad(18)]),
+            ]],
         ];
     }
 }

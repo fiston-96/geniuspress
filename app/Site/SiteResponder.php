@@ -18,7 +18,14 @@ final class SiteResponder
 
     public function respond(SiteContext $site, int $status = 200): Response
     {
-        $response = response()->view('public.page', $this->viewData($site), $status);
+        // Textes par défaut, prix et dates : dans la langue de la page, pas dans celle du navigateur (SetLocale).
+        $interface = app()->getLocale();
+        app()->setLocale($site->locale);
+        try {
+            $response = response()->view('public.page', $this->viewData($site), $status);
+        } finally {
+            app()->setLocale($interface);
+        }
         // Page protégée : ni cache partagé, ni indexation (même une fois déverrouillée).
         if ($site->page?->isProtected()) {
             $response->headers->set('Cache-Control', 'private, no-store');

@@ -120,6 +120,12 @@ final class Parts
         return K::w('nav-menu', $s + ['collapse' => 'tablet', 'align' => 'right', 'show_languages' => true, 'show_cta' => true, 'color' => 'global:texte', 'color_hover' => 'global:primary', 'font_size' => 15, 'gap' => 28, 'cta_color' => 'global:primary']);
     }
 
+    /** Panier de la boutique en ligne, avec le nombre d'articles. */
+    public function cart(array $s = []): array
+    {
+        return K::w('cart', $s + ['size' => 24, 'align' => 'right', 'color' => 'global:texte', 'color_hover' => 'global:primary']);
+    }
+
     /** Barre d'en-tête (le site l'enveloppe déjà dans <header>), collée en haut au défilement si $sticky. */
     public function bar(array $children, array $s = [], bool $sticky = true): array
     {

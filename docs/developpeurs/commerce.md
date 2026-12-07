@@ -170,8 +170,16 @@ chiffrées dans `shop_gateways` (réglage privé).
   formulaires postent sur `/boutique-en-ligne/panier`, `/boutique-en-ligne/commande`,
   `/boutique-en-ligne/commande/{jeton}/payer` ; notifications des passerelles sur
   `/boutique-en-ligne/notification/{passerelle}` (sans CSRF, seule la référence y est lue).
+- **Modèles de sites e-commerce** : 9 modèles du secteur `boutique` (voir `templates/README.md`) avec
+  leurs produits. Démonstration : `App\Templates\DemoShop` (base SQLite en mémoire, modèles `shop_*`
+  redirigés par `UsesShopConnection`, panier à part, aucune commande). Installation :
+  `App\Transfer\ShopImporter` (produits, rayons, livraisons, liens et widgets renumérotés) ; un site dont
+  l'offre ne comprend pas le commerce reçoit les pages sans les produits.
+- **Présentation** : proportions et style des cartes de la boutique (Vente en ligne › Cartes des
+  produits), recherche de produits dans l'en-tête (widget Recherche, « Chercher dans »), compte à
+  rebours qui recommence chaque jour, semaine ou mois (« Répéter »).
 - **Tests** : `tests/Feature/StorefrontTest.php` (passerelles simulées par `Http::fake`, jamais
-  d'appel réel).
+  d'appel réel) et `tests/Feature/DemoShopTest.php` (démonstration et installation des modèles).
 
 ## Liste de contrôle (rien d'oublié)
 

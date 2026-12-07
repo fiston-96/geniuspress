@@ -286,7 +286,7 @@ final class StructureBlocks
             default => K::section($t, [
                 $eyebrow(false),
                 self::display(K::h($d['title'], 'h1', ['font_size' => 96, 'font_size_tablet' => 56, 'font_size_mobile' => 40, 'font_weight' => '800', 'line_height' => '1', 'letter_spacing' => '-0.035em']), 96),
-                K::box([$intro(false)], ['content_width' => 'boxed', 'max_width' => 680, 'padding' => self::NONE, 'margin' => ['t' => 0, 'r' => 0, 'b' => 0, 'l' => 0]]),
+                K::box([$intro(false)], ['padding' => ['t' => 0, 'r' => 440, 'b' => 0, 'l' => 0], 'padding_tablet' => ['r' => 80], 'padding_mobile' => ['r' => 0]]),
             ], self::bg('white') + ['gap' => 20, 'padding' => ['t' => 112, 'r' => 20, 'b' => 56, 'l' => 20], 'padding_mobile' => ['t' => 56, 'b' => 36],
                 'border_style' => 'solid', 'border_width' => ['t' => 0, 'r' => 0, 'b' => 1, 'l' => 0], 'border_color' => 'global:clair']),
         };
@@ -368,7 +368,7 @@ final class StructureBlocks
             ! empty($d['eyebrow']) ? K::eyebrow($d['eyebrow'], ['color' => $dark ? 'global:accent' : 'global:primary']) : null,
             K::w('dual-heading', ['before' => $d['before'], 'highlight' => $d['highlight'], 'after' => $d['after'] ?? null, 'tag' => 'h2', 'style' => $d['style'] ?? 'marker',
                 'highlight_color' => $dark ? 'global:accent' : 'global:primary', 'font_size' => 54, 'font_size_tablet' => 42, 'font_size_mobile' => 30, 'font_weight' => '700', 'line_height' => '1.18']),
-            ! empty($d['text']) ? K::box([K::p($d['text'], ['font_size' => 18, 'line_height' => '1.7', 'color' => $dark ? 'rgba(255,255,255,0.8)' : 'global:doux'])], ['content_width' => 'boxed', 'max_width' => 680, 'padding' => self::NONE, 'margin' => ['t' => 0, 'r' => 0, 'b' => 0, 'l' => 0]]) : null,
+            ! empty($d['text']) ? K::box([K::p($d['text'], ['font_size' => 18, 'line_height' => '1.7', 'color' => $dark ? 'rgba(255,255,255,0.8)' : 'global:doux'])], ['padding' => ['t' => 0, 'r' => 340, 'b' => 0, 'l' => 0], 'padding_tablet' => ['r' => 80], 'padding_mobile' => ['r' => 0]]) : null,
             self::buttons($t, $d['buttons'] ?? [], 'left', $dark),
         ], self::bg($tone) + ['gap' => 24, 'max_width' => 1040]);
     }

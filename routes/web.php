@@ -235,6 +235,7 @@ Route::get('/catalogue/v1/{file}', \App\Http\Controllers\CatalogFileController::
 
 // Démonstrations des modèles du catalogue (en local, et sur geniuspress.site)
 Route::get('/catalogue/{template}/media/{file}', [CatalogDemoController::class, 'media'])->name('catalog.media');
+Route::post('/catalogue/{template}/panier', [CatalogDemoController::class, 'cart'])->middleware('throttle:60,1')->name('catalog.cart');
 Route::get('/catalogue/{template}/{path?}', [CatalogDemoController::class, 'show'])->where('path', '.*')->name('catalog.demo');
 
 // Pages protégées par mot de passe : déverrouillage pour la session du visiteur.

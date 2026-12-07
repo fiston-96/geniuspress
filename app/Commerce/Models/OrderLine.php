@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** Ligne d'une commande en ligne : produit vendu (unité de base), prix figé. */
 class OrderLine extends Model
 {
+    use UsesShopConnection;
+
     public $timestamps = false;
 
     protected $table = 'shop_order_lines';

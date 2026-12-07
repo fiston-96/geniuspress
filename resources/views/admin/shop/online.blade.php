@@ -39,6 +39,21 @@
             <label class="block text-sm font-medium text-night">{{ __('Produits par page') }}
                 <input type="number" name="per_page" value="{{ old('per_page', $config['per_page']) }}" min="4" max="48" class="{{ $input }}">
             </label>
+            <div class="grid grid-cols-3 gap-3">
+                <label class="block text-sm font-medium text-night">{{ __('Cartes des produits') }}
+                    <select name="style" class="{{ $input }}">
+                        @foreach (['shadow' => __('Ombre'), 'border' => __('Bordure'), 'flat' => __('Simple')] as $value => $label)<option value="{{ $value }}" @selected(old('style', $config['style']) === $value)>{{ $label }}</option>@endforeach
+                    </select>
+                </label>
+                <label class="block text-sm font-medium text-night">{{ __('Photos') }}
+                    <select name="ratio" class="{{ $input }}">
+                        @foreach (['1:1' => __('Carré'), '4:3' => __('Paysage'), '3:4' => __('Portrait')] as $value => $label)<option value="{{ $value }}" @selected(old('ratio', $config['ratio']) === $value)>{{ $label }}</option>@endforeach
+                    </select>
+                </label>
+                <label class="block text-sm font-medium text-night">{{ __('Arrondi (px)') }}
+                    <input type="number" name="radius" value="{{ old('radius', $config['radius']) }}" min="0" max="40" class="{{ $input }}">
+                </label>
+            </div>
         </section>
 
         <section class="rounded-2xl border border-line bg-white p-6">

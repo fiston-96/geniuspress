@@ -5,7 +5,7 @@
     $steps = [Order::NEW => __('Reçue', [], $locale), Order::CONFIRMED => __('Confirmée', [], $locale), Order::READY => $order->delivery === Order::PICKUP ? __('Prête à retirer', [], $locale) : __('Expédiée', [], $locale), Order::COMPLETED => __('Terminée', [], $locale)];
     $reached = array_search($order->status, array_keys($steps), true);
 @endphp
-<section class="gp-shop gp-shop-order">
+<section class="gp-shop gp-shop-order" style="{{ \App\Commerce\Online\Storefront::css() }}">
     <header class="gp-shop__header">
         <p class="gp-archive__eyebrow">{{ __('Commande :number', ['number' => $order->number], $locale) }}</p>
         <h1 class="gp-archive__title">{{ $order->status === Order::CANCELLED ? __('Commande annulée', [], $locale) : __('Merci, :name !', ['name' => $order->name], $locale) }}</h1>

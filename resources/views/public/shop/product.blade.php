@@ -6,10 +6,10 @@
     $available = $sellable ? Catalog::available($sellable) : 0;
     $inStock = $sellable && ($available === null || $available > 0.0005);
     $price = $sellable ? Catalog::price($sellable) : Catalog::price($product);
-    $compare = $sellable && $sellable->compare_price && (float) $sellable->compare_price > $price + 0.004 ? (float) $sellable->compare_price : (! $product->isModel() && $product->compare_price && (float) $product->compare_price > $price + 0.004 ? (float) $product->compare_price : null);
+    $compare = Catalog::compare($product, (float) $price, $sellable && $sellable->isNot($product) ? $sellable : null);
     $decimals = (int) ($product->unit?->decimals ?? 0);
 @endphp
-<section class="gp-shop gp-shop-product">
+<section class="gp-shop gp-shop-product" style="{{ \App\Commerce\Online\Storefront::css() }}">
     <nav class="gp-shop-crumbs" aria-label="{{ __('Fil d’Ariane', [], $locale) }}">
         <a href="{{ \App\Site\Permalinks::shop($locale) }}">{{ __('Boutique', [], $locale) }}</a>
         @if ($product->category)
@@ -59,7 +59,7 @@
             @endif
 
             @if ($sellable && $inStock)
-                <form class="gp-shop-buy" method="post" action="{{ route('shop.cart') }}" data-gp-cart-form>
+                <form class="gp-shop-buy" method="post" action="{{ \App\Commerce\Online\Storefront::cartAction() }}" data-gp-cart-form>
                     @csrf
                     <input type="hidden" name="action" value="add">
                     <input type="hidden" name="product" value="{{ $sellable->id }}">

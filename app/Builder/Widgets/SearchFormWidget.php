@@ -3,9 +3,10 @@
 namespace App\Builder\Widgets;
 
 use App\Builder\RenderContext;
+use App\Commerce\Online\Storefront;
 use App\Site\Permalinks;
 
-/** Formulaire de recherche dans les articles du site. */
+/** Formulaire de recherche dans les articles du site, ou dans les produits de la boutique en ligne. */
 class SearchFormWidget extends ThemeWidget
 {
     public function type(): string { return 'search-form'; }
@@ -15,6 +16,7 @@ class SearchFormWidget extends ThemeWidget
     public function rules(): array
     {
         return [
+            'scope' => 'enum:posts,shop',
             'placeholder' => 'string:80',
             'button_text' => 'string:40',
             'button_color' => 'color',
@@ -34,9 +36,15 @@ class SearchFormWidget extends ThemeWidget
         }
         $label = __('Rechercher', [], $locale);
 
-        return '<form class="gp-search-form" role="search" action="'.e(Permalinks::search($locale)).'" method="get">'
+        // Boutique fermée : la recherche porte sur les articles, plutôt que de mener à une page introuvable.
+        $shop = ($s['scope'] ?? 'posts') === 'shop' && Storefront::open();
+        $action = $shop ? Permalinks::shop($locale) : Permalinks::search($locale);
+        $value = $shop ? ($ctx->site?->shop['search'] ?? '') : ($ctx->site?->search ?? '');
+        $hint = $shop ? __('Rechercher un produit', [], $locale) : __('Rechercher dans le site…', [], $locale);
+
+        return '<form class="gp-search-form" role="search" action="'.e($action).'" method="get">'
             .'<label class="gp-sr-only" for="s-'.e($id).'">'.e($label).'</label>'
-            .'<input id="s-'.e($id).'" type="search" name="s" value="'.e($ctx->site?->search ?? '').'" placeholder="'.e($s['placeholder'] ?? __('Rechercher dans le site…', [], $locale)).'" maxlength="100" required>'
+            .'<input id="s-'.e($id).'" type="search" name="'.($shop ? 'q' : 's').'" value="'.e($value).'" placeholder="'.e($s['placeholder'] ?? $hint).'" maxlength="100" required>'
             .'<button type="submit">'.e($s['button_text'] ?? $label).'</button></form>';
     }
 }

@@ -13,6 +13,7 @@ use App\Site\SiteContext;
 use App\Site\SiteResponder;
 use App\Site\ThemeLayouts;
 use App\Templates\DemoMedia;
+use App\Templates\DemoShop;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
@@ -24,6 +25,7 @@ use ZipArchive;
  * Démonstration en direct d'un modèle du catalogue, sans l'installer :
  * /catalogue/{modèle} (accueil), /catalogue/{modèle}/a-propos, /catalogue/{modèle}/en/about,
  * et son blog : /catalogue/{modèle}/actualites, …/actualites/{article}, …/actualites/categorie/{catégorie}.
+ * Un modèle de boutique a aussi son catalogue, ses fiches et son panier (DemoShop) : …/boutique, …/panier.
  * Tout est lu dans l'archive du modèle et gardé en mémoire : rien n'est écrit en base.
  * Active en local, et sur geniuspress.site avec GP_CATALOG_DEMOS=true.
  */
@@ -39,19 +41,9 @@ class CatalogDemoController extends Controller
         $segments = array_values(array_filter(explode('/', trim((string) $path, '/'))));
         $locale = ($segments[0] ?? null) === 'en' ? array_shift($segments) : 'fr';
 
-        $settings = $data['settings'];
-        $settings['site_name'] = $data['manifest']['template']['name'][$locale] ?? $template;
-        $settings['locales'] = [$locale];
-        $settings['navigation']['locales'] = [$locale => $this->rewrite($settings['navigation']['locales'][$locale] ?? [], $base, $template)];
-        $settings['logo_url'] = null;
-        Setting::override($settings);
-        // Adresses des articles et des archives : celles de la démonstration.
-        Permalinks::useRoot($base.($locale === 'en' ? '/en' : ''));
-        // Formulaires montrés avec leurs champs, envoi bloqué (RenderContext::formTarget).
-        RenderContext::$demo = true;
-
-        try {
+        return $this->within($template, $data, $locale, function (array $settings) use ($request, $responder, $layouts, $data, $locale, $segments, $base, $template) {
             [$posts, $terms] = $this->blog($data, $locale, $base, $template);
+            DemoShop::$library = $posts;
 
             // Flux RSS du blog de la démonstration (annoncé dans l'en-tête de chaque page).
             if ($segments === [Permalinks::blogBase($locale), 'rss']) {
@@ -65,9 +57,15 @@ class CatalogDemoController extends Controller
             }
             $layouts->useLayouts(collect($data['layouts'])
                 ->filter(fn ($l) => empty($l['locale']) || $l['locale'] === $locale)
-                ->map(fn ($l) => $this->model(Layout::class, $l + ['content' => $this->rewrite($l['content'] ?? [], $base, $template)])));
+                ->map(fn ($l) => $this->model(Layout::class, ['content' => $this->rewrite($l['content'] ?? [], $base, $template)] + $l)));
 
             $site = $this->context($request, $data, $locale, $segments, $posts, $terms, $base, $template);
+            // Catalogue, fiche produit, panier et commande : les pages de la vraie boutique.
+            if (! $site && DemoShop::active() && ($response = app(StorefrontController::class)->page($segments, $locale, $request, $responder))) {
+                $response->headers->set('X-Robots-Tag', 'noindex');
+
+                return $response;
+            }
             if (! $site) {
                 $site = new SiteContext(SiteContext::NOT_FOUND, $locale);
                 $site->library = $posts;
@@ -78,10 +76,44 @@ class CatalogDemoController extends Controller
 
             // La vue est rendue tout de suite : les réglages du modèle ne servent qu'à cette réponse.
             return $responder->respond($site)->header('X-Robots-Tag', 'noindex');
+        });
+    }
+
+    /** Panier de la démonstration d'un modèle de boutique (gardé en session, à part de celui du site). */
+    public function cart(Request $request, StorefrontController $storefront, string $template)
+    {
+        $data = $this->load($template);
+
+        return $this->within($template, $data, $request->input('locale') === 'en' ? 'en' : 'fr', fn () => $storefront->cart($request));
+    }
+
+    /** Exécute $callback avec les réglages, les adresses et les produits du modèle, puis remet tout en place. */
+    private function within(string $template, array $data, string $locale, \Closure $callback): mixed
+    {
+        $base = url('/catalogue/'.$template);
+        $shop = $data['shop']['locales'][$locale] ?? null;
+        $settings = $data['settings'] + DemoShop::settings($shop);
+        $settings['site_name'] = $data['manifest']['template']['name'][$locale] ?? $template;
+        $settings['locales'] = [$locale];
+        $settings['navigation']['locales'] = [$locale => $this->rewrite($settings['navigation']['locales'][$locale] ?? [], $base, $template)];
+        $settings['logo_url'] = null;
+        Setting::override($settings);
+        // Adresses des articles et des archives : celles de la démonstration.
+        Permalinks::useRoot($base.($locale === 'en' ? '/en' : ''));
+        // Formulaires montrés avec leurs champs, envoi bloqué (RenderContext::formTarget).
+        RenderContext::$demo = true;
+
+        try {
+            if ($shop) {
+                DemoShop::start($template, $shop, $data['media']);
+            }
+
+            return $callback($settings);
         } finally {
             Setting::override([]);
             Permalinks::useRoot(null);
             RenderContext::$demo = false;
+            DemoShop::stop();
         }
     }
 
@@ -150,7 +182,7 @@ class CatalogDemoController extends Controller
         $terms = collect($data['terms'])->where('locale', $locale)->map(fn ($t) => $this->model(Term::class, $t))->keyBy('id');
         $media = collect($data['media'])->keyBy('id');
         $posts = collect($data['posts'])->where('locale', $locale)->map(function ($p) use ($terms, $media, $base, $template) {
-            $post = $this->model(Post::class, array_diff_key($p, ['terms' => 1, 'published_at' => 1]) + ['content' => $this->rewrite($p['content'] ?? [], $base, $template)]);
+            $post = $this->model(Post::class, ['content' => $this->rewrite($p['content'] ?? [], $base, $template)] + array_diff_key($p, ['terms' => 1, 'published_at' => 1]));
             $post->published_at = ! empty($p['published_at']) ? Carbon::parse($p['published_at']) : null;
             $own = collect($p['terms'] ?? [])->map(fn ($id) => $terms->get($id))->filter()->values();
             $file = $media->get($p['featured_media_id'] ?? 0);
@@ -211,13 +243,13 @@ class CatalogDemoController extends Controller
     {
         $file = $this->file($template);
 
-        return Cache::remember('catalog-demo:v2:'.$template.':'.filemtime($file), 3600, function () use ($file) {
+        return Cache::remember('catalog-demo:v3:'.$template.':'.filemtime($file), 3600, function () use ($file) {
             $zip = new ZipArchive;
             abort_unless($zip->open($file) === true, 404);
             $read = fn ($name) => json_decode((string) $zip->getFromName($name), true) ?: [];
             $data = [
                 'manifest' => $read('manifest.json'), 'settings' => $read('settings.json'), 'pages' => $read('pages.json'),
-                'posts' => $read('posts.json'), 'terms' => $read('terms.json'), 'layouts' => $read('layouts.json'), 'media' => $read('media.json'),
+                'posts' => $read('posts.json'), 'terms' => $read('terms.json'), 'layouts' => $read('layouts.json'), 'media' => $read('media.json'), 'shop' => $read('shop.json'),
             ];
             $zip->close();
 

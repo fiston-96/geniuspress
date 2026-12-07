@@ -90,10 +90,17 @@ final class PhotoLibrary
         'transport-chauffeur' => 'chauffeur luxury car',
         'beaute-institut' => 'beauty salon facial',
         'beaute-ongles' => 'manicure nail salon',
+        // Boutiques en ligne : surtout des photos de produits.
+        'boutique-mode' => 'fashion woman clothing',
+        'boutique-beaute' => 'cosmetics skincare product',
+        'boutique-epicerie' => 'fresh food grocery',
+        'boutique-tech' => 'electronics gadget product',
+        'boutique-maison' => 'home decor interior',
+        'boutique-bijoux' => 'jewelry',
     ];
 
     /** Packs dont les portraits d'équipe ne précisent pas d'origine (public international). */
-    private const INTERNATIONAL = ['avocats', 'comptable', 'agence-marketing', 'architecte', 'immobilier', 'hotel', 'voyage', 'pharmacie', 'dentiste', 'universite', 'formation', 'club-sport', 'fitness', 'culture', 'mairie', 'artisan', 'btp', 'logistique', 'garage', 'ferme', 'salon', 'spa', 'evenementiel', 'photographe', 'saas', 'musicien', 'blog-createur', 'portfolio', 'association', 'startup', 'cooperative', 'immobilier-annonces', 'immobilier-prestige', 'immobilier-promoteur', 'voyage-aventure', 'voyage-destination', 'voyage-croisiere', 'ferme-cueillette', 'ferme-domaine', 'ferme-agro', 'evenementiel-festival', 'evenementiel-lieu', 'agence-studio', 'agence-communication', 'artisan-renovation', 'artisan-paysagiste', 'transport-demenagement', 'transport-chauffeur', 'beaute-institut', 'beaute-ongles'];
+    private const INTERNATIONAL = ['avocats', 'comptable', 'agence-marketing', 'architecte', 'immobilier', 'hotel', 'voyage', 'pharmacie', 'dentiste', 'universite', 'formation', 'club-sport', 'fitness', 'culture', 'mairie', 'artisan', 'btp', 'logistique', 'garage', 'ferme', 'salon', 'spa', 'evenementiel', 'photographe', 'saas', 'musicien', 'blog-createur', 'portfolio', 'association', 'startup', 'cooperative', 'immobilier-annonces', 'immobilier-prestige', 'immobilier-promoteur', 'voyage-aventure', 'voyage-destination', 'voyage-croisiere', 'ferme-cueillette', 'ferme-domaine', 'ferme-agro', 'evenementiel-festival', 'evenementiel-lieu', 'agence-studio', 'agence-communication', 'artisan-renovation', 'artisan-paysagiste', 'transport-demenagement', 'transport-chauffeur', 'beaute-institut', 'beaute-ongles', 'boutique-mode', 'boutique-beaute', 'boutique-epicerie', 'boutique-tech', 'boutique-maison', 'boutique-bijoux'];
 
     public static function path(string $file = ''): string
     {
@@ -125,7 +132,9 @@ final class PhotoLibrary
     {
         @mkdir(self::path(), 0775, true);
         ksort($data);
-        file_put_contents(self::path($name.'.json'), json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n");
+        $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n";
+        // Sous Windows, le fichier peut être verrouillé un instant par un autre programme (antivirus, éditeur).
+        retry(40, fn () => file_put_contents(self::path($name.'.json'), $json), 500);
     }
 
     /** Mots trop vagues pour une recherche courte. */

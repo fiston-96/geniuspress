@@ -12,6 +12,8 @@ use Illuminate\Support\Str;
 #[Fillable(['parent_id', 'name', 'slug', 'description', 'media_id', 'position'])]
 class Category extends Model
 {
+    use UsesShopConnection;
+
     protected $table = 'shop_categories';
 
     protected static function booted(): void

@@ -319,7 +319,7 @@ final class CreatorBlocks
             K::col([K::w('newsletter', [
                 'layout' => $d['layout'] ?? 'stacked', 'show_name' => $d['name'] ?? true, 'button_text' => $d['button'],
                 'consent_text' => $d['consent'] ?? null, 'button_color' => $dark ? 'global:accent' : 'global:primary', 'field_radius' => min(12, $t->radius),
-            ])], '50%', ['justify' => 'center']),
+            ] + ($dark ? ['custom_css' => 'selector .gp-news .gp-btn { color: var(--gp-secondary); }'] : []))], '50%', ['justify' => 'center']),
         ], ['gap' => 48, 'gap_tablet' => 32, 'align' => 'center'])], ($dark ? ['background_color' => ($d['tone'] ?? 'primary') === 'dark' ? 'global:secondary' : 'global:primary', 'text_color' => '#ffffff'] : ['background_color' => 'global:clair']) + [
             'padding' => ['t' => 56, 'r' => 48, 'b' => 56, 'l' => 48], 'padding_tablet' => ['t' => 48, 'r' => 36, 'b' => 48, 'l' => 36], 'padding_mobile' => ['t' => 36, 'r' => 22, 'b' => 36, 'l' => 22],
             'border_radius' => self::corners($t->radius * 2), 'content_width' => 'boxed', 'max_width' => 1080,

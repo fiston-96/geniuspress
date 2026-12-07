@@ -207,7 +207,7 @@ export const THEME_IMPL = {
     'search-form': {
         preview: (o) => (
             <form className="gp-search-form" onSubmit={(e) => e.preventDefault()}>
-                <input type="search" placeholder={o.placeholder || t('Rechercher dans le site…')} readOnly />
+                <input type="search" placeholder={o.placeholder || (o.scope === 'shop' ? t('Rechercher un produit') : t('Rechercher dans le site…'))} readOnly />
                 <button type="button">{o.button_text || t('Rechercher')}</button>
             </form>
         ),

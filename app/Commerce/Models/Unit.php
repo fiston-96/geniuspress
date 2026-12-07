@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['name', 'symbol', 'decimals'])]
 class Unit extends Model
 {
+    use UsesShopConnection;
+
     protected $table = 'shop_units';
 
     protected function casts(): array

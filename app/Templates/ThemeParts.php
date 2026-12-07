@@ -63,8 +63,18 @@ final class ThemeParts
         $links = array_map(fn ($l) => ['label' => $l['label'], 'url' => $l['url']], $navigation['footer_links'] ?? $navigation['menu'] ?? []);
         $cta = [$navigation['cta_label'] ?? null, $navigation['cta_url'] ?? '/contact'];
         $lists = 0;
+        // Toutes les pages restent accessibles depuis le pied : les liens sont répartis entre les listes qui suivent le menu ;
+        // sans autre liste, ils vont dans la ligne du bas, ou à la suite du menu si elle n'existe pas.
+        $json = (string) json_encode($elements, JSON_UNESCAPED_SLASHES);
+        $bottom = substr_count($json, '"/mentions-legales"');
+        $others = substr_count($json, '"type":"links"') - $bottom - 1;
+        $parts = array_chunk($links, max(1, (int) ceil(count($links) / max(1, $others))));
+        $last = $others > 0 ? array_slice($links, -2) : $links;
+        if ($type === 'footer' && ! $bottom && $others === 0) {
+            $menu = array_slice(array_values(array_column([...$menu, ...$links], null, 'url')), 0, 12);
+        }
 
-        $walk = function (array $nodes) use (&$walk, &$lists, $type, $menu, $links, $cta, $navigation, $theme, $prefix): array {
+        $walk = function (array $nodes) use (&$walk, &$lists, $type, $menu, $links, $parts, $last, $cta, $navigation, $theme, $prefix): array {
             foreach ($nodes as &$node) {
                 $s = &$node['settings'];
                 switch ($node['type']) {
@@ -73,8 +83,8 @@ final class ThemeParts
                         break;
                     case 'links':
                         $legal = in_array('/mentions-legales', array_column($s['items'] ?? [], 'url'), true);
-                        // Première liste : les pages du menu ; les suivantes et la ligne « mentions légales » : les liens du pied de page.
-                        $s['items'] = $legal ? array_slice($links, -2) : ($lists++ === 0 ? $menu : $links);
+                        // Première liste : les pages du menu ; les suivantes (une part chacune) et la ligne « mentions légales » : les liens du pied de page.
+                        $s['items'] = $legal ? $last : ($lists++ === 0 ? $menu : ($parts[$lists - 2] ?? $links));
                         break;
                     case 'text':
                         $html = (string) ($s['html'] ?? '');
@@ -85,6 +95,12 @@ final class ThemeParts
                             [$strong, $text, $label, $url] = ($navigation['announcement'] ?? []) + [null, null, $cta[0], $cta[1]];
                             $s['html'] = '<p>'.($strong ? '<strong>'.e($strong).'</strong> — ' : '').e((string) $text)
                                 .' <a href="'.e($url === '/' ? ($prefix ?: '/') : $prefix.$url).'">'.e((string) $label).' →</a></p>';
+                        }
+                        break;
+                    case 'business-hours':
+                        // Horaires du pied : ceux du pack, pour ne pas contredire la page « Le magasin ».
+                        if (! empty($navigation['hours'])) {
+                            $s['items'] = array_map(fn ($h) => array_filter(['day' => $h[0], 'hours' => $h[1], 'highlight' => $h[2] ?? false]), $navigation['hours']);
                         }
                         break;
                     case 'nav-menu':

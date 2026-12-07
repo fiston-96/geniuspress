@@ -19,6 +19,7 @@ use Illuminate\Support\Str;
 class Product extends Model
 {
     use SoftDeletes;
+    use UsesShopConnection;
 
     protected $table = 'shop_products';
 

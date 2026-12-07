@@ -1,5 +1,5 @@
 {{-- Carte produit (catalogue, produits liés, widget Grille de produits) : $card = Catalog::card(), $locale, $options facultatif. --}}
-@php($options = ($options ?? []) + ['style' => 'shadow', 'show_category' => true, 'show_excerpt' => false, 'show_button' => true, 'button_text' => ''])
+@php($options = ($options ?? []) + ['style' => \App\Commerce\Online\Storefront::config()['style'], 'show_category' => true, 'show_excerpt' => false, 'show_button' => true, 'button_text' => ''])
 <article class="gp-shop-card gp-shop-card--{{ $options['style'] }}{{ $card['in_stock'] ? '' : ' is-out' }}">
     <a class="gp-shop-card__media" href="{{ $card['url'] }}" tabindex="-1" aria-hidden="true">
         @if ($card['image'])
@@ -32,7 +32,7 @@
         @if ($card['has_variants'] || ! $card['in_stock'])
             <a class="gp-btn gp-btn-sm gp-shop-card__button is-ghost" href="{{ $card['url'] }}">{{ $card['in_stock'] ? __('Choisir', [], $locale) : __('Voir', [], $locale) }}</a>
         @else
-            <form method="post" action="{{ route('shop.cart') }}" data-gp-cart-form>
+            <form method="post" action="{{ \App\Commerce\Online\Storefront::cartAction() }}" data-gp-cart-form>
                 @csrf
                 <input type="hidden" name="action" value="add">
                 <input type="hidden" name="product" value="{{ $card['id'] }}">

@@ -24,7 +24,7 @@ final class Footers
                         [[$p->logo(['height_mobile' => null] + $white), $tagline(), $socialDark()], '30%', 'brand'],
                         [[$p->heading($T('Navigation', 'Navigation'), $white), $list($p->pages())], '18%', 'links'],
                         [[$p->heading($T('Nous joindre', 'Get in touch'), $white), $p->contact()], '24%', 'wide'],
-                        [[$p->heading('Newsletter', $white), K::p('<p>'.$T('Nos nouvelles, une fois par mois.', 'Our news, once a month.').'</p>', ['color' => $W, 'font_size' => 15]), K::w('newsletter', ['layout' => 'stacked', 'button_text' => $T('Je m’inscris', 'Subscribe'), 'button_color' => 'global:accent', 'field_radius' => 8])], '28%', 'wide'],
+                        [[$p->heading('Newsletter', $white), K::p('<p>'.$T('Nos nouvelles, une fois par mois.', 'Our news, once a month.').'</p>', ['color' => $W, 'font_size' => 15]), K::w('newsletter', ['layout' => 'stacked', 'button_text' => $T('Je m’inscris', 'Subscribe'), 'button_color' => 'global:accent', 'field_radius' => 8, 'custom_css' => 'selector .gp-news .gp-btn { color: var(--gp-secondary); }'])], '28%', 'wide'],
                     ])]),
                     $p->bottom(),
                 ]),
@@ -33,7 +33,7 @@ final class Footers
             ['footer-centered', $T('Pied de page centré', 'Centered footer'), $T('Logo, liens et réseaux au centre, sur fond clair.', 'Logo, links and social icons centred, on a light background.'), fn () => [
                 K::box([$p->inner([
                     $p->logo(['align' => 'center', 'height_mobile' => null]),
-                    K::w('links', ['items' => $p->pages(), 'layout' => 'horizontal', 'color' => 'global:texte']),
+                    K::w('links', ['items' => $p->pages(), 'layout' => 'horizontal', 'color' => 'global:texte', 'custom_css' => 'selector ul { justify-content: center; }']),
                     $p->social(['align' => 'center', 'color_mode' => 'custom', 'color' => 'global:primary', 'shape' => 'none', 'size' => 18]),
                     $p->copyright(['color' => 'global:doux', 'align' => 'center']),
                 ], ['gap' => 20, 'align' => 'center'])], ['background_color' => 'global:clair', 'padding' => $p->pad(56)]),
@@ -161,7 +161,7 @@ final class Footers
                         [[$p->heading($T('Ressources', 'Resources'), ['color' => $W]), $list($p->resources(), '#ffffff')], '18%', 'links'],
                         [[$p->heading($T('Réseaux', 'Social'), ['color' => $W]), $socialDark(['shape' => 'rounded'])], '18%', 'wide'],
                     ])]),
-                    $p->inner([K::h('{{site.name}}', 'p', ['font_size' => 160, 'font_size_tablet' => 110, 'font_size_mobile' => 56, 'font_weight' => '900', 'line_height' => '0.9', 'letter_spacing' => '-0.04em', 'align' => 'center', 'color' => 'rgba(255,255,255,0.14)'])], ['overflow' => 'hidden']),
+                    $p->inner([K::h('{{site.name}}', 'p', ['font_size' => 160, 'font_size_tablet' => 110, 'font_size_mobile' => 56, 'font_weight' => '900', 'line_height' => '1.3', 'letter_spacing' => '-0.04em', 'align' => 'center', 'color' => 'rgba(255,255,255,0.14)', 'custom_css' => 'selector p { margin: 0; }'])], ['overflow' => 'hidden']),
                     $p->bottom(),
                 ], ['background_color' => 'global:texte', 'gap' => 40]),
             ]],
@@ -171,7 +171,7 @@ final class Footers
                     $p->inner([K::row(array_map(fn ($c, $i) => $p->group([K::w('icon-box', [
                         'icon' => $c[0], 'title' => $c[1], 'text' => '<p>'.$c[2].'</p>', 'position' => 'left', 'title_tag' => 'p', 'align' => 'left',
                         'icon_size' => 22, 'icon_color' => 'global:secondary', 'icon_bg_color' => 'global:accent', 'icon_shape' => 'circle', 'icon_box' => 15,
-                        'title_size' => 14, 'title_color' => $W, 'text_color' => '#ffffff',
+                        'title_size' => 14, 'title_color' => $W, 'text_color' => '#ffffff', 'custom_css' => 'selector a { color: #ffffff; }',
                     // Sur tablette : deux cartes, puis la troisième sur toute la ligne.
                     ])], ['width' => '33.333%', 'width_tablet' => $i === 2 ? '100%' : '50%', 'padding' => $p->pad(22, 24), 'background_color' => 'rgba(255,255,255,0.06)', 'border_radius' => $p->corners(16), 'border_style' => 'solid', 'border_width' => $p->corners(1), 'border_color' => Parts::LINE_DARK]), [
                         ['lucide:phone', $T('Appelez-nous', 'Call us'), '<a href="tel:&#43;000000000000" rel="noopener noreferrer">&#43;000 000 000 000</a>'],

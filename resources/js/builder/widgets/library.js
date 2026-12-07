@@ -293,6 +293,9 @@ export const LIBRARY_WIDGETS = {
         defaults: {},
         controls: [
             { key: 'date', label: t('Date et heure de l’événement'), type: 'datetime' },
+            { key: 'repeat', label: t('Répéter'), type: 'select', help: t('Une fois la date passée, le compteur repart jusqu’à la prochaine échéance (offre de la semaine…).'), options: [
+                { value: 'none', label: t('Jamais') }, { value: 'daily', label: t('Chaque jour') }, { value: 'weekly', label: t('Chaque semaine') }, { value: 'monthly', label: t('Chaque mois') },
+            ] },
             { key: 'expired_text', label: t('Message une fois la date passée'), type: 'text' },
             { key: 'days_label', label: t('Libellé « jours »'), type: 'text', placeholder: t('jours') },
             { key: 'hours_label', label: t('Libellé « heures »'), type: 'text', placeholder: t('heures') },

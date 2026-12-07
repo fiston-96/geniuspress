@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['name', 'type', 'address', 'phone', 'is_active'])]
 class Location extends Model
 {
+    use UsesShopConnection;
+
     public const STORE = 'store';
     public const WAREHOUSE = 'warehouse';
     public const TYPES = [self::STORE, self::WAREHOUSE];

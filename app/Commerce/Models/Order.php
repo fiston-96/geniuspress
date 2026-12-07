@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Order extends Model
 {
+    use UsesShopConnection;
+
     public const NEW = 'new';
 
     public const CONFIRMED = 'confirmed';

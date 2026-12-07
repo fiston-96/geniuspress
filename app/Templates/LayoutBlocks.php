@@ -20,11 +20,11 @@ final class LayoutBlocks
 
     /**
      * Cadre d'un très grand titre : « overflow: hidden » pour qu'un mot trop large ne déborde pas de l'écran,
-     * avec une marge basse pour les jambages et les accents (une interligne serrée les fait sortir de la ligne).
+     * avec une marge en haut pour les accents et en bas pour les jambages (une interligne serrée les fait sortir de la ligne).
      */
     private static function clip(int $size, array $extra = []): array
     {
-        return $extra + ['padding' => ['t' => 0, 'r' => 0, 'b' => (int) ceil($size * 0.16), 'l' => 0], 'overflow' => 'hidden'];
+        return $extra + ['padding' => ['t' => (int) ceil($size * 0.16), 'r' => 0, 'b' => (int) ceil($size * 0.16), 'l' => 0], 'overflow' => 'hidden'];
     }
 
     private static function corners(int $r): array
@@ -116,13 +116,13 @@ final class LayoutBlocks
         $dark = self::dark($tone);
         $size = $d['size'] ?? 150;
         $lines = array_map(fn ($line, $i) => K::h($line, $i === 0 ? 'h1' : 'p', [
-            'font_size' => $size, 'font_size_tablet' => 56, 'font_size_mobile' => 40, 'font_weight' => $d['weight'] ?? '900', 'line_height' => '0.9',
+            'font_size' => $size, 'font_size_tablet' => 56, 'font_size_mobile' => 40, 'font_weight' => $d['weight'] ?? '900', 'line_height' => ($d['transform'] ?? 'none') === 'uppercase' ? '0.9' : '1.12',
             'letter_spacing' => '-0.04em', 'text_transform' => $d['transform'] ?? 'none',
             // Seconde ligne : l'accent sur fond foncé ; sur la couleur principale, la couleur foncée (contraste suffisant).
             'color' => $i === 0 ? ($dark ? '#ffffff' : 'global:texte') : ($tone === 'primary' ? 'global:secondary' : ($dark ? 'global:accent' : 'global:primary')),
             'align' => $i === 0 ? 'left' : 'right', 'align_mobile' => 'left',
             'font_family' => 'global:heading',
-        ]), $d['lines'], array_keys($d['lines']));
+        ] + ($i === 0 ? [] : ['custom_css' => 'selector p { margin: 0; }'])), $d['lines'], array_keys($d['lines']));
         $strip = ! empty($d['strip']) ? K::row(array_map(fn ($p, $i) => K::box([], [
             'width' => [40, 25, 35][$i % 3].'%', 'min_height' => '280px', 'min_height_tablet' => '220px', 'min_height_mobile' => '200px',
             'background_image' => K::photoUrl(...$p), 'background_size' => 'cover', 'border_radius' => self::corners($t->radius), 'padding' => self::ZERO,
@@ -135,7 +135,7 @@ final class LayoutBlocks
             K::row([
                 K::col([], '45%', ['hide_mobile' => true, 'hide_tablet' => true]),
                 K::col([
-                    ! empty($d['text']) ? K::p($d['text'], ['font_size' => 20, 'font_size_mobile' => 17, 'line_height' => '1.55', 'color' => $dark ? 'rgba(255,255,255,0.82)' : 'global:doux']) : null,
+                    ! empty($d['text']) ? K::p($d['text'], ['font_size' => 20, 'font_size_mobile' => 17, 'line_height' => '1.55', 'color' => $dark ? 'rgba(255,255,255,0.82)' : ($tone === 'accent' ? 'global:texte' : 'global:doux')]) : null,
                     self::buttons($t, $d['buttons'] ?? [], 'left', $dark),
                 ], '55%', ['gap' => 22, 'width_tablet' => '100%', 'width_mobile' => '100%']),
             ], ['gap' => 32, 'margin' => ['t' => 18, 'r' => 0, 'b' => 0, 'l' => 0]]),
@@ -322,7 +322,7 @@ final class LayoutBlocks
             ! empty($d['title']) ? K::box([
                 ! empty($d['eyebrow']) ? K::eyebrow($d['eyebrow'], ['color' => 'global:primary']) : null,
                 K::h($d['title'], 'h2', ['font_size' => 44, 'font_size_tablet' => 36, 'font_size_mobile' => 28, 'font_weight' => '800', 'line_height' => '1.1', 'letter_spacing' => '-0.02em']),
-            ], ['gap' => 12, 'padding' => self::ZERO, 'max_width' => 760, 'content_width' => 'boxed', 'margin' => ['t' => 0, 'r' => 0, 'b' => 0, 'l' => 0]]) : null,
+            ], ['gap' => 12, 'padding' => ['t' => 0, 'r' => 10, 'b' => 0, 'l' => 10], 'width' => '70%', 'width_tablet' => '100%', 'width_mobile' => '100%']) : null,
             K::row([
                 K::col([$big], '38%', ['width_tablet' => '100%', 'width_mobile' => '100%']),
                 // Tuiles sans marge intérieure de colonne : le texte garde assez de largeur sur un portable (1366 px).

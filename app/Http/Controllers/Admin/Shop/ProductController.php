@@ -14,6 +14,7 @@ use App\Commerce\Stock;
 use App\Commerce\Variants;
 use App\Http\Controllers\Controller;
 use App\Models\Media;
+use App\Transfer\ShopImporter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -46,7 +47,16 @@ class ProductController extends Controller
             'products' => $products,
             'variantStats' => $variantStats,
             'categories' => Category::query()->orderBy('name')->get(),
+            'demoCount' => Product::query()->whereIn('id', ShopImporter::removable())->whereNull('parent_id')->count(),
         ]);
+    }
+
+    /** Retire les produits de démonstration du modèle de site, sauf ceux repris ou vendus par le marchand. */
+    public function clearDemo()
+    {
+        DB::transaction(fn () => ShopImporter::clear());
+
+        return redirect()->route('admin.shop.products.index')->with('status', __('Produits de démonstration supprimés.'));
     }
 
     public function create()

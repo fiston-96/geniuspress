@@ -1,6 +1,18 @@
 {{-- Catalogue de la boutique en ligne (toutes les catégories ou une seule), recherche et tri. --}}
 @php($shopUrl = $category ? \App\Site\Permalinks::shopCategory($category, $locale) : \App\Site\Permalinks::shop($locale))
-<section class="gp-shop">
+@if ($category?->media)
+    {{-- Photo de la catégorie en bandeau, titre par-dessus. --}}
+    <header class="gp-shop-banner">
+        <img src="{{ $category->media->url }}" alt="">
+        <div class="gp-shop-banner__text">
+            <p class="gp-archive__eyebrow"><a href="{{ \App\Site\Permalinks::shop($locale) }}">{{ __('Boutique', [], $locale) }}</a></p>
+            <h1 class="gp-archive__title">{{ $site->title() }}</h1>
+            @if ($category->description)<p class="gp-archive__intro">{{ $category->description }}</p>@endif
+        </div>
+    </header>
+@endif
+<section class="gp-shop" style="{{ \App\Commerce\Online\Storefront::css() }}">
+    @if (! $category?->media)
     <header class="gp-shop__header">
         @if ($category)
             <p class="gp-archive__eyebrow"><a href="{{ \App\Site\Permalinks::shop($locale) }}">{{ __('Boutique', [], $locale) }}</a></p>
@@ -10,6 +22,7 @@
             <p class="gp-archive__intro">{{ $category->description }}</p>
         @endif
     </header>
+    @endif
     @include('public.shop.partials.flash')
 
     @if ($categories->count() > 1)

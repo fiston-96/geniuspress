@@ -4,7 +4,7 @@
     $old = fn ($k, $d = null) => old($k, $d);
     $defaultDelivery = $methods ? 'delivery' : 'pickup';
 @endphp
-<section class="gp-shop gp-shop-checkout">
+<section class="gp-shop gp-shop-checkout" style="{{ \App\Commerce\Online\Storefront::css() }}">
     <header class="gp-shop__header">
         <h1 class="gp-archive__title">{{ __('Commande', [], $locale) }}</h1>
     </header>
@@ -20,7 +20,11 @@
     @elseif (! $payments)
         <p class="gp-archive__empty">{{ __('Aucun moyen de paiement n’est disponible pour le moment.', [], $locale) }}</p>
     @else
-        <form class="gp-shop-checkout__grid" method="post" action="{{ route('shop.checkout') }}" data-gp-checkout>
+        @php($demo = \App\Templates\DemoShop::active())
+        @if ($demo)
+            <p class="gp-shop-flash" role="status">{{ __('Démonstration : le formulaire est complet, mais aucune commande n’est envoyée.', [], $locale) }}</p>
+        @endif
+        <form class="gp-shop-checkout__grid" method="post" @if ($demo) action="#" onsubmit="return false" @else action="{{ route('shop.checkout') }}" @endif data-gp-checkout>
             @csrf
             <input type="hidden" name="locale" value="{{ $locale }}">
             <div class="gp-shop-checkout__main">
@@ -44,7 +48,7 @@
                         @php($fee = \App\Commerce\Online\Storefront::fee($method, $cart['subtotal']))
                         <label class="gp-shop-choice">
                             <input type="radio" required name="delivery_choice" value="m{{ $i }}" data-delivery="delivery" data-fee="{{ $fee }}" @checked($old('delivery_choice', $defaultDelivery === 'delivery' && $i === 0 ? 'm0' : null) === 'm'.$i)>
-                            <span><strong>{{ $method['name'] }}</strong> · {{ $fee > 0 ? Money::format($fee) : __('Gratuit', [], $locale) }}
+                            <span><span class="gp-shop-choice__name"><strong>{{ $method['name'] }}</strong> <em>{{ $fee > 0 ? Money::format($fee) : __('Gratuit', [], $locale) }}</em></span>
                                 @if ($method['note'])<small>{{ $method['note'] }}</small>@endif
                                 @if ($fee > 0 && (float) $method['free_over'] > 0)<small>{{ __('Gratuit dès :amount', ['amount' => Money::format($method['free_over'])], $locale) }}</small>@endif
                             </span>
@@ -53,7 +57,7 @@
                     @foreach ($pickups as $location)
                         <label class="gp-shop-choice">
                             <input type="radio" required name="delivery_choice" value="p{{ $location->id }}" data-delivery="pickup" data-fee="0" @checked($old('delivery_choice', $defaultDelivery === 'pickup' && $loop->first ? 'p'.$location->id : null) === 'p'.$location->id)>
-                            <span><strong>{{ __('Retrait : :place', ['place' => $location->name], $locale) }}</strong> · {{ __('Gratuit', [], $locale) }}
+                            <span><span class="gp-shop-choice__name"><strong>{{ __('Retrait : :place', ['place' => $location->name], $locale) }}</strong> <em>{{ __('Gratuit', [], $locale) }}</em></span>
                                 @if ($location->address)<small>{{ $location->address }}</small>@endif
                             </span>
                         </label>
@@ -93,7 +97,7 @@
                 @if ($min_order > 0 && $cart['subtotal'] + 0.004 < $min_order)
                     <p class="gp-shop-flash is-error">{{ __('Commande minimale : :amount.', ['amount' => Money::format($min_order)], $locale) }}</p>
                 @endif
-                <button type="submit" class="gp-btn gp-btn-lg gp-shop-summary__cta">{{ __('Valider la commande', [], $locale) }}</button>
+                <button type="submit" class="gp-btn gp-btn-lg gp-shop-summary__cta" @disabled($demo)>{{ __('Valider la commande', [], $locale) }}</button>
                 <a class="gp-shop-summary__back" href="{{ \App\Site\Permalinks::cart($locale) }}">{{ __('Modifier le panier', [], $locale) }}</a>
             </aside>
         </form>

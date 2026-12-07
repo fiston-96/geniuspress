@@ -113,6 +113,17 @@ final class Catalog
         return $product->isModel() && $product->variants->map(fn (Product $v) => Pricing::catalog($v, null))->unique()->count() > 1;
     }
 
+    /**
+     * Prix barré à côté de $price, ou null. Celui du modèle vaut pour ses variantes tant
+     * qu'elles ont toutes le même prix ; sinon chaque variante donne le sien.
+     */
+    public static function compare(Product $product, float $price, ?Product $variant = null): ?float
+    {
+        $compare = (float) ($variant?->compare_price ?: (self::priceVaries($product) ? 0 : $product->compare_price));
+
+        return $compare > $price + 0.004 ? $compare : null;
+    }
+
     /** Image principale (celle du modèle pour une variante sans image). */
     public static function image(Product $product): ?string
     {
@@ -123,7 +134,7 @@ final class Catalog
     public static function images(Product $product): array
     {
         $ids = array_values(array_filter(array_map('intval', (array) $product->gallery)));
-        $gallery = $ids ? Media::query()->whereIn('id', $ids)->get()->sortBy(fn ($m) => array_search($m->id, $ids))->pluck('url')->all() : [];
+        $gallery = $ids ? Media::on($product->getConnectionName())->whereIn('id', $ids)->get()->sortBy(fn ($m) => array_search($m->id, $ids))->pluck('url')->all() : [];
 
         return array_values(array_unique(array_filter(array_merge([self::image($product)], $gallery))));
     }
@@ -132,7 +143,7 @@ final class Catalog
     public static function card(Product $product): array
     {
         $price = self::price($product);
-        $compare = ! $product->isModel() && $product->compare_price && (float) $product->compare_price > $price + 0.004 ? (float) $product->compare_price : null;
+        $compare = self::compare($product, $price);
 
         return [
             'id' => $product->id,
