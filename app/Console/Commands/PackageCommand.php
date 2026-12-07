@@ -25,9 +25,21 @@ class PackageCommand extends Command
         // Préparation du catalogue et de la vitrine geniuspress.site : inutiles à un site installé.
         'templates/photos', 'website', 'scripts/hosting'];
 
-    private const EXCLUDE_FILES = ['.env', '.phpunit.result.cache', 'phpunit.xml', '.editorconfig', 'AGENTS.md', 'CLAUDE.md', '*.stackdump', '*.log', '.env.testing',
+    private const EXCLUDE_FILES = ['.phpunit.result.cache', 'phpunit.xml', '.editorconfig', 'AGENTS.md', 'CLAUDE.md', '*.stackdump', '*.log',
+        // Secrets et copies : tous les .env sauf .env.example, clés, sauvegardes.
+        '/^\.env(?!\.example$)/', '*.pem', '*.key', '*.sql', '*.sql.gz', '*.bak', '*.orig', '*.zip', 'auth.json',
         // Documents de travail de l'exploitant, jamais publiés.
         'mise-en-service.html'];
+
+    /** Fichiers du projet mis dans le paquet. */
+    public static function files(string $root): Finder
+    {
+        return Finder::create()->in($root)->files()->ignoreDotFiles(false)->ignoreVCS(true)
+            // Chemins depuis la racine : « vendor » ne doit pas écarter resources/views/vendor (gabarits d'e-mail).
+            ->filter(fn ($f) => ! in_array(strtr($f->getRelativePathname(), DIRECTORY_SEPARATOR, '/'), self::EXCLUDE_DIRS, true), true)
+            ->notName(self::EXCLUDE_FILES)
+            ->notPath('#^bootstrap/cache/.+\.php$#')->notPath('#^database/.+\.sqlite#');
+    }
 
     public function handle(): int
     {
@@ -53,10 +65,7 @@ class PackageCommand extends Command
         // 1. Fichiers du projet
         $this->line('Copie des fichiers…');
         $count = 0;
-        $finder = Finder::create()->in(base_path())->files()->ignoreDotFiles(false)->ignoreVCS(true)
-            ->exclude(self::EXCLUDE_DIRS)->notName(self::EXCLUDE_FILES)
-            ->notPath('#^bootstrap/cache/.+\.php$#')->notPath('#^database/.+\.sqlite#');
-        foreach ($finder as $file) {
+        foreach (self::files(base_path()) as $file) {
             $target = $work.DIRECTORY_SEPARATOR.$file->getRelativePathname();
             File::ensureDirectoryExists(dirname($target));
             File::copy($file->getRealPath(), $target);

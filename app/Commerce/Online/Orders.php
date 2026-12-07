@@ -270,7 +270,10 @@ final class Orders
             return Gateway::PENDING;
         }
         if ($state === Gateway::PAID) {
-            self::markPaid($order, $gateway->key() === 'stripe' ? 'card' : 'other', null, Str::limit($gateway->name().' · '.$order->payment_reference, 76));
+            self::markPaid($order, self::paymentMethodFor($order), null, Str::limit($gateway->name().' · '.$order->payment_reference, 76));
+        } elseif ($state === Gateway::FAILED && $order->paymentPending()) {
+            // Demande refusée ou expirée : le client peut en envoyer une autre.
+            $order->forceFill(['payment_data' => ['state' => 'failed'] + $order->payment_data])->save();
         }
 
         return $state;
@@ -346,6 +349,7 @@ final class Orders
         return match ($order->payment_method) {
             'manual' => 'transfer',
             'stripe' => 'card',
+            'cinetpay', 'monerails' => 'mobile_money',
             'cod' => Payment::CASH,
             default => 'other',
         };

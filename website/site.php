@@ -194,8 +194,8 @@ $build = function (string $lang) use ($repo, $base, $slugs, $docFiles, $primaire
                 K::btn($t('Télécharger GeniusPress (zip)', 'Download GeniusPress (zip)'), '/telecharger/geniuspress.zip', ['size' => 'lg', 'align' => 'center']),
                 K::space(12),
                 K::p('<p>'.$t(
-                    'Version 0.1 · environ 15 Mo · PHP 8.3 ou plus · <strong>préversion</strong> : idéale pour essayer et contribuer, pas encore pour un site critique.',
-                    'Version 0.1 · about 15 MB · PHP 8.3 or newer · <strong>preview</strong>: ideal to try out and contribute, not yet for a critical website.'
+                    'Version 0.1 · environ 17 Mo · PHP 8.3 ou plus · <strong>préversion</strong> : idéale pour essayer et contribuer, pas encore pour un site critique.',
+                    'Version 0.1 · about 17 MB · PHP 8.3 or newer · <strong>preview</strong>: ideal to try out and contribute, not yet for a critical website.'
                 ).'</p>', ['align' => 'center', 'color' => '#78716c', 'font_size' => 15]),
             ]),
             K::section([

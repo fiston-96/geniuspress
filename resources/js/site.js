@@ -966,3 +966,23 @@ document.querySelectorAll('form[data-gp-checkout]').forEach((form) => {
     form.addEventListener('change', update);
     update();
 });
+// Commande : paiement à valider sur le téléphone. L'état est redemandé jusqu'à la réponse de l'opérateur.
+document.querySelectorAll('[data-gp-payment-wait]').forEach((box) => {
+    const until = Date.now() + 10 * 60 * 1000;
+    const check = async () => {
+        try {
+            const response = await fetch(box.dataset.gpPaymentWait, { headers: { Accept: 'application/json' } });
+            if (response.ok) {
+                const state = await response.json();
+                if (!state.pending || state.step !== box.dataset.step) {
+                    window.location.reload();
+                    return;
+                }
+            }
+        } catch {
+            // Réseau coupé : nouvel essai au prochain tour.
+        }
+        if (Date.now() < until) setTimeout(check, 6000);
+    };
+    setTimeout(check, 6000);
+});

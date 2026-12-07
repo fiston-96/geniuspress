@@ -115,9 +115,11 @@
                             <input type="checkbox" name="gateways[{{ $key }}][enabled]" value="1" @checked($g['values']['enabled'])>
                             {{ $g['gateway']->name() }}
                         </label>
-                        @if ($g['ready'])
+                        @if ($g['ready'] && $g['testing'])
+                            <span class="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">{{ __('Clés de test : aucun argent réel') }}</span>
+                        @elseif ($g['ready'])
                             <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800">{{ __('Prêt') }}</span>
-                        @elseif (! $g['currency_ok'])
+                        @elseif (! $g['charged'])
                             <span class="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">{{ __('N’accepte pas :currency', ['currency' => $currency]) }}</span>
                         @endif
                     </div>
@@ -128,6 +130,11 @@
                             </label>
                         @endforeach
                     </div>
+                    @if ($g['charged'] && $g['charged'] !== $currency)
+                        <p class="mt-2 text-xs text-slate-500">{{ __('Vos clients paient en :currency, au taux du jour de la double devise.', ['currency' => $g['charged']]) }}</p>
+                    @elseif (! $g['charged'] && in_array($key, ['cinetpay', 'monerails'], true))
+                        <p class="mt-2 text-xs text-slate-500">{{ __('Encaisse en :currencies. Pour l’utiliser, activez la double devise dans les réglages de la boutique avec l’une de ces devises et son taux.', ['currencies' => implode(', ', $g['gateway']->currencies())]) }}</p>
+                    @endif
                     <p class="mt-2 text-xs text-slate-500">{{ __('Adresse de notification à déclarer chez le prestataire :') }} <code class="select-all">{{ $webhook($key) }}</code></p>
                 </div>
             @endforeach

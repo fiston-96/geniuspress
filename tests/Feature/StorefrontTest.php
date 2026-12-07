@@ -256,32 +256,240 @@ class StorefrontTest extends TestCase
         $this->assertEquals(4, $this->stock($this->shirt));
     }
 
-    public function test_flutterwave_and_cinetpay_start_and_verify_their_payments(): void
+    public function test_flutterwave_starts_and_verifies_its_payment(): void
     {
         $this->open();
         $this->enableGateway('flutterwave', ['secret_key' => 'FLWSECK_TEST-cle-1234']);
-        $this->enableGateway('cinetpay', ['site_id' => '123456', 'api_key' => 'cle-api-test-9876']);
         Http::fake([
             'api.flutterwave.com/v3/payments' => Http::response(['status' => 'success', 'data' => ['link' => 'https://checkout.flutterwave.com/v3/hosted/pay/abc']]),
             'api.flutterwave.com/v3/transactions/verify_by_reference*' => Http::response(['status' => 'success', 'data' => ['status' => 'successful', 'currency' => 'USD', 'amount' => 8]]),
-            'api-checkout.cinetpay.com/v2/payment' => Http::response(['code' => '201', 'data' => ['payment_url' => 'https://checkout.cinetpay.com/payment/xyz']]),
-            'api-checkout.cinetpay.com/v2/payment/check' => Http::response(['code' => '00', 'data' => ['status' => 'ACCEPTED', 'currency' => 'USD', 'amount' => '8']]),
         ]);
 
         $this->addToCart($this->mug);
         $this->checkout(['payment' => 'flutterwave', 'delivery_choice' => 'p'.$this->store->id])->assertRedirect('https://checkout.flutterwave.com/v3/hosted/pay/abc');
-        $flutter = Order::query()->latest('id')->firstOrFail();
-        $this->assertStringStartsWith($flutter->number.'-', $flutter->payment_reference);
-        $this->postJson(route('shop.webhook', 'flutterwave'), ['data' => ['tx_ref' => $flutter->payment_reference]])->assertJson(['paid' => true]);
-        $this->assertTrue($flutter->fresh()->isPaid());
+        $order = Order::query()->latest('id')->firstOrFail();
+        $this->assertStringStartsWith($order->number.'-', $order->payment_reference);
+        $this->postJson(route('shop.webhook', 'flutterwave'), ['data' => ['tx_ref' => $order->payment_reference]])->assertJson(['paid' => true]);
+        $this->assertTrue($order->fresh()->isPaid());
+        $this->assertEquals(9, $this->stock($this->mug));
+    }
+
+    /** Boutique en dollars, clients débités en francs congolais au taux de la double devise. */
+    private function dualCurrency(): void
+    {
+        Setting::write(['shop_features' => ['dual_currency'], 'shop_second_currency' => 'CDF', 'shop_exchange_rate' => 2800.5]);
+    }
+
+    public function test_local_currency_gateways_need_the_dual_currency_in_a_dollar_shop(): void
+    {
+        $this->open();
+        $this->enableGateway('cinetpay', ['api_key' => 'sk_test_cle', 'api_password' => 'mot-de-passe']);
+        $this->enableGateway('monerails', ['api_key' => 'mr_live_cle']);
+        $this->assertFalse(Gateways::ready('cinetpay'));
+        $this->assertFalse(Gateways::ready('monerails'));
+
+        $this->dualCurrency();
+        $this->assertTrue(Gateways::ready('cinetpay'));
+        $this->assertTrue(Gateways::ready('monerails'));
+        $this->assertSame([22404, 'CDF'], Gateways::charge(Gateways::get('monerails'), 8, 'USD'));
+        // Passerelle qui encaisse la devise de la boutique : jamais convertie.
+        $this->assertSame('USD', Gateways::chargeCurrency(Gateways::get('flutterwave'), 'USD'));
+
+        // L'ancienne configuration (identifiant de site, clé seule) ne rend pas CinetPay prêt.
+        Setting::write(['shop_gateways' => ['cinetpay' => ['enabled' => true, 'site_id' => '123', 'api_key' => encrypt('ancienne', false)]]]);
+        $this->assertFalse(Gateways::ready('cinetpay'));
+
+        $this->enableGateway('cinetpay', ['api_key' => 'sk_test_cle', 'api_password' => 'mot-de-passe']);
+        $this->actingAs($this->admin)->get(route('admin.shop.online'))->assertOk()
+            ->assertSee('Clés de test : aucun argent réel')->assertSee('Vos clients paient en CDF');
+    }
+
+    public function test_cinetpay_v1_logs_in_starts_and_verifies_the_payment(): void
+    {
+        $this->open();
+        $this->dualCurrency();
+        $this->enableGateway('cinetpay', ['api_key' => 'sk_test_cle', 'api_password' => 'mot-de-passe']);
+        $status = 'INITIATED';
+        $expired = false;
+        Http::fake(function ($request) use (&$status, &$expired) {
+            $path = parse_url($request->url(), PHP_URL_PATH);
+            if ($path === '/v1/oauth/login') {
+                return Http::response(['access_token' => 'jeton', 'token_type' => 'bearer', 'expires_in' => 86400]);
+            }
+            if ($path === '/v1/payment') {
+                return Http::response(['code' => 200, 'status' => 'OK', 'merchant_transaction_id' => $request['merchant_transaction_id'], 'payment_url' => 'https://secure.cinetpay.net/checkout/xyz']);
+            }
+            if ($expired) {
+                $expired = false;
+
+                return Http::response(['code' => 1003, 'status' => 'EXPIRED_TOKEN'], 401);
+            }
+
+            return Http::response(['code' => 100, 'status' => $status, 'merchant_transaction_id' => basename($path), 'transaction_id' => 'cp-1']);
+        });
+        $sent = fn (string $path) => Http::recorded(fn ($r) => parse_url($r->url(), PHP_URL_PATH) === $path);
 
         $this->addToCart($this->mug);
-        $this->checkout(['payment' => 'cinetpay', 'delivery_choice' => 'p'.$this->store->id])->assertRedirect('https://checkout.cinetpay.com/payment/xyz');
-        $cinet = Order::query()->latest('id')->firstOrFail();
-        $this->assertNotSame($flutter->id, $cinet->id);
-        $this->post(route('shop.webhook', 'cinetpay'), ['cpm_trans_id' => $cinet->payment_reference])->assertOk();
-        $this->assertTrue($cinet->fresh()->isPaid());
-        $this->assertEquals(8, $this->stock($this->mug));
+        $this->checkout(['payment' => 'cinetpay', 'delivery_choice' => 'p'.$this->store->id, 'email' => null])->assertRedirect('https://secure.cinetpay.net/checkout/xyz');
+        $order = Order::query()->latest('id')->firstOrFail();
+        $this->assertLessThanOrEqual(30, strlen($order->payment_reference));
+        $request = $sent('/v1/payment')->first()[0];
+        $this->assertSame('https://api.cinetpay.net/v1/payment', $request->url()); // clé de test : bac à sable
+        $this->assertTrue($request->hasHeader('Authorization', 'Bearer jeton'));
+        $this->assertSame([22404, 'CDF', 'Grace', 'Mukendi'], [$request['amount'], $request['currency'], $request['client_first_name'], $request['client_last_name']]);
+        $this->assertNotEmpty($request['client_email']);
+        foreach (['success_url', 'failed_url', 'notify_url'] as $url) {
+            $this->assertLessThanOrEqual(120, strlen($request[$url]));
+        }
+
+        // « Payer » à nouveau reprend le guichet encore ouvert au lieu d'en créer un second.
+        $this->post(route('shop.pay', $order->token))->assertRedirect('https://secure.cinetpay.net/checkout/xyz');
+        $this->assertCount(1, $sent('/v1/payment'));
+
+        // Une notification ne paie rien tant que CinetPay ne confirme pas.
+        $this->postJson(route('shop.webhook', 'cinetpay'), ['merchant_transaction_id' => $order->payment_reference, 'status' => 'SUCCESS'])->assertJson(['paid' => false]);
+        $this->assertFalse($order->fresh()->isPaid());
+
+        // Jeton expiré en route : renouvelé une fois.
+        $status = 'SUCCESS';
+        $expired = true;
+        $this->postJson(route('shop.webhook', 'cinetpay'), ['merchant_transaction_id' => $order->payment_reference])->assertJson(['paid' => true]);
+        $this->assertCount(2, $sent('/v1/oauth/login'));
+        $this->assertTrue($order->fresh()->isPaid());
+        // Le règlement reste dans la devise de la boutique.
+        $payment = Payment::query()->firstOrFail();
+        $this->assertSame('mobile_money', $payment->method);
+        $this->assertEquals(8, $payment->amount);
+        $this->assertEquals(0, Sale::query()->findOrFail($order->fresh()->sale_id)->due());
+    }
+
+    /** Commande passée, à payer par Monerails sur sa page. */
+    private function monerailsOrder(): Order
+    {
+        $this->open();
+        $this->dualCurrency();
+        $this->enableGateway('monerails', ['api_key' => 'mr_live_cle_1234']);
+        $this->addToCart($this->mug);
+        $response = $this->checkout(['payment' => 'monerails', 'delivery_choice' => 'p'.$this->store->id]);
+        $order = Order::query()->latest('id')->firstOrFail();
+        $response->assertRedirect(Permalinks::order($order).'#paiement');
+
+        return $order;
+    }
+
+    private function fakeMonerails(array &$state): void
+    {
+        $operators = ['data' => [
+            ['code' => 'AIRTEL', 'country' => 'CD', 'name' => 'Airtel Money', 'authorization' => ['PIN']],
+            ['code' => 'ORANGE', 'country' => 'CD', 'name' => 'Orange Money', 'authorization' => ['OTP']],
+        ]];
+        Http::fake(function ($request) use (&$state, $operators) {
+            $path = parse_url($request->url(), PHP_URL_PATH);
+            if ($path === '/v1/operators') {
+                return Http::response($operators);
+            }
+            if (str_ends_with($path, '/authorize')) {
+                return $request['otp'] === '482913' ? Http::response(['id' => 'col_1', 'status' => 'processing']) : Http::response(['error' => ['code' => 'otp_invalid']], 402);
+            }
+            if ($request->method() === 'POST') {
+                $state['reference'] = $request['client_reference'];
+                $state['creations'] = ($state['creations'] ?? 0) + 1;
+
+                return isset($state['error']) ? Http::response(['error' => ['code' => $state['error']]], $state['http'] ?? 400)
+                    : Http::response(['id' => 'col_1', 'status' => $state['status'], 'next_action' => $state['action'] ?? null], 201);
+            }
+            $collection = ['id' => 'col_1', 'status' => $state['status'], 'client_reference' => $state['reference'], 'amount' => $state['amount'] ?? 2240400, 'currency' => 'CDF'];
+
+            return Http::response($path === '/v1/collections' ? ['data' => ($state['lost'] ?? false) ? [] : [$collection]] : $collection);
+        });
+    }
+
+    public function test_monerails_is_paid_on_the_order_page_with_the_customer_phone(): void
+    {
+        $state = ['status' => 'pending', 'action' => ['type' => 'customer_approval', 'ussd_code' => '*501#']];
+        $this->fakeMonerails($state);
+        $order = $this->monerailsOrder();
+        $this->assertNull($order->payment_reference);
+        $this->get(Permalinks::order($order))->assertOk()->assertSee('CD|AIRTEL', false)->assertSee('Le paiement se fait en CDF')->assertSee('+243 810 000 000');
+
+        // Saisies refusées sans rien demander à Monerails.
+        $this->post(route('shop.pay', $order->token), ['operator' => 'CD|INCONNU', 'phone' => '+243810000000'])->assertSessionHas('shop_error');
+        $this->post(route('shop.pay', $order->token), ['operator' => 'CD|AIRTEL', 'phone' => 'abc'])->assertSessionHas('shop_error');
+        $this->assertArrayNotHasKey('creations', $state);
+
+        $this->post(route('shop.pay', $order->token), ['operator' => 'CD|AIRTEL', 'phone' => '+243 810 000 000'])->assertSessionMissing('shop_error');
+        Http::assertSent(fn ($r) => $r->method() === 'POST' && $r['amount'] === 2240400 && $r['currency'] === 'CDF' && $r['country'] === 'CD'
+            && $r['operator'] === 'AIRTEL' && $r['phone'] === '+243810000000' && $r->hasHeader('Idempotency-Key', $r['client_reference']) && $r->hasHeader('Authorization', 'Bearer mr_live_cle_1234'));
+        $order->refresh();
+        $this->assertTrue($order->paymentPending());
+        $this->get(Permalinks::order($order))->assertSee('*501#')->assertSee(route('shop.payment-state', $order->token), false);
+
+        // Une seule demande à la fois.
+        $this->post(route('shop.pay', $order->token), ['operator' => 'CD|AIRTEL', 'phone' => '+243810000000'])->assertSessionHas('shop_error');
+        $this->assertSame(1, $state['creations']);
+
+        // Notification forgée, puis montant différent : la commande reste impayée.
+        $event = ['type' => 'collection.succeeded', 'data' => ['object' => ['client_reference' => $order->payment_reference, 'status' => 'succeeded']]];
+        $this->postJson(route('shop.webhook', 'monerails'), $event)->assertJson(['paid' => false]);
+        $state = ['status' => 'succeeded', 'amount' => 100] + $state;
+        $this->postJson(route('shop.webhook', 'monerails'), $event)->assertJson(['paid' => false]);
+        $this->assertFalse($order->fresh()->isPaid());
+
+        $state = ['amount' => 2240400] + $state;
+        $this->getJson(route('shop.payment-state', $order->token))->assertOk()->assertJson(['pending' => false]);
+        $this->assertTrue($order->fresh()->isPaid());
+        $this->assertSame('mobile_money', Payment::query()->value('method'));
+        $this->assertEquals(8, Payment::query()->value('amount'));
+        $this->get(Permalinks::order($order))->assertSee('Paiement reçu')->assertDontSee('data-gp-payment-wait', false);
+        $this->actingAs($this->admin)->get(route('admin.shop.orders.show', $order))->assertOk()->assertSee('+243810000000');
+    }
+
+    public function test_monerails_asks_for_the_payment_code_when_the_operator_needs_one(): void
+    {
+        $state = ['status' => 'requires_otp', 'action' => ['type' => 'otp']];
+        $this->fakeMonerails($state);
+        $order = $this->monerailsOrder();
+        $this->post(route('shop.authorize', $order->token), ['otp' => '482913'])->assertSessionHas('shop_error', 'Aucun code n’est attendu pour ce paiement.');
+        $this->post(route('shop.pay', $order->token), ['operator' => 'CD|ORANGE', 'phone' => '+243890000000']);
+        $this->get(Permalinks::order($order))->assertSee('name="otp"', false);
+        $this->post(route('shop.authorize', $order->token), ['otp' => '000000'])->assertSessionHas('shop_error', 'Code incorrect. Vérifiez-le et réessayez.');
+        $state = ['status' => 'succeeded'] + $state;
+        $this->post(route('shop.authorize', $order->token), ['otp' => '482913'])->assertRedirect();
+        $this->assertTrue($order->fresh()->isPaid());
+    }
+
+    public function test_a_refused_or_lost_monerails_request_can_be_sent_again(): void
+    {
+        $state = ['status' => 'pending', 'error' => 'operator_phone_mismatch'];
+        $this->fakeMonerails($state);
+        $order = $this->monerailsOrder();
+        $pay = fn () => $this->post(route('shop.pay', $order->token), ['operator' => 'CD|AIRTEL', 'phone' => '+243810000000']);
+
+        // Refus immédiat : le client recommence tout de suite.
+        $pay()->assertSessionHas('shop_error', 'Cet opérateur Mobile Money n’est pas disponible pour ce numéro.');
+        $this->assertFalse($order->fresh()->paymentPending());
+
+        // Erreur du serveur : la demande existe peut-être, on n'en envoie pas une autre avant d'être sûr.
+        $state = ['status' => 'pending', 'error' => 'internal', 'http' => 502, 'lost' => true] + $state;
+        $pay();
+        $this->assertTrue($order->fresh()->paymentPending());
+        $sent = $state['creations'];
+        $pay()->assertSessionHas('shop_error');
+        $this->assertSame($sent, $state['creations']);
+        $this->travel(5)->minutes();
+        $this->getJson(route('shop.payment-state', $order->token))->assertJson(['pending' => false]);
+        $this->get(Permalinks::order($order))->assertSee('Le dernier paiement a échoué.');
+
+        // Expirée chez l'opérateur, puis payée à la tentative suivante.
+        $state = ['status' => 'pending', 'reference' => '', 'creations' => $sent];
+        $pay();
+        $state['status'] = 'expired';
+        $this->get(Permalinks::order($order).'?paiement=retour')->assertSee('Le dernier paiement a échoué.');
+        $state['status'] = 'pending';
+        $pay();
+        $state['status'] = 'succeeded';
+        $this->get(Permalinks::order($order).'?paiement=retour')->assertSee('Paiement reçu');
+        $this->assertSame(1, Payment::query()->count());
     }
 
     public function test_a_failed_gateway_keeps_the_order_and_offers_to_retry(): void

@@ -64,7 +64,7 @@ class MonerailsGateway implements PaymentGateway
     }
 
     /** Opérateurs par pays si la liste en direct est injoignable (codes de la page Couverture). */
-    private const FALLBACK_OPERATORS = [
+    public const FALLBACK_OPERATORS = [
         'CD' => ['AIRTEL' => 'Airtel Money', 'MPESA' => 'M-Pesa', 'ORANGE' => 'Orange Money', 'AFRIMONEY' => 'Afrimoney', 'VODACOM' => 'Vodacom'],
         'CM' => ['MTN' => 'MTN MoMo', 'ORANGE' => 'Orange Money'],
         'GA' => ['AIRTEL' => 'Airtel Money', 'MOOV' => 'Moov Money'],

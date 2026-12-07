@@ -24,12 +24,15 @@
     @endif
 
     <div class="gp-shop-order__grid">
-        <div class="gp-shop-box">
+        <div class="gp-shop-box" id="paiement">
             @if ($order->isPaid())
                 <p class="gp-shop-badge-line is-ok">{{ __('Paiement reçu', [], $locale) }}</p>
             @elseif ($order->status !== Order::CANCELLED)
-                @if ($gateway)
+                @if ($onsite)
+                    @include('public.shop.partials.mobile-money')
+                @elseif ($gateway)
                     <p>{{ request('paiement') === 'retour' ? __('Nous n’avons pas encore la confirmation de votre paiement. Si vous venez de payer, actualisez la page dans un instant.', [], $locale) : __('Votre commande attend son paiement.', [], $locale) }}</p>
+                    @if ($charge)<p class="gp-shop-note">{{ __('Le paiement se fait en :currency : :amount seront débités.', ['currency' => $charge[1], 'amount' => Money::format($charge[0], $charge[1])], $locale) }}</p>@endif
                     <form method="post" action="{{ route('shop.pay', $order->token) }}">
                         @csrf
                         <button type="submit" class="gp-btn gp-btn-md">{{ __('Payer :amount', ['amount' => Money::format($order->total, $order->currency)], $locale) }}</button>

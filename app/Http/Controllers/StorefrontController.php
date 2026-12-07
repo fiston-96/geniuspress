@@ -11,6 +11,7 @@ use App\Commerce\Online\Catalog;
 use App\Commerce\Online\Gateway;
 use App\Commerce\Online\GatewayException;
 use App\Commerce\Online\Gateways;
+use App\Commerce\Online\OnsiteGateway;
 use App\Commerce\Online\Orders;
 use App\Commerce\Online\Storefront;
 use App\Models\Page;
@@ -20,6 +21,7 @@ use App\Site\SiteContext;
 use App\Site\SiteResponder;
 use App\Templates\DemoShop;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\Response;
@@ -63,9 +65,18 @@ class StorefrontController extends Controller
                 $order->refresh()->load('lines');
             }
 
+            $gateway = Gateways::ready($order->payment_method) ? Gateways::get($order->payment_method) : null;
+            $payable = $gateway && ! $order->isPaid() && $order->status !== Order::CANCELLED;
+            $onsite = $payable && $gateway instanceof OnsiteGateway;
+
             return $this->private($responder->respond($this->context(SiteContext::ORDER, $locale, [
                 'order' => $order,
-                'gateway' => Gateways::ready($order->payment_method) ? Gateways::get($order->payment_method) : null,
+                'gateway' => $gateway,
+                // Paiement sur cette page même (numéro et opérateur) : choix proposés au client.
+                'onsite' => $onsite,
+                'operators' => $onsite && ! $order->paymentPending() ? $gateway->operators($order, Gateways::config($gateway->key())) : [],
+                // Somme réellement débitée, si elle est dans une autre devise que la commande.
+                'charge' => $payable && Gateways::chargeCurrency($gateway, $order->currency) !== $order->currency ? Gateways::charge($gateway, (float) $order->total, $order->currency) : null,
                 'instructions' => Storefront::config()['manual_instructions'],
             ])));
         }
@@ -245,15 +256,100 @@ class StorefrontController extends Controller
     }
 
     /** Relance le paiement en ligne d'une commande non payée (page de suivi). */
-    public function pay(string $token)
+    public function pay(Request $request, string $token)
+    {
+        $order = $this->payable($token);
+        $gateway = Gateways::get($order->payment_method);
+        $lock = Cache::lock('shop-pay:'.$order->id, 60);
+        if (! $lock->get()) {
+            return redirect(Permalinks::order($order)); // double clic : la première demande est en cours
+        }
+        try {
+            // La tentative précédente a peut-être abouti : on ne fait pas payer deux fois.
+            $order->refresh();
+            if ($order->payment_reference && Gateways::ready($gateway->key())) {
+                Orders::syncGateway($order);
+                $order->refresh();
+            }
+            if ($order->isPaid() || $order->status === Order::CANCELLED) {
+                return redirect(Permalinks::order($order));
+            }
+
+            return $gateway instanceof OnsiteGateway ? $this->collect($request, $order, $gateway) : $this->startPayment($order);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /** Paiement sur la page de la commande : demande envoyée au téléphone du client. */
+    private function collect(Request $request, Order $order, OnsiteGateway $gateway)
+    {
+        $page = Permalinks::order($order).'#paiement';
+        if (! Gateways::ready($gateway->key())) {
+            return redirect($page)->with('shop_error', __('Le paiement en ligne est indisponible pour le moment.'));
+        }
+        if ($order->paymentPending()) {
+            return redirect($page)->with('shop_error', __('Une demande de paiement est déjà en cours : validez-la, ou attendez qu’elle expire pour en envoyer une autre.'));
+        }
+        $operator = $request->input('operator'); // « CI|ORANGE »
+        $phone = $request->input('phone');
+        if (! is_string($operator) || ! preg_match('/^[A-Z]{2}\|[A-Z0-9_]{2,30}$/D', $operator)) {
+            return redirect($page)->withInput()->with('shop_error', __('Choisissez votre opérateur Mobile Money.'));
+        }
+        if (! is_string($phone) || ! preg_match('/^\+?[0-9 .()-]{6,24}$/D', trim($phone))) {
+            return redirect($page)->withInput()->with('shop_error', __('Ce numéro Mobile Money est invalide. Indiquez-le avec l’indicatif du pays.'));
+        }
+        [$country, $code] = explode('|', $operator);
+        try {
+            $url = $gateway->collect($order, Gateways::config($gateway->key()), $country, $code, preg_replace('/[^0-9+]/', '', $phone));
+        } catch (GatewayException $e) {
+            return redirect($page)->withInput()->with('shop_error', $e->getMessage());
+        }
+
+        return $url ? redirect()->away($url) : redirect($page);
+    }
+
+    /** Code de paiement reçu par SMS ou obtenu par un code USSD, pour les opérateurs qui en demandent un. */
+    public function authorizePayment(Request $request, string $token)
+    {
+        $order = $this->payable($token);
+        $gateway = Gateways::get($order->payment_method);
+        abort_unless($gateway instanceof OnsiteGateway && Gateways::ready($gateway->key()), 404);
+        $page = Permalinks::order($order).'#paiement';
+        $otp = $request->input('otp');
+        if (! is_string($otp) || ! preg_match('/^[0-9A-Za-z]{4,12}$/D', trim($otp))) {
+            return redirect($page)->with('shop_error', __('Code incorrect. Vérifiez-le et réessayez.'));
+        }
+        try {
+            $gateway->authorize($order, Gateways::config($gateway->key()), trim($otp));
+        } catch (GatewayException $e) {
+            return redirect($page)->with('shop_error', $e->getMessage());
+        }
+        Orders::syncGateway($order);
+
+        return redirect($page);
+    }
+
+    /** État du paiement, demandé à la passerelle : la page de la commande l'interroge pendant l'attente. */
+    public function paymentState(string $token)
+    {
+        $order = $this->payable($token);
+        if ($order->paymentPending()) {
+            Orders::syncGateway($order);
+            $order->refresh();
+        }
+
+        return response()->json(['pending' => $order->paymentPending(), 'step' => $order->payment_data['step'] ?? null])->header('Cache-Control', 'no-store');
+    }
+
+    /** Commande payée en ligne ; les messages qui suivent sont dans la langue de la commande. */
+    private function payable(string $token): Order
     {
         $order = Order::query()->where('token', $token)->firstOrFail();
         abort_unless(Gateways::get($order->payment_method), 404);
-        if ($order->isPaid() || $order->status === Order::CANCELLED) {
-            return redirect(Permalinks::order($order));
-        }
+        app()->setLocale($order->locale);
 
-        return $this->startPayment($order);
+        return $order;
     }
 
     private function startPayment(Order $order)

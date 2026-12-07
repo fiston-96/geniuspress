@@ -120,6 +120,8 @@
                 <h2 class="font-semibold text-night">{{ __('Paiement') }}</h2>
                 <p class="mt-2">{{ $payLabels[$order->payment_method] ?? $order->payment_method }}</p>
                 @if ($order->paid_at)<p class="text-slate-600">{{ __('Payée le :date', ['date' => $order->paid_at->format('d/m/Y H:i')]) }}</p>@endif
+                @if (($order->payment_data['currency'] ?? $order->currency) !== $order->currency)<p class="text-slate-600">{{ __('Montant : :amount.', ['amount' => \App\Commerce\Money::format($order->payment_data['amount'], $order->payment_data['currency'])]) }}</p>@endif
+                @if (! empty($order->payment_data['phone']))<p class="text-slate-600">{{ $order->payment_data['operator'] }} · {{ $order->payment_data['phone'] }}</p>@endif
                 @if ($order->payment_reference)<p class="mt-1 break-all text-xs text-slate-500">{{ $order->payment_reference }}</p>@endif
             </section>
         </aside>

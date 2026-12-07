@@ -49,6 +49,7 @@ class Order extends Model
             'tax_total' => 'decimal:2',
             'shipping_fee' => 'decimal:2',
             'total' => 'decimal:2',
+            'payment_data' => 'array',
             'paid_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];
@@ -79,6 +80,12 @@ class Order extends Model
     public function isPaid(): bool
     {
         return $this->payment_status === self::PAID;
+    }
+
+    /** Une demande de paiement attend la validation du client sur son téléphone. */
+    public function paymentPending(): bool
+    {
+        return ! $this->isPaid() && ($this->payment_data['state'] ?? null) === 'pending';
     }
 
     /** Commandes dont le stock est encore réservé : ouvertes et pas encore facturées. */

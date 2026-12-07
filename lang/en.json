@@ -4272,8 +4272,6 @@
     "Commande en ligne annulée": "Online order canceled",
     "Votre panier est plein.": "Your cart is full.",
     "« :name » n’est plus disponible.": "“:name” is no longer available.",
-    "Identifiant du site (site_id)": "Site ID (site_id)",
-    "Clé d’API (apikey)": "API key (apikey)",
     "Le paiement en ligne n’a pas pu démarrer. Réessayez ou choisissez un autre moyen de paiement.": "Online payment could not start. Try again or choose another payment method.",
     "Clé secrète (FLWSECK-…)": "Secret key (FLWSECK-…)",
     "Clé secrète (sk_…)": "Secret key (sk_…)",
@@ -4472,5 +4470,17 @@
     "Chaque mois": "Every month",
     "Chercher dans": "Search in",
     "Les articles": "Posts",
-    "Les produits de la boutique": "Shop products"
+    "Les produits de la boutique": "Shop products",
+    "Clé d’API (sk_live_… ou sk_test_…)": "API key (sk_live_… or sk_test_…)",
+    "Mot de passe d’API": "API password",
+    "Clé d’API (mr_live_… ou mr_test_…)": "API key (mr_live_… or mr_test_…)",
+    "Mobile Money (CinetPay)": "Mobile Money (CinetPay)",
+    "Une demande de paiement est déjà en cours : validez-la, ou attendez qu’elle expire pour en envoyer une autre.": "A payment request is already in progress: approve it, or wait for it to expire before sending another one.",
+    "Vous validez le paiement sur votre téléphone, juste après la commande.": "You approve the payment on your phone, right after placing the order.",
+    "Le paiement se fait en :currency : :amount seront débités.": "The payment is made in :currency: :amount will be charged.",
+    "Paiement en cours : :amount": "Payment in progress: :amount",
+    "Ouvrir la page de paiement": "Open the payment page",
+    "Clés de test : aucun argent réel": "Test keys: no real money",
+    "Vos clients paient en :currency, au taux du jour de la double devise.": "Your customers pay in :currency, at your dual currency rate of the day.",
+    "Encaisse en :currencies. Pour l’utiliser, activez la double devise dans les réglages de la boutique avec l’une de ces devises et son taux.": "Collects in :currencies. To use it, turn on dual currency in the shop settings with one of these currencies and its rate."
 }

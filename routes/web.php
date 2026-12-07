@@ -262,6 +262,8 @@ Route::post('/newsletter/desinscription/{token}', [NewsletterController::class, 
 Route::post('/boutique-en-ligne/panier', [\App\Http\Controllers\StorefrontController::class, 'cart'])->middleware('throttle:60,1')->name('shop.cart');
 Route::post('/boutique-en-ligne/commande', [\App\Http\Controllers\StorefrontController::class, 'checkout'])->middleware('throttle:forms')->name('shop.checkout');
 Route::post('/boutique-en-ligne/commande/{token}/payer', [\App\Http\Controllers\StorefrontController::class, 'pay'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('shop.pay');
+Route::post('/boutique-en-ligne/commande/{token}/code', [\App\Http\Controllers\StorefrontController::class, 'authorizePayment'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('shop.authorize');
+Route::get('/boutique-en-ligne/commande/{token}/etat', [\App\Http\Controllers\StorefrontController::class, 'paymentState'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:30,1')->name('shop.payment-state');
 Route::post('/boutique-en-ligne/notification/{gateway}', [\App\Http\Controllers\StorefrontController::class, 'webhook'])->where('gateway', '[a-z]{3,20}')->middleware('throttle:120,1')->name('shop.webhook');
 
 // Plan du site pour les moteurs de recherche

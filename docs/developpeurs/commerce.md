@@ -145,9 +145,18 @@ chiffrées dans `shop_gateways` (réglage privé).
   Paiement : `unpaid` | `paid` | `refunded`.
 - **Paiement** : à la livraison ou au retrait (`cod`), virement ou Mobile Money avec instructions
   (`manual`, confirmé par le marchand), en ligne par une passerelle du marchand
-  (`App\Commerce\Online\Gateways` : Stripe, Flutterwave, CinetPay ; mode test et réel). Le retour
+  (`App\Commerce\Online\Gateways` : Stripe, Flutterwave, CinetPay, Monerails ; mode test et réel). Le retour
   du client et la notification de la passerelle ne sont jamais crus sur parole : la commande est
   vérifiée auprès de la passerelle avant d'être marquée payée.
+  - *CinetPay* : API REST v1 (`api.cinetpay.co`, bac à sable `api.cinetpay.net` pour une clé
+    `sk_test_…`), clé et mot de passe d'API, jeton gardé chiffré en cache. Un compte = un pays.
+  - *Monerails* : pas de page hébergée (`OnsiteGateway`). Le client choisit son opérateur et donne son
+    numéro sur la page de sa commande, valide sur son téléphone ou saisit un code ; la page interroge
+    `/boutique-en-ligne/commande/{jeton}/etat`. Une seule demande à la fois, gardée dans
+    `shop_orders.payment_data` avant l'appel (réponse perdue : retrouvée par `client_reference`).
+  - Ces deux passerelles n'encaissent qu'en monnaie locale : pour une boutique en USD ou en EUR, la
+    somme est convertie dans la seconde devise au taux du jour (`Gateways::charge`, option « double
+    devise »). La commande, la facture et le règlement restent dans la devise de la boutique.
 - **Vente et stock** : une commande **confirmée** (par le marchand, ou automatiquement quand elle
   est payée en ligne) devient une facture validée (`Orders::confirm`) : numéro `FAC`, sortie de
   stock du magasin choisi, frais de livraison en ligne à part, règlement enregistré si elle est
@@ -219,7 +228,7 @@ Fonctions de base, toujours présentes. ✅ = livré, sinon phase prévue.
 **Vente en ligne (phase 4)**
 - ✅ Catalogue, fiche produit (galerie, variantes, prix barré), panier, commande, suivi par lien
 - ✅ Livraison (modes, frais, gratuité dès un montant) ou retrait en magasin ; stock réservé par les commandes ouvertes
-- ✅ Paiement à la livraison, virement / Mobile Money, Stripe, Flutterwave, CinetPay (vérifiés auprès de la passerelle)
+- ✅ Paiement à la livraison, virement / Mobile Money, Stripe, Flutterwave, CinetPay, Monerails (vérifiés auprès de la passerelle)
 - ✅ Commande → facture et sortie de stock ; annulation → avoir ; widgets de la boutique dans le builder
 
 **Contrôle**

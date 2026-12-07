@@ -5,6 +5,7 @@ namespace App\Commerce\Online;
 use App\Commerce\Commerce;
 use App\Commerce\Online\Gateways\CinetPayGateway;
 use App\Commerce\Online\Gateways\FlutterwaveGateway;
+use App\Commerce\Online\Gateways\MonerailsGateway;
 use App\Commerce\Online\Gateways\StripeGateway;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Crypt;
@@ -20,7 +21,11 @@ final class Gateways
         'stripe' => StripeGateway::class,
         'flutterwave' => FlutterwaveGateway::class,
         'cinetpay' => CinetPayGateway::class,
+        'monerails' => MonerailsGateway::class,
     ];
+
+    /** Mobile Money seul, en monnaie locale : montant converti dans la seconde devise du marchand au besoin. */
+    private const CONVERTED = ['cinetpay', 'monerails'];
 
     /** @return array<string, Gateway> */
     public static function all(): array
@@ -86,9 +91,48 @@ final class Gateways
                 return false;
             }
         }
-        $currencies = $gateway->currencies();
 
-        return $currencies === null || in_array(Commerce::currency(), $currencies, true);
+        return self::chargeCurrency($gateway, Commerce::currency()) !== null;
+    }
+
+    /** Devise dans laquelle la passerelle encaisse une somme de cette devise, ou null si elle ne peut pas. */
+    public static function chargeCurrency(Gateway $gateway, string $currency): ?string
+    {
+        $accepted = $gateway->currencies();
+        if ($accepted === null || in_array($currency, $accepted, true)) {
+            return $currency;
+        }
+        $second = Commerce::secondCurrency();
+
+        return in_array($gateway->key(), self::CONVERTED, true) && $currency === Commerce::currency() && in_array($second, $accepted, true) ? $second : null;
+    }
+
+    /**
+     * Somme demandée au client par une passerelle Mobile Money : unités entières (arrondi au-dessus),
+     * convertie au taux du jour de la double devise quand la passerelle n'accepte pas celle de la boutique.
+     *
+     * @return array{0: int, 1: string}|null
+     */
+    public static function charge(Gateway $gateway, float $total, string $currency): ?array
+    {
+        $charged = self::chargeCurrency($gateway, $currency);
+        if ($charged === null) {
+            return null;
+        }
+
+        return [(int) ceil(round($charged === $currency ? $total : $total * Commerce::exchangeRate(), 4)), $charged];
+    }
+
+    /** Clés de test enregistrées : les paiements « réussissent » sans argent réel. */
+    public static function testing(string $key): bool
+    {
+        foreach (self::config($key) as $value) {
+            if (is_string($value) && preg_match('/^(sk_test_|rk_test_|FLWSECK_TEST|mr_test_)/', $value)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @return array<string, Gateway> passerelles prêtes */

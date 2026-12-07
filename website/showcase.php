@@ -339,7 +339,7 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
                     ])],
                     ['title' => $t('Boutique et caisse', 'Store and point of sale'), 'html' => $li([
                         $t('Boutique en ligne : rayons, variantes, panier, livraison et retrait, suivi des commandes.', 'Online store: departments, variants, cart, delivery and pickup, order tracking.'),
-                        $t('Paiement à la livraison, par carte ou Mobile Money, avec votre propre compte Stripe, Flutterwave ou CinetPay.', 'Cash on delivery, card or Mobile Money, with your own Stripe, Flutterwave or CinetPay account.'),
+                        $t('Paiement à la livraison, par carte ou Mobile Money, avec votre propre compte Stripe, Flutterwave, CinetPay ou Monerails.', 'Cash on delivery, card or Mobile Money, with your own Stripe, Flutterwave, CinetPay or Monerails account.'),
                         $t('Caisse, tickets, factures, devis et avoirs ; clients, acomptes et dettes.', 'Point of sale, receipts, invoices, quotes and credit notes; customers, deposits and balances.'),
                         $t('Un seul stock pour la boutique en ligne et les magasins ; fournisseurs et achats.', 'One stock for the online store and your shops; suppliers and purchases.'),
                         $t('Codes-barres, lots et péremption, numéros de série, tarifs par client : activés seulement si vous en avez besoin.', 'Barcodes, batches and expiry dates, serial numbers, customer pricing: switched on only if you need them.'),

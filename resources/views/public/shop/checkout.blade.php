@@ -79,7 +79,8 @@
                             <input type="radio" name="payment" value="{{ $key }}" required @checked($old('payment', array_key_first($payments)) === $key)>
                             <span><strong>{{ __($label, [], $locale) }}</strong>
                                 @if ($key === 'manual')<small>{{ __('Les instructions s’affichent après la commande.', [], $locale) }}</small>@endif
-                                @if (! in_array($key, ['manual', 'cod'], true))<small>{{ __('Paiement sécurisé sur la page de notre prestataire.', [], $locale) }}</small>@endif
+                                @if ($key === 'monerails')<small>{{ __('Vous validez le paiement sur votre téléphone, juste après la commande.', [], $locale) }}</small>
+                                @elseif (! in_array($key, ['manual', 'cod'], true))<small>{{ __('Paiement sécurisé sur la page de notre prestataire.', [], $locale) }}</small>@endif
                             </span>
                         </label>
                     @endforeach
