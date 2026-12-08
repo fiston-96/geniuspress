@@ -87,6 +87,19 @@
             <label class="block min-w-0 text-sm font-medium text-night">{{ __('Alerte avant péremption (jours)') }}
                 <input type="number" name="shop_expiry_days" value="{{ old('shop_expiry_days', $settings['shop_expiry_days'] ?? 30) }}" min="1" max="365" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
             </label>
+            <fieldset class="grid grid-cols-1 gap-4 rounded-xl bg-paper p-4 sm:col-span-2 sm:grid-cols-3">
+                <legend class="sr-only">{{ __('Fidélité') }}</legend>
+                <p class="text-sm font-medium text-night sm:col-span-3">{{ __('Fidélité') }}<span class="block text-xs font-normal text-slate-500">{{ __('Exemple : 1 point par tranche de 10 achetés, 1 point = 0,10 de remise, soit 1 % rendu au client.') }}</span></p>
+                <label class="block min-w-0 text-sm font-medium text-night">{{ __('Achat pour 1 point (:currency)', ['currency' => \App\Commerce\Commerce::currency()]) }}
+                    <input type="number" name="shop_loyalty_amount" value="{{ old('shop_loyalty_amount', \App\Commerce\Loyalty::amount()) }}" min="0" step="any" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal bg-white">
+                </label>
+                <label class="block min-w-0 text-sm font-medium text-night">{{ __('Remise pour 1 point (:currency)', ['currency' => \App\Commerce\Commerce::currency()]) }}
+                    <input type="number" name="shop_loyalty_value" value="{{ old('shop_loyalty_value', \App\Commerce\Loyalty::value()) }}" min="0" step="any" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal bg-white">
+                </label>
+                <label class="block min-w-0 text-sm font-medium text-night">{{ __('Utilisables à partir de (points)') }}
+                    <input type="number" name="shop_loyalty_min" value="{{ old('shop_loyalty_min', \App\Commerce\Loyalty::minimum()) }}" min="0" step="1" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal bg-white">
+                </label>
+            </fieldset>
         </section>
 
         @if (auth()->user()->isAdmin())

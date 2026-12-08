@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Shop;
 
 use App\Commerce\Commerce;
+use App\Commerce\Loyalty;
 use App\Commerce\Models\Location;
 use App\Commerce\Models\Register;
 use App\Http\Controllers\Controller;
@@ -65,10 +66,21 @@ class SettingsController extends Controller
             'shop_second_currency' => ['nullable', Rule::in(array_keys(Commerce::CURRENCIES))],
             'shop_exchange_rate' => ['nullable', 'numeric', 'min:0', 'max:1000000000'],
             'shop_expiry_days' => ['nullable', 'integer', 'min:1', 'max:365'],
+            'shop_loyalty_amount' => ['nullable', 'numeric', 'min:0', 'max:1000000000'],
+            'shop_loyalty_value' => ['nullable', 'numeric', 'min:0', 'max:1000000000'],
+            'shop_loyalty_min' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
         ]);
         $features = array_values(array_unique($data['shop_features'] ?? []));
         if (in_array('dual_currency', $features, true) && (empty($data['shop_second_currency']) || $data['shop_second_currency'] === $data['shop_currency'] || (float) ($data['shop_exchange_rate'] ?? 0) <= 0)) {
             return back()->withInput()->withErrors(['shop_exchange_rate' => __('Double devise : choisissez une seconde devise différente de celle de la boutique et un taux supérieur à zéro.')]);
+        }
+        // Fidélité : valeurs gardées si l'écran ne les envoie pas ; un point ne vaut jamais plus que ce qu'il a fallu acheter.
+        $loyalty = [
+            'amount' => round((float) ($data['shop_loyalty_amount'] ?? Loyalty::amount()), 4),
+            'value' => round((float) ($data['shop_loyalty_value'] ?? Loyalty::value()), 4),
+        ];
+        if (in_array('loyalty', $features, true) && ($loyalty['amount'] <= 0 || $loyalty['value'] <= 0 || $loyalty['value'] > $loyalty['amount'])) {
+            return back()->withInput()->withErrors(['shop_loyalty_value' => __('Fidélité : indiquez un montant par point et une valeur du point supérieurs à zéro ; un point ne peut pas valoir plus que le montant acheté pour le gagner.')]);
         }
         $taxes = collect($data['taxes'] ?? [])
             ->filter(fn ($t) => trim((string) ($t['name'] ?? '')) !== '' && is_numeric($t['rate'] ?? null))
@@ -89,7 +101,11 @@ class SettingsController extends Controller
             'shop_second_currency' => $data['shop_second_currency'] ?? null,
             'shop_exchange_rate' => isset($data['shop_exchange_rate']) ? round((float) $data['shop_exchange_rate'], 6) : null,
             'shop_expiry_days' => (int) ($data['shop_expiry_days'] ?? 30),
-        ]);
+        ] + (in_array('loyalty', $features, true) ? [
+            'shop_loyalty_amount' => $loyalty['amount'],
+            'shop_loyalty_value' => $loyalty['value'],
+            'shop_loyalty_min' => (int) ($data['shop_loyalty_min'] ?? Loyalty::minimum()),
+        ] : []));
         // Lots (ré)activés : le stock bougé entre-temps rejoint le lot « sans numéro ».
         if (in_array('lots', $features, true)) {
             \App\Commerce\Models\Product::query()->where('track_lots', true)->each(fn ($p) => \App\Commerce\Lots::reconcileProduct($p));

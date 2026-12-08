@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../builder/i18n';
 import { IconButton, UiIcon } from '../builder/ui';
 import { roundTo, totals, uuid } from './calc';
+import { CardCamera, PointsForm, cardCode, useCameraSupport } from './loyalty';
 import { catalogPrice, listFor, reprice } from './pricing';
 
 const METHOD_ICONS = { cash: 'banknote', mobile_money: 'smartphone', card: 'credit-card', transfer: 'landmark', cheque: 'file-text', other: 'wallet' };
@@ -57,15 +58,19 @@ function Modal({ title, onClose, children, wide = false }) {
 export default function Pos({ boot }) {
     const money = useMoney(boot);
     const { settings, urls, session, user } = boot;
+    const loyalty = useMemo(() => boot.loyalty && {
+        ...boot.loyalty,
+        label: new Intl.NumberFormat(boot.locale, { style: 'currency', currency: boot.currency, minimumFractionDigits: boot.decimals, maximumFractionDigits: 4 }).format(boot.loyalty.value),
+    }, [boot]);
     const storageKey = `gp-pos-${session.id}`;
     const [catalog, setCatalog] = useState([]);
     const [loading, setLoading] = useState(true);
     const [query, setQuery] = useState('');
     const [remote, setRemote] = useState(null);
     const [category, setCategory] = useState(null);
-    const [cart, setCart] = useState(() => ({ id: uuid(), lines: [], customer: null, discount: 0, invoice: false, note: '' }));
+    const [cart, setCart] = useState(() => ({ id: uuid(), lines: [], customer: null, discount: 0, points: 0, invoice: false, note: '' }));
     const [parked, setParked] = useState(() => { try { return JSON.parse(localStorage.getItem(`${storageKey}-parked`) || '[]'); } catch { return []; } });
-    const [modal, setModal] = useState(null); // 'pay' | 'customer' | 'discount' | 'parked' | {line} | {receipt}
+    const [modal, setModal] = useState(null); // 'pay' | 'customer' | 'discount' | 'points' | 'parked' | {line} | {receipt}
     const [toast, setToast] = useState(null);
     const [online, setOnline] = useState(navigator.onLine);
     const searchRef = useRef(null);
@@ -148,12 +153,27 @@ export default function Pos({ boot }) {
         if (product.serials) setTimeout(() => setModal({ line: opened }), 0);
     }, [settings.negative_stock, money, notify]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    // Client choisi : les points utilisés par le précédent sont oubliés.
+    const pickCustomer = useCallback((customer) => setCart((c) => ({ ...c, customer, points: c.customer?.id === customer?.id ? c.points : 0, invoice: customer ? c.invoice : false })), []);
+
+    // Carte de fidélité scannée dans la recherche de produits : le client est choisi aussitôt.
+    const scanCard = async (code) => {
+        setQuery('');
+        try {
+            const customer = await findByCard(boot, code);
+            pickCustomer(customer);
+            notify(t(':name a :points points', { name: customer.name, points: money.qty(customer.points) }), 'ok');
+        } catch (e) { notify(e.message); }
+    };
+
     // Lecteur de code-barres ou « Entrée » : code exact (produit ou conditionnement), sinon résultat unique.
     const onSearchKey = (e) => {
         if (e.key !== 'Enter') return;
         e.preventDefault();
         const code = query.trim();
         if (!code) return;
+        const card = cardCode(loyalty, code);
+        if (card) { scanCard(card); return; }
         const source = remote ?? catalog;
         for (const p of source) {
             const pack = p.packagings.find((k) => k.barcode && k.barcode === code);
@@ -188,10 +208,13 @@ export default function Pos({ boot }) {
         updateLine(line.key, { quantity: q });
     };
 
-    const calc = useMemo(() => totals(cart.lines, cart.discount, settings.prices_include_tax, boot.decimals), [cart.lines, cart.discount, settings.prices_include_tax, boot.decimals]);
+    const totalsOf = useCallback((c) => totals(c.lines, c.discount, settings.prices_include_tax, boot.decimals,
+        loyalty && c.customer ? { points: Math.min(c.points || 0, c.customer.points || 0), value: loyalty.value } : null), [loyalty, settings.prices_include_tax, boot.decimals]);
+    const calc = useMemo(() => totalsOf(cart), [cart, totalsOf]);
+    const maxPoints = loyalty && cart.customer && cart.customer.points >= loyalty.min ? Math.max(0, Math.min(cart.customer.points, calc.maxPoints)) : 0;
     const overDiscount = !user.manager && calc.rows.some((row, i) => {
         const gross = cart.lines[i].quantity * cart.lines[i].unitPrice;
-        return gross > 0 && (row.discount / gross) * 100 > settings.max_discount + 0.001;
+        return gross > 0 && ((row.discount - row.points) / gross) * 100 > settings.max_discount + 0.001;
     });
 
     // Encaisser : chaque produit à numéro de série a un numéro par unité.
@@ -205,7 +228,7 @@ export default function Pos({ boot }) {
         setModal('pay');
     };
 
-    const newCart = () => setCart({ id: uuid(), lines: [], customer: null, discount: 0, invoice: false, note: '' });
+    const newCart = () => setCart({ id: uuid(), lines: [], customer: null, discount: 0, points: 0, invoice: false, note: '' });
     const park = () => {
         if (!cart.lines.length) return;
         setParked((p) => [...p, { ...cart, parkedAt: new Date().toISOString() }]);
@@ -236,7 +259,7 @@ export default function Pos({ boot }) {
     const submit = async ({ payments, forceCredit, changeCurrency = null }) => {
         const body = {
             uuid: cart.id, customer_id: cart.customer?.id ?? null, invoice: cart.invoice, force_credit: forceCredit,
-            discount: cart.discount || 0, note: cart.note || null,
+            discount: cart.discount || 0, points: calc.points || 0, note: cart.note || null,
             lines: cart.lines.map((l) => ({
                 product_id: l.product.id, packaging_id: l.packaging?.id ?? null, quantity: l.quantity, discount: l.discount || 0,
                 ...(l.priceChanged ? { unit_price: l.unitPrice } : {}),
@@ -291,7 +314,7 @@ export default function Pos({ boot }) {
                         <div className="relative">
                             <UiIcon name="scan-barcode" className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
                             <input ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onSearchKey} autoFocus
-                                placeholder={t('Nom, référence ou code-barres… (F2)')} aria-label={t('Rechercher un produit')}
+                                placeholder={loyalty ? t('Nom, référence, code-barres ou carte client… (F2)') : t('Nom, référence ou code-barres… (F2)')} aria-label={t('Rechercher un produit')}
                                 className="w-full rounded-xl border border-line py-3 pl-11 pr-3 text-base focus:border-brand-600 focus:outline-none" />
                         </div>
                         {usedCategories.length > 0 && (
@@ -346,7 +369,7 @@ export default function Pos({ boot }) {
                             {priceList && <span className="shrink-0 rounded-full bg-brand-50 px-2 py-0.5 text-xs text-brand-700" title={t('Tarif appliqué')}>{priceList.name}</span>}
                             {cart.customer?.balance > 0 && <span className="shrink-0 text-xs text-red-700">{t('doit :amount', { amount: money.format(cart.customer.balance) })}</span>}
                         </button>
-                        {cart.customer && <IconButton icon="user-x" label={t('Retirer le client')} onClick={() => setCart((c) => ({ ...c, customer: null, invoice: false }))} className="h-9 w-9 text-slate-500 hover:bg-paper" />}
+                        {cart.customer && <IconButton icon="user-x" label={t('Retirer le client')} onClick={() => pickCustomer(null)} className="h-9 w-9 text-slate-500 hover:bg-paper" />}
                     </div>
 
                     <div className="min-h-0 flex-1 overflow-y-auto">
@@ -362,7 +385,7 @@ export default function Pos({ boot }) {
                                             <button type="button" onClick={() => setModal({ line: l.key })} className="min-w-0 flex-1 text-left">
                                                 <span className="block truncate text-sm font-medium">{l.product.name}{l.packaging ? ` — ${l.packaging.name}` : ''}</span>
                                                 <span className="block text-xs text-slate-500">
-                                                    {money.format(l.unitPrice)}{l.priceChanged ? ` (${t('prix modifié')})` : ''}{calc.rows[i]?.discount > 0 ? ` · ${t('remise')} ${money.format(calc.rows[i].discount)}` : ''}
+                                                    {money.format(l.unitPrice)}{l.priceChanged ? ` (${t('prix modifié')})` : ''}{calc.rows[i]?.discount - calc.rows[i]?.points > 0.0001 ? ` · ${t('remise')} ${money.format(calc.rows[i].discount - calc.rows[i].points)}` : ''}
                                                 </span>
                                             </button>
                                             <span className="shrink-0 text-sm font-semibold tabular-nums">{money.format(calc.rows[i]?.total)}</span>
@@ -386,6 +409,12 @@ export default function Pos({ boot }) {
                         <button type="button" onClick={() => setModal('discount')} className="flex w-full justify-between text-slate-600 hover:text-night" disabled={!cart.lines.length}>
                             <span className="inline-flex items-center gap-1"><UiIcon name="percent" className="h-3.5 w-3.5" />{t('Remises')}</span><span className="tabular-nums">{calc.discount > 0 ? `− ${money.format(calc.discount)}` : '—'}</span>
                         </button>
+                        {loyalty && cart.customer && (
+                            <button type="button" onClick={() => setModal('points')} disabled={!maxPoints} className="flex w-full justify-between gap-3 text-slate-600 hover:text-night disabled:hover:text-slate-600">
+                                <span className="inline-flex min-w-0 items-center gap-1"><UiIcon name="gift" className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{t('Points fidélité')} ({money.qty(cart.customer.points)})</span></span>
+                                <span className="shrink-0 tabular-nums">{calc.pointsDiscount > 0 ? `− ${money.format(calc.pointsDiscount)}` : maxPoints ? t('Utiliser') : cart.customer.points > 0 && cart.customer.points < loyalty.min ? t('dès :min points', { min: money.qty(loyalty.min) }) : '—'}</span>
+                            </button>
+                        )}
                         <div className="flex justify-between text-slate-600"><span>{settings.prices_include_tax ? t('Dont taxes') : t('Taxes')}</span><span className="tabular-nums">{money.format(calc.tax)}</span></div>
                         <div className="flex justify-between pt-1 text-xl font-semibold"><span>{t('Total')}</span><span className="tabular-nums">{money.format(calc.total)}</span></div>
                         {overDiscount && <p className="text-xs text-red-700">{t('Remise au-delà de :max % : un gérant doit valider la vente.', { max: settings.max_discount })}</p>}
@@ -406,8 +435,13 @@ export default function Pos({ boot }) {
             )}
 
             {(modal === 'customer' || modal === 'customer-pay') && <CustomerModal boot={boot} money={money} onClose={() => setModal(modal === 'customer-pay' ? 'pay' : null)}
-                onPick={(c) => { setCart((x) => ({ ...x, customer: c })); setModal(modal === 'customer-pay' ? 'pay' : null); }} />}
+                onPick={(c) => { pickCustomer(c); setModal(modal === 'customer-pay' ? 'pay' : null); }} />}
             {modal === 'discount' && <DiscountModal money={money} total={calc.gross} value={cart.discount} max={user.manager ? null : settings.max_discount} onClose={() => setModal(null)} onSave={(v) => { setCart((c) => ({ ...c, discount: v })); setModal(null); }} />}
+            {modal === 'points' && cart.customer && (
+                <Modal title={t('Utiliser les points')} onClose={() => setModal(null)}>
+                    <PointsForm loyalty={loyalty} money={money} customer={cart.customer} max={maxPoints} value={calc.points} onSave={(points) => { setCart((c) => ({ ...c, points })); setModal(null); }} />
+                </Modal>
+            )}
             {modal === 'parked' && (
                 <Modal title={t('Ventes en attente')} onClose={() => setModal(null)}>
                     {parked.length === 0 ? <p className="text-sm text-slate-500">{t('Aucune vente en attente.')}</p> : (
@@ -416,7 +450,7 @@ export default function Pos({ boot }) {
                                 <li key={p.id} className="flex items-center gap-3 py-2.5 text-sm">
                                     <div className="min-w-0 flex-1">
                                         <p className="font-medium">{p.customer?.name ?? t('Client de passage')}</p>
-                                        <p className="text-xs text-slate-500">{new Date(p.parkedAt).toLocaleTimeString(boot.locale, { hour: '2-digit', minute: '2-digit' })} · {t(':count article(s)', { count: p.lines.length })} · {money.format(totals(p.lines, p.discount, settings.prices_include_tax, boot.decimals).total)}</p>
+                                        <p className="text-xs text-slate-500">{new Date(p.parkedAt).toLocaleTimeString(boot.locale, { hour: '2-digit', minute: '2-digit' })} · {t(':count article(s)', { count: p.lines.length })} · {money.format(totalsOf(p).total)}</p>
                                     </div>
                                     <button type="button" onClick={() => resume(p)} className="rounded-lg bg-night px-3 py-1.5 text-sm font-medium text-white">{t('Reprendre')}</button>
                                     <IconButton icon="trash-2" label={t('Supprimer')} onClick={() => { if (window.confirm(t('Supprimer cette vente en attente ?'))) setParked((x) => x.filter((y) => y.id !== p.id)); }} className="h-8 w-8 text-slate-400 hover:bg-red-50 hover:text-red-700" />
@@ -438,7 +472,23 @@ export default function Pos({ boot }) {
     );
 }
 
+/** Client d'une carte scannée. */
+async function findByCard(boot, code) {
+    const url = new URL(boot.urls.customers, window.location.origin);
+    url.searchParams.set('q', code);
+    const found = await request(url);
+    if (found.length !== 1) throw new Error(t('Carte inconnue ou remplacée.'));
+    return found[0];
+}
+
 function CustomerModal({ boot, money, onClose, onPick }) {
+    const camera = useCameraSupport(Boolean(boot.loyalty));
+    const [scanning, setScanning] = useState(false);
+    const pickCard = async (code) => {
+        setScanning(false);
+        setError(null);
+        try { onPick(await findByCard(boot, code)); } catch (e) { setQ(''); setError(e.message); }
+    };
     const [q, setQ] = useState('');
     const [items, setItems] = useState([]);
     const [creating, setCreating] = useState(false);
@@ -479,16 +529,20 @@ function CustomerModal({ boot, money, onClose, onPick }) {
             ) : (
                 <>
                     <div className="flex gap-2">
-                        <input autoFocus type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Nom, téléphone ou e-mail')} aria-label={t('Rechercher un client')}
+                        <input autoFocus type="search" value={q} onChange={(e) => { setQ(e.target.value); setError(null); }} placeholder={boot.loyalty ? t('Nom, téléphone, e-mail ou carte') : t('Nom, téléphone ou e-mail')} aria-label={t('Rechercher un client')}
+                            onKeyDown={(e) => { const code = e.key === 'Enter' && cardCode(boot.loyalty, q); if (code) { e.preventDefault(); pickCard(code); } }}
                             className="min-w-0 flex-1 rounded-lg border border-line px-3 py-2 text-sm" />
+                        {camera && <IconButton icon="scan-qr-code" label={t('Scanner la carte avec l’appareil photo')} onClick={() => setScanning((s) => !s)} className="h-10 w-10 rounded-lg border border-line text-slate-600 hover:bg-paper" />}
                         <IconButton icon="user-plus" label={t('Nouveau client')} onClick={() => { setForm({ name: q, phone: '' }); setCreating(true); }} className="h-10 w-10 rounded-lg border border-line text-slate-600 hover:bg-paper" />
                     </div>
+                    {scanning && <CardCamera loyalty={boot.loyalty} onCode={pickCard} />}
                     {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
                     <ul className="mt-3 max-h-80 divide-y divide-line overflow-y-auto">
                         {items.map((c) => (
                             <li key={c.id}>
                                 <button type="button" onClick={() => onPick(c)} className="flex w-full items-center justify-between gap-3 px-2 py-2.5 text-left text-sm hover:bg-paper">
                                     <span className="min-w-0"><span className="block truncate font-medium">{c.name}</span><span className="block text-xs text-slate-500">{c.phone || c.email || ''}</span></span>
+                                    {boot.loyalty && c.points > 0 && <span className="ml-auto shrink-0 text-xs text-slate-500">{t(':points points', { points: money.qty(c.points) })}</span>}
                                     {c.balance > 0 && <span className="shrink-0 text-xs text-red-700">{t('doit :amount', { amount: money.format(c.balance) })}</span>}
                                     {c.balance < 0 && <span className="shrink-0 text-xs text-emerald-700">{t('avance :amount', { amount: money.format(-c.balance) })}</span>}
                                 </button>
@@ -732,6 +786,12 @@ function ReceiptModal({ money, receipt, onPrint, onClose }) {
                 {receipt.change > 0 && <p className="mt-3 text-xl font-semibold text-emerald-700">{t('Rendu')} : {receipt.change_currency && receipt.change_currency !== receipt.currency
                     ? new Intl.NumberFormat(undefined, { style: 'currency', currency: receipt.change_currency }).format(receipt.change_out)
                     : money.format(receipt.change)}</p>}
+                {receipt.loyalty && (
+                    <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-paper px-3 py-1 text-sm text-slate-700"><UiIcon name="gift" className="h-4 w-4" />
+                        {receipt.loyalty.earned > 0 && <span>{t(':points points gagnés', { points: money.qty(receipt.loyalty.earned) })} ·</span>}
+                        <span>{t('solde :points', { points: money.qty(receipt.loyalty.balance) })}</span>
+                    </p>
+                )}
                 {receipt.due > 0 && <p className="mt-3 text-base font-medium text-red-700">{t('Reste dû par le client')} : {money.format(receipt.due)}</p>}
             </div>
             <div className="mt-6 flex gap-2">

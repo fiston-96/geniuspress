@@ -39,6 +39,14 @@
         @if ($change > 0)<tr><td>{{ __('Rendu') }}</td><td class="r num">{{ \App\Commerce\Money::format($change, $changeCurrency ?? null) }}</td></tr>@endif
         @if ($sale->isSale() && $sale->due() > 0)<tr><td class="strong">{{ __('Reste dû') }}</td><td class="r num strong">{{ \App\Commerce\Money::format($sale->due()) }}</td></tr>@endif
     </table>
+    @if ($loyalty ?? null)
+        <div class="sep"></div>
+        <table class="small">
+            @if ($loyalty['used'] > 0)<tr><td>{{ __('Points utilisés') }}@if ($loyalty['discount'] > 0) ({{ __('remise :amount', ['amount' => \App\Commerce\Money::format($loyalty['discount'])]) }})@endif</td><td class="r num">−{{ \App\Commerce\Money::quantity($loyalty['used']) }}</td></tr>@endif
+            @if ($loyalty['earned'] > 0)<tr><td>{{ __('Points gagnés') }}</td><td class="r num">+{{ \App\Commerce\Money::quantity($loyalty['earned']) }}</td></tr>@endif
+            <tr><td class="strong">{{ __('Solde de points') }}</td><td class="r num strong">{{ \App\Commerce\Money::quantity($loyalty['balance']) }}</td></tr>
+        </table>
+    @endif
     <div class="sep"></div>
     <div class="c small">{{ $shop['footer'] ?: __('Merci de votre visite !') }}</div>
 </div>

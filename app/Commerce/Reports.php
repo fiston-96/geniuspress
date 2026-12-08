@@ -46,6 +46,7 @@ final class Reports
             'taxes' => [__('Taxes collectées'), __('Base hors taxe et taxe par taux, avoirs déduits.'), 'percent'],
             'caisses' => [__('Clôtures de caisse'), __('Espèces attendues, comptées et écarts de chaque session.'), 'lock'],
             'commissions' => Commerce::feature('commissions') ? [__('Commissions des vendeurs'), __('Commission de chaque vendeur sur ses ventes hors taxe.'), 'badge-percent'] : null,
+            'fidelite' => Loyalty::active() ? [__('Fidélité'), __('Points gagnés et utilisés, remises accordées et points encore à utiliser.'), 'gift'] : null,
         ]);
     }
 
@@ -76,6 +77,7 @@ final class Reports
             'taxes' => $this->taxes(),
             'caisses' => $this->closings(),
             'commissions' => $this->commissions(),
+            'fidelite' => $this->loyalty(),
         };
     }
 
@@ -449,6 +451,34 @@ final class Reports
             'columns' => ['label' => [__('Vendeur'), 'text'], 'own' => [__('Taux du vendeur'), 'percent'], 'ht' => [__('Ventes HT'), 'money'], 'commission' => [__('Commission'), 'money']],
             'rows' => $rows->all(), 'totals' => ['ht' => round($rows->sum('ht'), 2), 'commission' => round($rows->sum('commission'), 2)],
             'note' => __('Le taux d’une catégorie de produits l’emporte sur celui du vendeur. Un avoir réduit la commission du vendeur d’origine.'),
+        ];
+    }
+
+    /** Points de la période par client (avoirs déduits) ; le solde est celui d'aujourd'hui, tous magasins. */
+    private function loyalty(): array
+    {
+        $found = DB::table('shop_loyalty_entries as e')->leftJoin('shop_sales as s', 's.id', '=', 'e.sale_id')
+            ->whereBetween('e.created_at', $this->period->between())->when($this->location, fn ($q, $id) => $q->where('s.location_id', $id))
+            ->selectRaw("e.customer_id, SUM(CASE WHEN e.kind IN ('earn', 'earn_back') THEN e.points ELSE 0 END) as earned, SUM(CASE WHEN e.kind IN ('use', 'use_back') THEN -e.points ELSE 0 END) as used, "
+                ."SUM(CASE WHEN e.kind = 'adjustment' THEN e.points ELSE 0 END) as adjusted, SUM(CASE WHEN e.kind = 'use' THEN e.amount WHEN e.kind = 'use_back' THEN -e.amount ELSE 0 END) as discount")
+            ->groupBy('e.customer_id')->get()->keyBy('customer_id');
+        $balances = DB::table('shop_loyalty_entries')->selectRaw('customer_id, SUM(points) as v')->groupBy('customer_id')->pluck('v', 'customer_id');
+        // Un magasin précis : seulement ses clients de la période ; sinon aussi ceux qui ont encore des points.
+        $ids = $this->location ? $found->keys() : $found->keys()->merge($balances->filter(fn ($v) => (int) $v !== 0)->keys())->unique();
+        $rows = DB::table('shop_customers')->whereIn('id', $ids)->get(['id', 'name'])->map(fn ($c) => [
+            'label' => $c->name, 'url' => route('admin.shop.customers.show', $c->id),
+            'earned' => (int) ($found[$c->id]->earned ?? 0), 'used' => (int) ($found[$c->id]->used ?? 0), 'adjusted' => (int) ($found[$c->id]->adjusted ?? 0),
+            'discount' => round((float) ($found[$c->id]->discount ?? 0), 2), 'balance' => (int) ($balances[$c->id] ?? 0),
+            'worth' => Money::round(max(0, (int) ($balances[$c->id] ?? 0)) * Loyalty::value()),
+        ])->sortByDesc('balance')->values();
+
+        return [
+            'columns' => [
+                'label' => [__('Client'), 'text'], 'earned' => [__('Points gagnés'), 'quantity'], 'used' => [__('Points utilisés'), 'quantity'], 'adjusted' => [__('Corrections'), 'quantity'],
+                'discount' => [__('Remises en points'), 'money'], 'balance' => [__('Solde de points'), 'quantity'], 'worth' => [__('Valeur du solde'), 'money'],
+            ],
+            'rows' => $rows->all(), 'totals' => collect(['earned', 'used', 'adjusted', 'discount', 'balance', 'worth'])->mapWithKeys(fn ($k) => [$k => round($rows->sum($k), 2)])->all(),
+            'note' => __('La valeur du solde est la remise que vos clients peuvent encore demander.'),
         ];
     }
 }

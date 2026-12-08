@@ -265,7 +265,7 @@ sans perdre de données.
 | `dual_currency` — Double devise | prix dans la devise de la boutique, paiement aussi dans une seconde devise au taux du jour (saisi par le gérant), monnaie rendue dans l'une ou l'autre, caisse comptée par devise | 2b ✅ |
 | `price_lists` — Tarifs | listes de prix (détail, demi-gros, gros…), attribuées à un client ou à un groupe, prix par quantité | 2b ✅ |
 | `serials` — Numéros de série | saisis à la réception ou à la vente, retrouvés depuis la vente (garantie, SAV) | 2b ✅ |
-| `loyalty` — Fidélité | points par montant acheté, utilisés comme remise, carte client à code-barres | 3b (à faire) |
+| `loyalty` — Fidélité | points par montant acheté, utilisés comme remise à la caisse, carte client à QR code | 3b ✅ |
 | `commissions` — Commissions vendeurs | % par vendeur (ou par catégorie), calcul par période dans les rapports | 3 ✅ |
 
 ### Fonctionnement des options livrées (phase 2b)
@@ -297,12 +297,30 @@ sans perdre de données.
 - **Commissions** : taux du vendeur (`users.shop_commission`) ou de la catégorie du produit
   (`shop_categories.commission_rate`, prioritaire), sur les ventes hors taxe ; un avoir réduit la
   commission du vendeur d'origine. Rapport « Commissions des vendeurs ».
+- **Fidélité** (`App\Commerce\Loyalty`, `shop_loyalty_entries`) : journal de points immuable et signé,
+  solde = somme. Réglages `shop_loyalty_amount` (achat pour 1 point), `shop_loyalty_value` (remise pour
+  1 point), `shop_loyalty_min` (solde à atteindre pour utiliser ses points).
+  - Gain à la validation de tout ticket ou facture d'un client connu, commandes en ligne comprises, sur
+    le total à payer (vente à crédit comprise).
+  - Utilisation à la caisse seulement : `reserve` (fiche client verrouillée), `apply` (remise répartie
+    sur les lignes, `shop_sale_lines.points_discount`, miroir `calc.js`), `spend`. Cette remise ne compte
+    pas dans le plafond du caissier. Prix hors taxe : elle s'applique avant la taxe, comme les autres.
+  - Avoir (`reverse`) : gains repris au prorata du montant, points utilisés rendus au prorata des
+    articles ; une annulation remet le solde exactement où il était, même option désactivée. Un client
+    qui a déjà dépensé des points repris a un solde négatif.
+  - Correction par un gérant avec motif (journal d'audit), rapport « Fidélité » (valeur des points en cours).
+  - Carte : `shop_customers.card_code`, code au hasard (`GPC` + 14 signes) sans donnée personnelle,
+    remplaçable. QR code en SVG par `App\Commerce\QrCode` (sans dépendance ni service extérieur), carte
+    seule ou planche A4 de 10. À la caisse, un lecteur 2D « tape » le code dans la recherche de produits
+    ou de clients ; l'appareil photo n'est proposé que si le navigateur a `BarcodeDetector` (Chrome sur
+    Android et macOS ; pas Windows, Firefox ni Safari) et en HTTPS.
 - `Stock::check` (`geniuspress:shop-stock --check`) vérifie aussi la somme des lots et les lots numérotés.
 
 ## Règles
 
 - Toute écriture d'argent passe par `App\Commerce\Accounts` : jamais de ligne de `shop_transactions`
   créée, modifiée ou supprimée ailleurs.
+- Toute écriture de points passe par `App\Commerce\Loyalty`.
 - Toute écriture de stock passe par `App\Commerce\Stock` (transaction + verrou de ligne) : jamais
   de mise à jour directe de `shop_stocks`.
 - Les documents validés (réception, facture, avoir, clôture) ne sont jamais modifiés ni supprimés ;

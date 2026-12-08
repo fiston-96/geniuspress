@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Ligne d'un document de vente : libellé, conditionnement et facteur figés, montants calculés par le serveur. */
-#[Fillable(['sale_id', 'product_id', 'packaging_id', 'source_line_id', 'label', 'factor', 'quantity', 'returned_quantity', 'unit_price', 'discount', 'tax_rate', 'tax', 'total', 'unit_cost', 'serials'])]
+#[Fillable(['sale_id', 'product_id', 'packaging_id', 'source_line_id', 'label', 'factor', 'quantity', 'returned_quantity', 'unit_price', 'discount', 'points_discount', 'tax_rate', 'tax', 'total', 'unit_cost', 'serials'])]
 class SaleLine extends Model
 {
     public $timestamps = false;
@@ -18,7 +18,7 @@ class SaleLine extends Model
     {
         return [
             'serials' => 'array', 'factor' => 'float', 'quantity' => 'float', 'returned_quantity' => 'float', 'unit_price' => 'decimal:2',
-            'discount' => 'decimal:2', 'tax_rate' => 'decimal:2', 'tax' => 'decimal:2', 'total' => 'decimal:2', 'unit_cost' => 'float',
+            'discount' => 'decimal:2', 'points_discount' => 'decimal:2', 'tax_rate' => 'decimal:2', 'tax' => 'decimal:2', 'total' => 'decimal:2', 'unit_cost' => 'float',
         ];
     }
 

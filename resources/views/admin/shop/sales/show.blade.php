@@ -69,6 +69,13 @@
                     @foreach ($sale->children as $child)<a href="{{ route('admin.shop.sales.show', $child) }}" class="text-night hover:underline">{{ $types[$child->type] }} {{ $child->number ?? __('Brouillon') }}</a>@endforeach
                 </dd></div>
         @endif
+        @if ($points = \App\Commerce\Loyalty::summary($sale))
+            <div class="sm:col-span-2 lg:col-span-4"><dt class="text-xs uppercase tracking-wide text-slate-500">{{ __('Fidélité') }}</dt>
+                <dd class="mt-1 text-slate-700">{{ collect([
+                    $points['used'] != 0 ? ($points['used'] > 0 ? __(':points points utilisés', ['points' => \App\Commerce\Money::quantity($points['used'])]) : __(':points points rendus', ['points' => \App\Commerce\Money::quantity(-$points['used'])])) : null,
+                    $points['earned'] != 0 ? ($points['earned'] > 0 ? __(':points points gagnés', ['points' => \App\Commerce\Money::quantity($points['earned'])]) : __(':points points repris', ['points' => \App\Commerce\Money::quantity(-$points['earned'])])) : null,
+                ])->filter()->join(' · ') }}</dd></div>
+        @endif
         @if ($sale->note)<div class="sm:col-span-2 lg:col-span-4"><dt class="text-xs uppercase tracking-wide text-slate-500">{{ __('Note') }}</dt><dd class="mt-1 text-slate-700">{{ $sale->note }}</dd></div>@endif
     </dl>
 

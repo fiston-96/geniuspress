@@ -127,7 +127,7 @@ final class Sales
         $sale->lines()->delete();
         $subtotal = $tax = $total = $discount = $cost = 0.0;
         foreach ($lines as $line) {
-            $sale->lines()->create(array_intersect_key($line, array_flip(['product_id', 'packaging_id', 'source_line_id', 'label', 'factor', 'quantity', 'unit_price', 'discount', 'tax_rate', 'tax', 'total', 'unit_cost', 'serials'])));
+            $sale->lines()->create(array_intersect_key($line, array_flip(['product_id', 'packaging_id', 'source_line_id', 'label', 'factor', 'quantity', 'unit_price', 'discount', 'points_discount', 'tax_rate', 'tax', 'total', 'unit_cost', 'serials'])));
             $subtotal += $line['ht'];
             $tax += $line['tax'];
             $total += $line['total'];
@@ -195,6 +195,7 @@ final class Sales
             ])->save();
             if ($selling) {
                 self::takeStock($sale, $lines);
+                Loyalty::earn($sale);
             }
 
             return $sale;
@@ -312,7 +313,11 @@ final class Sales
             if ($lines === []) {
                 throw new SaleException(__('Ajoutez au moins une ligne avant de valider.'));
             }
+            // Points du client utilisés en remise (option « fidélité »), hors plafond de remise du vendeur.
+            $points = Loyalty::reserve($sale->customer_id, (int) ($data['points'] ?? 0));
+            $points = $points > 0 ? Loyalty::apply($lines, $points, $sale->prices_include_tax) : 0;
             self::fill($sale, $lines);
+            Loyalty::spend($sale, $points, array_sum(array_column($lines, 'points_discount')));
             $total = (float) $sale->total;
 
             // Règlements : la monnaie rendue sort de l'espèce reçue. Double devise : un règlement
@@ -425,6 +430,7 @@ final class Sales
                 }
             }
             $sale->update(['credited_total' => Money::round((float) $sale->credited_total + (float) $credit->total)]);
+            Loyalty::reverse($sale, $credit);
             ShopLog::record('sale.credit_note', $sale, ['credit_note' => $credit->number, 'total' => (float) $credit->total, 'restock' => $restock]);
 
             if ($refund && (float) ($refund['amount'] ?? 0) > 0) {

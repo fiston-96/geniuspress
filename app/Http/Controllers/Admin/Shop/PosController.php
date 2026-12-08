@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Shop;
 
 use App\Commerce\Commerce;
+use App\Commerce\Loyalty;
 use App\Commerce\Models\Category;
 use App\Commerce\Models\Location;
 use App\Commerce\Models\Packaging;
@@ -56,6 +57,7 @@ class PosController extends Controller
             // Double devise : la seconde devise de la session (taux du jour figé à l'ouverture de l'écran).
             'second' => ($second = Commerce::secondCurrency()) && $session->foreign_currency === $second
                 ? ['code' => $second, 'rate' => Commerce::exchangeRate(), 'decimals' => Money::decimals($second)] : null,
+            'loyalty' => Loyalty::active() ? ['amount' => Loyalty::amount(), 'value' => Loyalty::value(), 'min' => Loyalty::minimum(), 'prefix' => Loyalty::PREFIX] : null,
             'methods' => Payment::methodLabels(),
             'categories' => Category::query()->orderBy('name')->get(['id', 'name']),
             'urls' => [
@@ -135,6 +137,7 @@ class PosController extends Controller
             'invoice' => ['nullable', 'boolean'],
             'force_credit' => ['nullable', 'boolean'],
             'discount' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
+            'points' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
             'note' => ['nullable', 'string', 'max:255'],
             'lines' => ['required', 'array', 'min:1', 'max:300'],
             'lines.*.product_id' => ['nullable', 'integer'],
@@ -162,6 +165,7 @@ class PosController extends Controller
         return response()->json([
             'id' => $sale->id, 'number' => $sale->number, 'type' => $sale->type, 'total' => (float) $sale->total, 'currency' => Commerce::currency(),
             'paid' => (float) $sale->paid_total, 'due' => $sale->due(), 'change' => $result['change'], 'created' => $result['created'],
+            'loyalty' => ($summary = Loyalty::summary($sale)) ? $summary + ['name' => $sale->customer?->name] : null,
             'change_out' => $result['change_out'] ?? $result['change'], 'change_currency' => $result['change_currency'] ?? Commerce::currency(),
             'print' => route('admin.shop.sales.print', array_filter(['sale' => $sale->id, 'format' => $sale->type === Sale::TICKET ? 'ticket' : null, 'auto' => 1,
                 'rendu' => ($result['change_out'] ?? $result['change']) ?: null, 'devise' => ($result['change_currency'] ?? null) !== Commerce::currency() ? ($result['change_currency'] ?? null) : null])),

@@ -1,9 +1,11 @@
 // Calculs de la caisse : miroir de App\Commerce\Sales (amounts, remise globale au prorata).
 // Indicatifs : le serveur recalcule tout à la validation.
 
+/** Arrondi comme round() de PHP : 4,935 → 4,94, même si le calcul binaire donne 4,93499…. */
 export function roundTo(value, decimals) {
     const f = 10 ** decimals;
-    return Math.round((value + Number.EPSILON) * f) / f;
+    const scaled = Number((Math.abs(value) * f).toPrecision(15));
+    return (Math.sign(value) * Math.round(scaled)) / f || 0;
 }
 
 /** Montants d'une ligne : { ht, tax, total }, taxe extraite (prix TTC) ou ajoutée (prix HT). */
@@ -18,8 +20,32 @@ export function amounts(quantity, unitPrice, discount, rate, inclusive, decimals
     return { ht: net, tax, total: r(net + tax) };
 }
 
-/** Totaux du panier, remise globale répartie au prorata du montant de chaque ligne. */
-export function totals(lines, globalDiscount, inclusive, decimals) {
+/**
+ * Points de fidélité utilisés, répartis sur les montants après remises (miroir de
+ * App\Commerce\Loyalty::apply) ; loyalty = { points, value }.
+ */
+function spreadPoints(nets, loyalty, r) {
+    const sum = r(nets.reduce((a, b) => a + b, 0));
+    const max = loyalty ? Math.max(0, Math.ceil(sum / loyalty.value - 1e-6)) : 0;
+    const points = loyalty ? Math.min(loyalty.points || 0, max) : 0;
+    const discount = points > 0 ? Math.min(r(points * loyalty.value), sum) : 0;
+    if (discount <= 0) return { shares: nets.map(() => 0), points: 0, discount: 0, max };
+    let left = discount;
+    const shares = nets.map((net, i) => {
+        const share = Math.min(i === nets.length - 1 ? left : r((discount * net) / sum), net, left);
+        left = r(left - share);
+        return share;
+    });
+    nets.forEach((net, i) => {
+        const extra = Math.min(left, r(net - shares[i]));
+        left = r(left - extra);
+        shares[i] = r(shares[i] + extra);
+    });
+    return { shares, points, discount, max };
+}
+
+/** Totaux du panier, remise globale répartie au prorata du montant de chaque ligne, puis points du client. */
+export function totals(lines, globalDiscount, inclusive, decimals, loyalty = null) {
     const r = (v) => roundTo(v, decimals);
     const nets = lines.map((l) => Math.max(0, r(l.quantity * l.unitPrice) - l.discount));
     const sum = nets.reduce((a, b) => a + b, 0);
@@ -29,19 +55,23 @@ export function totals(lines, globalDiscount, inclusive, decimals) {
     let tax = 0;
     let total = 0;
     let discount = 0;
-    const rows = lines.map((l, i) => {
+    const discounts = lines.map((l, i) => {
         let share = i === lines.length - 1 ? left : r(sum > 0 ? (global * nets[i]) / sum : 0);
         share = Math.min(share, nets[i]);
         left = r(left - share);
-        const d = r(l.discount + share);
+        return r(l.discount + share);
+    });
+    const used = spreadPoints(lines.map((l, i) => Math.max(0, r(r(l.quantity * l.unitPrice) - discounts[i]))), loyalty, r);
+    const rows = lines.map((l, i) => {
+        const d = r(discounts[i] + used.shares[i]);
         const a = amounts(l.quantity, l.unitPrice, d, l.taxRate, inclusive, decimals);
         ht += a.ht;
         tax += a.tax;
         total += a.total;
         discount += d;
-        return { ...a, discount: d };
+        return { ...a, discount: d, points: used.shares[i] };
     });
-    return { rows, ht: r(ht), tax: r(tax), total: r(total), discount: r(discount), gross: r(sum + lines.reduce((a, l) => a + l.discount, 0)) };
+    return { rows, ht: r(ht), tax: r(tax), total: r(total), discount: r(discount - used.discount), points: used.points, pointsDiscount: used.discount, maxPoints: used.max, gross: r(sum + lines.reduce((a, l) => a + l.discount, 0)) };
 }
 
 /** Identifiant de vente créé par l'appareil (rend l'envoi rejouable sans doublon). */

@@ -218,6 +218,7 @@ class SaleController extends Controller
 
         return view($format === 'ticket' ? 'admin.shop.print.ticket' : 'admin.shop.print.document', [
             'sale' => $sale, 'delivery' => $format === 'livraison', 'shop' => Commerce::identity(),
+            'loyalty' => \App\Commerce\Loyalty::summary($sale),
             'autoprint' => $request->boolean('auto'), 'change' => (float) $request->query('rendu', 0),
             // Monnaie rendue dans la seconde devise (double devise).
             'changeCurrency' => $request->query('devise') === Commerce::secondCurrency() ? Commerce::secondCurrency() : null,

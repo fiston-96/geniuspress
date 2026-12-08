@@ -2,6 +2,7 @@
 
 namespace App\Commerce\Models;
 
+use App\Commerce\Loyalty;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -27,7 +28,9 @@ class Customer extends Model
         $term = trim((string) $term);
 
         return $term === '' ? $query : $query->where(fn ($w) => $w->where('name', 'like', "%{$term}%")
-            ->orWhere('phone', 'like', "%{$term}%")->orWhere('email', 'like', "%{$term}%"));
+            ->orWhere('phone', 'like', "%{$term}%")->orWhere('email', 'like', "%{$term}%")
+            // Carte de fidélité scannée : code exact seulement.
+            ->when(Loyalty::active() ? Loyalty::parse($term) : null, fn ($q, $code) => $q->orWhere('card_code', $code)));
     }
 
     public function priceList(): BelongsTo
@@ -38,6 +41,12 @@ class Customer extends Model
     public function sales(): HasMany
     {
         return $this->hasMany(Sale::class)->latest('id');
+    }
+
+    /** Écritures de points (option « fidélité »), de la plus récente à la plus ancienne. */
+    public function loyaltyEntries(): HasMany
+    {
+        return $this->hasMany(LoyaltyEntry::class)->latest('id');
     }
 
     public function payments(): HasMany

@@ -67,11 +67,16 @@ Route::prefix('boutique')->name('shop.')->group(function () {
         Route::get('/clients', [Shop\CustomerController::class, 'index'])->name('customers.index');
         Route::get('/clients/nouveau', [Shop\CustomerController::class, 'create'])->name('customers.create');
         Route::post('/clients', [Shop\CustomerController::class, 'store'])->name('customers.store');
+        Route::get('/clients/cartes', [Shop\CustomerController::class, 'cards'])->name('customers.cards');
         Route::get('/clients/{customer}', [Shop\CustomerController::class, 'show'])->name('customers.show');
         Route::get('/clients/{customer}/modifier', [Shop\CustomerController::class, 'edit'])->name('customers.edit');
         Route::put('/clients/{customer}', [Shop\CustomerController::class, 'update'])->name('customers.update');
         Route::post('/clients/{customer}/reglement', [Shop\CustomerController::class, 'pay'])->name('customers.pay');
         Route::post('/clients/{customer}/relance', [Shop\CustomerController::class, 'remind'])->name('customers.remind');
+        // Fidélité : carte à QR code et correction des points (gérant).
+        Route::get('/clients/{customer}/carte', [Shop\CustomerController::class, 'card'])->name('customers.card');
+        Route::post('/clients/{customer}/carte', [Shop\CustomerController::class, 'renewCard'])->name('customers.card.renew');
+        Route::post('/clients/{customer}/points', [Shop\CustomerController::class, 'points'])->name('customers.points');
         Route::get('/clients/{customer}/releve', [Shop\CustomerController::class, 'statement'])->name('customers.statement');
 
         Route::get('/ventes', [Shop\SaleController::class, 'index'])->name('sales.index');

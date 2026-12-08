@@ -3,14 +3,17 @@
 namespace App\Http\Controllers\Admin\Shop;
 
 use App\Commerce\Commerce;
+use App\Commerce\Loyalty;
 use App\Commerce\Models\Customer;
 use App\Commerce\Models\Payment;
 use App\Commerce\Models\PriceList;
 use App\Commerce\Models\Sale;
 use App\Commerce\Money;
 use App\Commerce\Payments;
+use App\Commerce\QrCode;
 use App\Commerce\Registers;
 use App\Commerce\SaleException;
+use App\Commerce\Models\ShopLog;
 use App\Http\Controllers\Controller;
 use App\Notifications\ShopDebtReminder;
 use Illuminate\Http\Request;
@@ -38,6 +41,7 @@ class CustomerController extends Controller
 
         return view('admin.shop.customers.index', [
             'customers' => $customers,
+            'points' => Loyalty::active() ? Loyalty::balances($customers->pluck('id')->all()) : null,
             'debtors' => $debtors,
             'totalDebt' => (float) Customer::query()->selectRaw("COALESCE(SUM(CASE WHEN ({$balance}) > 0 THEN ({$balance}) ELSE 0 END), 0) as v")->value('v'),
         ]);
@@ -75,6 +79,11 @@ class CustomerController extends Controller
                 'overdue' => $open->filter(fn (Sale $s) => $s->isOverdue())->sum(fn (Sale $s) => $s->due()),
             ],
             'session' => Registers::current($request->user()),
+            'loyalty' => Loyalty::active() ? [
+                'balance' => Loyalty::balance($customer),
+                'entries' => $customer->loyaltyEntries()->with(['sale', 'user'])->limit(20)->get(),
+                'qr' => $customer->card_code ? QrCode::svg($customer->card_code, __('QR code de la carte')) : null,
+            ] : null,
         ]);
     }
 
@@ -154,18 +163,80 @@ class CustomerController extends Controller
         ]);
     }
 
-    /** Recherche (caisse, factures) : nom, téléphone ou e-mail, avec le solde. */
+    /** Correction des points par un gérant, avec son motif. */
+    public function points(Request $request, Customer $customer)
+    {
+        abort_unless(Loyalty::active() && $request->user()->can('shop.manage'), 403);
+        $data = $request->validate([
+            'points' => ['required', 'integer', 'between:-10000000,10000000'],
+            'reason' => ['required', 'string', 'max:190'],
+        ], [], ['points' => __('points'), 'reason' => __('motif')]);
+        try {
+            Loyalty::adjust($customer, (int) $data['points'], trim($data['reason']), $request->user());
+        } catch (SaleException $e) {
+            return back()->withInput()->withErrors(['points' => $e->getMessage()]);
+        }
+
+        return back()->with('status', __('Points corrigés. Nouveau solde : :points.', ['points' => Loyalty::balance($customer)]));
+    }
+
+    /** Crée la carte, ou la remplace (perdue, volée) : l'ancien QR code ne marche plus. */
+    public function renewCard(Customer $customer)
+    {
+        abort_unless(Loyalty::active(), 403);
+        $replaced = $customer->card_code !== null;
+        Loyalty::renew($customer);
+        if ($replaced) {
+            ShopLog::record('loyalty.renewed', $customer, ['customer' => $customer->name]);
+        }
+
+        return back()->with('status', $replaced ? __('Nouvelle carte créée : l’ancien QR code ne marche plus. Les points sont gardés.') : __('Carte créée : vous pouvez l’imprimer.'));
+    }
+
+    /** Carte d'un client à imprimer (format carte bancaire). */
+    public function card(Customer $customer)
+    {
+        abort_unless(Loyalty::active(), 403);
+
+        return $this->printCards(collect([$customer]), true);
+    }
+
+    /** Planche A4 de cartes (10 par page) : clients actifs de la recherche en cours. */
+    public function cards(Request $request)
+    {
+        abort_unless(Loyalty::active(), 403);
+
+        return $this->printCards(Customer::query()->where('is_active', true)->search($request->query('q'))->orderBy('name')->limit(200)->get(), false);
+    }
+
+    private function printCards($customers, bool $single)
+    {
+        return view('admin.shop.print.cards', [
+            'single' => $single, 'shop' => Commerce::identity(),
+            'cards' => $customers->map(fn (Customer $c) => ['name' => $c->name, 'code' => $code = Loyalty::card($c), 'svg' => QrCode::svg($code)])->all(),
+        ]);
+    }
+
+    /** Client tel que la caisse et les factures le reçoivent. */
+    private function present(Customer $c, float $balance, ?int $points): array
+    {
+        return [
+            'id' => $c->id, 'name' => $c->name, 'phone' => $c->phone, 'email' => $c->email,
+            'balance' => $balance, 'credit_limit' => $c->credit_limit === null ? null : (float) $c->credit_limit,
+            'price_list_id' => $c->price_list_id, 'points' => $points,
+        ];
+    }
+
+    /** Recherche (caisse, factures) : nom, téléphone, e-mail ou carte scannée, avec le solde et les points. */
     public function search(Request $request)
     {
         abort_unless($request->user()->can('shop.pos') || $request->user()->can('shop.sales'), 403);
         $customers = Customer::query()->where('is_active', true)->search($request->query('q'))->orderBy('name')->limit(15)->get();
         $balances = Customer::balances($customers->pluck('id')->all());
 
-        return response()->json($customers->map(fn (Customer $c) => [
-            'id' => $c->id, 'name' => $c->name, 'phone' => $c->phone, 'email' => $c->email,
-            'balance' => $balances[$c->id] ?? 0.0, 'credit_limit' => $c->credit_limit === null ? null : (float) $c->credit_limit,
-            'price_list_id' => $c->price_list_id,
-        ]));
+        $points = Loyalty::active() ? Loyalty::balances($customers->pluck('id')->all()) : [];
+
+        return response()->json($customers->map(fn (Customer $c) => $this->present($c, $balances[$c->id] ?? 0.0, $points[$c->id] ?? null)));
     }
 
     /** Création rapide depuis la caisse ou une facture : nom et téléphone. */
@@ -175,7 +246,7 @@ class CustomerController extends Controller
         $data = $request->validate(['name' => ['required', 'string', 'max:150'], 'phone' => ['nullable', 'string', 'max:40'], 'email' => ['nullable', 'email', 'max:190']]);
         $customer = Customer::create(array_map(fn ($v) => is_string($v) ? (trim($v) ?: null) : $v, $data) + ['is_active' => true]);
 
-        return response()->json(['id' => $customer->id, 'name' => $customer->name, 'phone' => $customer->phone, 'email' => $customer->email, 'balance' => 0.0, 'credit_limit' => null, 'price_list_id' => null], 201);
+        return response()->json($this->present($customer, 0.0, Loyalty::active() ? 0 : null), 201);
     }
 
     /**

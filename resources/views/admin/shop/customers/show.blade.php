@@ -81,6 +81,7 @@
         </div>
 
         <aside class="min-w-0 space-y-6">
+            @if ($loyalty)@include('admin.shop.customers.loyalty')@endif
             <form method="POST" action="{{ route('admin.shop.customers.pay', $customer) }}" class="space-y-3 rounded-2xl border border-line bg-white p-6">
                 @csrf
                 <h2 class="flex items-center gap-2 text-sm font-semibold text-night"><x-icon name="hand-coins" class="h-4 w-4" />{{ __('Encaisser un règlement') }}</h2>

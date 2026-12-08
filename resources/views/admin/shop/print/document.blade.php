@@ -63,6 +63,9 @@
                 <tr><td class="strong">{{ __('Reste dû') }}</td><td class="r num strong">{{ \App\Commerce\Money::format($sale->due()) }}</td></tr>
             @endif
         </table>
+        @if (($loyalty ?? null) && $sale->isSale())
+            <p class="small muted" style="margin-top: 12px">{{ __('Fidélité') }} : @if ($loyalty['used'] > 0){{ __(':points points utilisés', ['points' => \App\Commerce\Money::quantity($loyalty['used'])]) }} · @endif{{ __(':points points gagnés', ['points' => \App\Commerce\Money::quantity($loyalty['earned'])]) }} · {{ __('solde :points', ['points' => \App\Commerce\Money::quantity($loyalty['balance'])]) }}</p>
+        @endif
         @if ($sale->payments->isNotEmpty())
             @php($methods = \App\Commerce\Models\Payment::methodLabels())
             <p class="small muted" style="margin-top: 12px">{{ __('Règlements') }} : {{ $sale->payments->map(fn ($p) => ($p->paid_at?->format('d/m/Y')).' '.($methods[$p->method] ?? $p->method).' '.\App\Commerce\Money::format($p->amount))->join(' · ') }}</p>
