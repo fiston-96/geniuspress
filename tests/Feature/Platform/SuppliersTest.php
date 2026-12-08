@@ -17,6 +17,7 @@ use App\Platform\Models\TldPrice;
 use App\Platform\Notifications\ServiceDelivered;
 use App\Platform\Notifications\ServiceToDeliver;
 use App\Platform\Notifications\SupplierBalanceLow;
+use App\Platform\Notifications\SupplierPackagesUnknown;
 use App\Platform\Suppliers\Lws\LwsCatalog;
 use App\Platform\Suppliers\Lws\LwsContacts;
 use App\Platform\Suppliers\Lws\LwsException;
@@ -377,9 +378,9 @@ class SuppliersTest extends PlatformTestCase
             'GET /hosting/0/priceall' => ['LWS Perso' => 1.99, 'LWS Pro' => 5.99],
         ]);
 
-        $this->assertSame(['tlds' => 1, 'plans' => 1], app(LwsCatalog::class)->sync());
+        $this->assertSame(['tlds' => 1, 'plans' => 1, 'unknown' => []], app(LwsCatalog::class)->sync());
         $this->assertSame([1999, 2999, 'EUR'], [$tld->fresh()->cost_register, $tld->fresh()->cost_renew, $tld->fresh()->cost_currency]);
-        $this->assertSame(2388, $plan->fresh()->cost, 'Prix LWS mensuel × 12 pour une offre annuelle.');
+        $this->assertSame(2388, $plan->fresh()->cost, 'Ancien format : prix mensuel × 12 pour une offre annuelle.');
 
         Setting::write(['platform_supplier_markup' => '30', 'platform_supplier_rates' => ['USD' => '1.10', 'CDF' => '3000']]);
         $pricing = app(SupplierPricing::class);
@@ -397,6 +398,69 @@ class SuppliersTest extends PlatformTestCase
         $operator = $this->operator();
         $this->actingAs($operator, 'operator')->post(route('console.suppliers.tlds.apply'))->assertSessionHas('status');
         $this->assertSame([2900, 4300], [$tld->fresh()->register_price, $tld->fresh()->renew_price]);
+    }
+
+    private function lwsPlan(string $slug, string $ref, string $period = 'year', string $kind = 'web_hosting', int $cost = 1): Plan
+    {
+        return Plan::create(['slug' => $slug, 'kind' => $kind, 'name' => ['fr' => $slug], 'price' => 4000, 'currency' => 'USD', 'period' => $period,
+            'active' => true, 'provider' => 'lws', 'provider_ref' => $ref, 'cost' => $cost, 'cost_currency' => 'EUR', 'needs_domain' => true]);
+    }
+
+    public function test_yearly_hosting_prices_are_read_and_matched_without_the_lws_prefix(): void
+    {
+        $year = $this->lwsPlan('perso-an', 'LWS Perso');
+        $month = $this->lwsPlan('perso-mois', 'LWS Perso', 'month');
+        $business = $this->lwsPlan('performance-an', 'LWS Performance');
+        $short = $this->lwsPlan('cpanel-an', 'Cpanel M');
+        $mail = $this->lwsPlan('mail-s', 'Mail S', 'month', 'mail', 99);
+        $this->fakeLws([
+            'GET /domain/0/tlds' => [],
+            'GET /hosting/0/priceall' => ['prices_by_year' => ['Perso' => 47.88, 'Starter' => 71.88, 'Performance' => 143.88, 'Cpanel M' => 71.88, 'Gratuit' => 0, 'Sur devis' => null]],
+        ]);
+
+        $packages = app(LwsCatalog::class)->packages();
+        $this->assertSame(['Perso', 'Starter', 'Performance', 'Cpanel M'], array_keys($packages), 'Prix nuls ou illisibles ignorés.');
+        $this->assertSame(['month' => 399, 'year' => 4788], $packages['Perso']);
+        $this->assertSame(['tlds' => 0, 'plans' => 4, 'unknown' => []], app(LwsCatalog::class)->sync(), 'Mail pro absent de l’API : jamais signalé.');
+        $this->assertSame([4788, 399, 14388, 7188, 99], array_map(fn (Plan $p) => $p->fresh()->cost, [$year, $month, $business, $short, $mail]));
+        $this->assertSame('LWS Perso', $year->fresh()->provider_ref, 'Nom envoyé à l’achat inchangé.');
+
+        // Ancien format : mêmes coûts, au mois et à l'année.
+        $this->fakeLws(['GET /domain/0/tlds' => [], 'GET /hosting/0/priceall' => ['LWS Perso' => 1.99, 'LWS Performance' => 9.99, 'Cpanel M' => 5.99]]);
+        $this->assertSame(['tlds' => 0, 'plans' => 4, 'unknown' => []], app(LwsCatalog::class)->sync());
+        $this->assertSame([2388, 199, 11988, 7188], array_map(fn (Plan $p) => $p->fresh()->cost, [$year, $month, $business, $short]));
+    }
+
+    public function test_unknown_hosting_packages_are_reported_instead_of_silently_ignored(): void
+    {
+        Notification::fake();
+        $operator = $this->operator();
+        $perso = $this->lwsPlan('perso-an', 'LWS Perso', cost: 4788);
+        $starter = $this->lwsPlan('starter-an', 'LWS Starter', cost: 7188);
+        $this->lwsPlan('mail-s', 'Mail S', 'month', 'mail', 99);
+        // Encore un autre format : rien de lisible, aucun coût ne doit changer.
+        $this->fakeLws(['GET /domain/0/tlds' => [], 'GET /hosting/0/priceall' => ['tarifs' => ['Perso' => ['prix' => 47.88]]]]);
+        $warning = 'Formules d’hébergement introuvables dans les prix LWS : LWS Perso, LWS Starter. Le coût de ces offres n’a pas été mis à jour.';
+
+        $this->actingAs($operator, 'operator')->from(route('console.suppliers.index'))->followingRedirects()
+            ->post(route('console.suppliers.sync'))->assertOk()->assertSee($warning);
+        $this->assertSame([4788, 7188], [$perso->fresh()->cost, $starter->fresh()->cost]);
+        Notification::assertNothingSent();
+
+        // La nuit : exploitants prévenus, une fois par semaine au plus pour les mêmes formules.
+        $this->artisan('geniuspress:suppliers', ['action' => 'sync'])->expectsOutput($warning)->assertFailed();
+        $this->artisan('geniuspress:suppliers', ['action' => 'sync'])->assertFailed();
+        Notification::assertSentToTimes($operator, SupplierPackagesUnknown::class, 1);
+
+        // Une seule formule manquante est signalée aussi, les autres sont mises à jour.
+        $this->fakeLws(['GET /domain/0/tlds' => [], 'GET /hosting/0/priceall' => ['prices_by_year' => ['Perso' => 50]]]);
+        $this->assertSame(['tlds' => 0, 'plans' => 1, 'unknown' => ['LWS Starter']], app(LwsCatalog::class)->sync());
+        $this->assertSame([5000, 7188], [$perso->fresh()->cost, $starter->fresh()->cost]);
+
+        // Tout est reconnu : aucun avertissement.
+        $this->fakeLws(['GET /domain/0/tlds' => [], 'GET /hosting/0/priceall' => ['prices_by_year' => ['Perso' => 47.88, 'Starter' => 71.88]]]);
+        $this->actingAs($operator, 'operator')->post(route('console.suppliers.sync'))->assertSessionHas('status')->assertSessionMissing('warnings');
+        $this->artisan('geniuspress:suppliers', ['action' => 'sync'])->assertSuccessful();
     }
 
     public function test_partner_offers_delivered_by_the_api_or_by_the_team(): void

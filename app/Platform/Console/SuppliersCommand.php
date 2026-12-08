@@ -5,6 +5,7 @@ namespace App\Platform\Console;
 use App\Models\Setting;
 use App\Platform\Money;
 use App\Platform\Notifications\SupplierBalanceLow;
+use App\Platform\Notifications\SupplierPackagesUnknown;
 use App\Platform\PlatformException;
 use App\Platform\PlatformNotifier;
 use App\Platform\Suppliers\Lws\LwsCatalog;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\Cache;
  * Fournisseurs de la plateforme (LWS) :
  *
  *   php artisan geniuspress:suppliers balance   solde prépayé ; alerte aux exploitants sous le seuil (une fois par jour)
- *   php artisan geniuspress:suppliers sync      coûts d'achat des extensions et des offres « lws »
+ *   php artisan geniuspress:suppliers sync      coûts d'achat des extensions et des offres « lws » ; alerte si des formules sont introuvables (une fois par semaine)
  *   php artisan geniuspress:suppliers domains   échéances réelles des domaines et hébergements LWS, renouvellement automatique LWS coupé
  */
 class SuppliersCommand extends Command
@@ -65,9 +66,18 @@ class SuppliersCommand extends Command
     private function sync(LwsCatalog $catalog): int
     {
         $done = $catalog->sync();
-        $this->info(__('Coûts LWS mis à jour : :tlds extension(s), :plans offre(s).', $done));
+        $this->info(__('Coûts LWS mis à jour : :tlds extension(s), :plans offre(s).', ['tlds' => $done['tlds'], 'plans' => $done['plans']]));
+        $warning = LwsCatalog::warning($done);
+        if ($warning === null) {
+            return self::SUCCESS;
+        }
+        $this->warn($warning);
+        // Synchronisation de la nuit : personne devant l'écran, donc les exploitants sont prévenus.
+        if (Cache::add('platform-lws-unknown:'.md5(implode('|', $done['unknown'])), true, now()->addDays(7))) {
+            PlatformNotifier::admins(new SupplierPackagesUnknown($done['unknown']));
+        }
 
-        return self::SUCCESS;
+        return self::FAILURE;
     }
 
     private function rates(): int

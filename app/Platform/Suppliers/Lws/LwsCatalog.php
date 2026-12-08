@@ -46,19 +46,59 @@ class LwsCatalog
     }
 
     /**
-     * Offres d'hébergement LWS et leur prix mensuel.
+     * Formules d'hébergement LWS et leur prix. L'API a deux formats :
+     * - constaté le 8 décembre 2026 : { "prices_by_year": { "Perso": 47.88 } }, prix à l'année ;
+     * - avant (et encore dans sa documentation) : { "LWS Perso": 1.99 }, prix au mois.
+     * Une valeur illisible ou nulle est ignorée : elle ne doit jamais devenir un coût.
      *
-     * @return array<string, int> « LWS Perso » → centimes d'euro par mois
+     * @return array<string, array{month: int, year: int}> nom donné par LWS → centimes d'euro
      */
     public function packages(): array
     {
-        return array_map(fn ($price) => self::cents($price), (array) $this->client->get('/hosting/0/priceall'));
+        $data = (array) $this->client->get('/hosting/0/priceall');
+        $yearly = is_array($data['prices_by_year'] ?? null);
+        $out = [];
+        foreach ($yearly ? $data['prices_by_year'] : $data as $name => $price) {
+            if (! is_numeric($price) || $price <= 0) {
+                continue;
+            }
+            $cents = self::cents($price);
+            $out[(string) $name] = $yearly
+                ? ['month' => (int) round($cents / 12), 'year' => $cents]
+                : ['month' => $cents, 'year' => $cents * 12];
+        }
+
+        return $out;
     }
 
     /**
-     * Coûts mis à jour dans les extensions et les offres « lws ».
+     * Prix d'une formule d'après le nom enregistré dans l'offre : nom exact d'abord, sinon le même
+     * nom sans le préfixe « LWS » ni la casse (« LWS Perso » = « Perso »).
      *
-     * @return array{tlds: int, plans: int}
+     * @param  array<string, array{month: int, year: int}>  $packages
+     * @return array{month: int, year: int}|null
+     */
+    private static function find(array $packages, string $ref): ?array
+    {
+        if (isset($packages[$ref])) {
+            return $packages[$ref];
+        }
+        $short = fn (string $name) => mb_strtolower((string) preg_replace('/^LWS\s+/i', '', trim($name)));
+        foreach ($packages as $name => $prices) {
+            if ($short((string) $name) === $short($ref)) {
+                return $prices;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Coûts mis à jour dans les extensions et les offres « lws ». « unknown » : formules des offres
+     * d'hébergement web absentes des prix LWS, dont le coût n'a pas pu être mis à jour (le mail pro
+     * et le stockage ne sont pas dans l'API : leur absence est normale).
+     *
+     * @return array{tlds: int, plans: int, unknown: list<string>}
      */
     public function sync(): array
     {
@@ -73,15 +113,27 @@ class LwsCatalog
 
         $packages = $this->packages();
         $updatedPlans = 0;
+        $unknown = [];
         foreach (Plan::query()->where('provider', 'lws')->whereNotNull('provider_ref')->get() as $plan) {
-            if (isset($packages[$plan->provider_ref])) {
-                // Prix LWS mensuel ; une offre annuelle coûte douze mois.
-                $plan->update(['cost' => $packages[$plan->provider_ref] * ($plan->period === 'year' ? 12 : 1), 'cost_currency' => 'EUR']);
+            if ($prices = self::find($packages, $plan->provider_ref)) {
+                $plan->update(['cost' => $prices[$plan->period === 'year' ? 'year' : 'month'], 'cost_currency' => 'EUR']);
                 $updatedPlans++;
+            } elseif ($plan->kind === 'web_hosting') {
+                $unknown[] = $plan->provider_ref;
             }
         }
 
-        return ['tlds' => $updatedTlds, 'plans' => $updatedPlans];
+        return ['tlds' => $updatedTlds, 'plans' => $updatedPlans, 'unknown' => array_values(array_unique($unknown))];
+    }
+
+    /**
+     * Avertissement pour l'exploitant quand des formules n'ont pas été reconnues, sinon null.
+     *
+     * @param  array{tlds: int, plans: int, unknown: list<string>}  $done  résultat de sync()
+     */
+    public static function warning(array $done): ?string
+    {
+        return $done['unknown'] === [] ? null : __('Formules d’hébergement introuvables dans les prix LWS : :names. Le coût de ces offres n’a pas été mis à jour.', ['names' => implode(', ', $done['unknown'])]);
     }
 
     public static function cents(mixed $euros): int

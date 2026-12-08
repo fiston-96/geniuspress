@@ -132,7 +132,10 @@ class SupplierController extends Controller
             return back()->withErrors(['lws' => $e->getMessage()]);
         }
 
-        return back()->with('status', __('Coûts LWS mis à jour : :tlds extension(s), :plans offre(s).', $done));
+        $warning = LwsCatalog::warning($done);
+
+        return back()->with('status', __('Coûts LWS mis à jour : :tlds extension(s), :plans offre(s).', ['tlds' => $done['tlds'], 'plans' => $done['plans']]))
+            ->with('warnings', $warning ? [$warning] : null);
     }
 
     /** Offres partenaires conseillées (hébergement web, mail pro, stockage), d'après le catalogue LWS. */
