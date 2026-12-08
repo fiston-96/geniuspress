@@ -51,7 +51,33 @@
                 <x-field name="hosting_sites_per_account" type="number" min="0" :label="__('Sites par client au plus')" :value="$settings['hosting_sites_per_account']" :hint="__('0 : selon l’offre du client seulement.')" />
                 <x-field name="hosting_trial_grace_days" type="number" min="0" max="365" :label="__('Jours gardés après la fin d’un essai')" :value="$settings['hosting_trial_grace_days']" :hint="__('Ensuite, le site d’essai non payé est supprimé.')" />
                 <x-field name="low_credit" :label="__('Alerte de crédits IA bas (en $)')" :value="$settings['low_credit']" :hint="__('Le client est prévenu quand son solde passe sous ce montant.')" />
+                <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="require_verified" value="1" @checked($settings['require_verified']) class="mt-0.5"> <span>{{ __('Demander une adresse e-mail confirmée avant de créer un site gratuit') }}</span></label>
                 <button class="w-full rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500">{{ __('Enregistrer') }}</button>
+            </form>
+        </section>
+
+        {{-- Identité du vendeur : sans elle, les clients reçoivent un reçu au lieu d'une facture. --}}
+        <section class="rounded-2xl border border-line bg-white lg:col-span-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-6 py-4">
+                <h2 class="font-semibold">{{ __('Factures') }}</h2>
+                <span @class(['inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold', 'bg-emerald-50 text-emerald-700' => $invoicing, 'bg-amber-50 text-amber-800' => ! $invoicing])><span class="h-1.5 w-1.5 rounded-full bg-current"></span>{{ $invoicing ? __('Factures numérotées') : __('Reçus seulement : identité à compléter') }}</span>
+            </div>
+            <form method="POST" action="{{ route('console.invoices.settings') }}" class="space-y-4 px-6 py-5">@csrf @method('PUT')
+                @if ($errors->invoice->any())<ul class="list-disc rounded-xl border border-red-200 bg-red-50 py-3 pl-8 pr-4 text-sm text-red-700">@foreach ($errors->invoice->all() as $error)<li>{{ $error }}</li>@endforeach</ul>@endif
+                @php($field = 'mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal')
+                <div class="grid gap-4 md:grid-cols-2">
+                    <label class="block text-sm font-medium">{{ __('Raison sociale') }}<input name="invoice_name" required maxlength="120" value="{{ old('invoice_name', $issuer['name']) }}" class="{{ $field }}"></label>
+                    <label class="block text-sm font-medium">{{ __('E-mail de facturation') }}<input name="invoice_email" type="email" maxlength="190" value="{{ old('invoice_email', $issuer['email']) }}" class="{{ $field }}"></label>
+                    <label class="block text-sm font-medium">{{ __('Adresse complète') }}<textarea name="invoice_address" required rows="3" maxlength="300" class="{{ $field }}">{{ old('invoice_address', $issuer['address']) }}</textarea></label>
+                    <label class="block text-sm font-medium">{{ __('Immatriculation et numéros fiscaux') }}<textarea name="invoice_registration" required rows="3" maxlength="200" class="{{ $field }}">{{ old('invoice_registration', $issuer['registration']) }}</textarea></label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="block text-sm font-medium">{{ __('Nom de la taxe') }}<input name="invoice_tax_name" maxlength="20" value="{{ old('invoice_tax_name', $issuer['tax_name']) }}" class="{{ $field }}"></label>
+                        <label class="block text-sm font-medium">{{ __('Taux (%)') }}<input name="invoice_tax_rate" inputmode="decimal" maxlength="5" value="{{ old('invoice_tax_rate', str_replace('.', ',', (string) $issuer['tax_rate'])) }}" class="{{ $field }}"></label>
+                        <p class="col-span-2 text-xs text-slate-500">{{ __('Taxe comprise dans vos prix. 0 : aucune taxe sur la facture.') }}</p>
+                    </div>
+                    <label class="block text-sm font-medium">{{ __('Mention en bas de facture') }}<textarea name="invoice_note" rows="3" maxlength="300" class="{{ $field }}">{{ old('invoice_note', $issuer['note']) }}</textarea></label>
+                </div>
+                <button class="rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-500">{{ __('Enregistrer') }}</button>
             </form>
         </section>
     </div>

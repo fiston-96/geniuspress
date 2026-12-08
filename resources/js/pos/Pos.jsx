@@ -1,12 +1,16 @@
 // Caisse : catalogue (recherche, code-barres, catégories), panier, client, remise, règlements
 // multiples, monnaie rendue, vente à crédit, ticket. Une vente porte un identifiant créé ici :
-// si la connexion coupe, on renvoie la même vente sans risque de doublon.
+// si la connexion coupe, on renvoie la même vente sans risque de doublon. Avec l'option « caisse hors
+// ligne », la vente est gardée sur l'appareil et envoyée au retour du réseau (offline.js).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../builder/i18n';
 import { IconButton, UiIcon } from '../builder/ui';
 import { roundTo, totals, uuid } from './calc';
 import { CardCamera, PointsForm, cardCode, useCameraSupport } from './loyalty';
+import { flush, install, isKept, nextRef, readCache, readQueue, removeSale, saveSale, unreachable, without, writeCache } from './offline';
+import Pending from './Pending';
 import { catalogPrice, listFor, reprice } from './pricing';
+import { printTicket } from './ticket';
 
 const METHOD_ICONS = { cash: 'banknote', mobile_money: 'smartphone', card: 'credit-card', transfer: 'landmark', cheque: 'file-text', other: 'wallet' };
 
@@ -18,9 +22,9 @@ function useMoney(boot) {
     }, [boot]);
 }
 
-async function request(url, { method = 'GET', body, csrf } = {}) {
+async function request(url, { method = 'GET', body, csrf, timeout } = {}) {
     const res = await fetch(url, {
-        method, credentials: 'same-origin',
+        method, credentials: 'same-origin', signal: timeout && AbortSignal.timeout ? AbortSignal.timeout(timeout) : undefined,
         headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}), ...(csrf ? { 'X-CSRF-TOKEN': csrf } : {}) },
         body: body ? JSON.stringify(body) : undefined,
     });
@@ -73,6 +77,12 @@ export default function Pos({ boot }) {
     const [modal, setModal] = useState(null); // 'pay' | 'customer' | 'discount' | 'points' | 'parked' | {line} | {receipt}
     const [toast, setToast] = useState(null);
     const [online, setOnline] = useState(navigator.onLine);
+    const [queue, setQueue] = useState([]); // ventes gardées sur l'appareil
+    const [login, setLogin] = useState(false); // session expirée pendant la coupure
+    const [ready, setReady] = useState(false); // page gardée : la caisse s'ouvre sans connexion
+    const [outdated, setOutdated] = useState(false);
+    const syncing = useRef(false);
+    const wasOffline = useRef(!navigator.onLine);
     const searchRef = useRef(null);
 
     const notify = useCallback((message, tone = 'error') => {
@@ -84,24 +94,78 @@ export default function Pos({ boot }) {
     // Catalogue du magasin (jusqu'à 1 000 produits gardés ici ; au-delà, recherche sur le serveur).
     const loadCatalog = useCallback(async () => {
         try {
-            setCatalog(await request(urls.products));
+            const items = await request(urls.products);
+            // Ventes pas encore envoyées : leur marchandise est déjà sortie.
+            const waiting = boot.offline ? (await readQueue()).filter((e) => e.locationId === session.location_id).flatMap((e) => e.lines) : [];
+            setCatalog(without(items, waiting));
         } catch (e) {
-            notify(e.message);
+            const kept = boot.offline && unreachable(e) ? await readCache('catalog') : null;
+            if (kept?.location === session.location_id) { setCatalog(kept.items); setOnline(false); } else notify(e.message);
         } finally {
             setLoading(false);
         }
-    }, [urls.products, notify]);
+    }, [urls.products, notify, boot.offline, session.location_id]);
     useEffect(() => { loadCatalog(); }, [loadCatalog]);
+    useEffect(() => { if (boot.offline && catalog.length) writeCache('catalog', { location: session.location_id, items: catalog }); }, [catalog, boot.offline, session.location_id]);
+
+    // Connexion vérifiée auprès du serveur, jeton renouvelé, ventes gardées envoyées.
+    const sync = useCallback(async () => {
+        if (!boot.offline || syncing.current) return;
+        syncing.current = true;
+        try {
+            const state = await request(boot.offline.ping, { timeout: 15000 });
+            boot.csrf = state.csrf;
+            setOutdated(state.user !== user.id || state.session !== session.id);
+            const sent = await flush((e) => request(urls.sale, {
+                method: 'POST', csrf: boot.csrf, timeout: 30000,
+                body: { ...e.body, offline: { ...e.offline, age: Math.max(0, Math.round((Date.now() - e.soldAt) / 1000)) } },
+            }));
+            setOnline(true);
+            setLogin(false);
+            if (sent) notify(t(':count vente(s) hors ligne enregistrée(s).', { count: sent }), 'ok');
+            if (sent || wasOffline.current) {
+                loadCatalog();
+                request(boot.offline.customers).then((items) => writeCache('customers', items)).catch(() => {});
+            }
+            wasOffline.current = false;
+        } catch (e) {
+            if (unreachable(e)) {
+                wasOffline.current = true;
+                setOnline(false);
+                setLogin(e.status === 401);
+            } else notify(e.message);
+        } finally {
+            setQueue(await readQueue().catch(() => []));
+            syncing.current = false;
+        }
+    }, [boot, user.id, session.id, urls.sale, notify, loadCatalog]);
     useEffect(() => {
-        const on = () => setOnline(true);
-        const off = () => setOnline(false);
+        if (!boot.offline) return undefined;
+        const kept = (e) => { if (e.data?.type === 'kept') setReady(true); };
+        navigator.serviceWorker?.addEventListener('message', kept);
+        isKept().then((yes) => { if (yes) setReady(true); });
+        install(boot.offline).catch(() => {});
+        wasOffline.current = true; // premier passage : clients à garder
+        sync();
+        return () => navigator.serviceWorker?.removeEventListener('message', kept);
+    }, [boot.offline, sync]);
+    const waiting = queue.some((e) => !e.error);
+    useEffect(() => {
+        if (!boot.offline || (online && !waiting)) return undefined;
+        const timer = setInterval(sync, 20000);
+        return () => clearInterval(timer);
+    }, [boot.offline, online, waiting, sync]);
+
+    useEffect(() => {
+        const on = () => (boot.offline ? sync() : setOnline(true));
+        const off = () => { wasOffline.current = true; setOnline(false); };
         window.addEventListener('online', on);
         window.addEventListener('offline', off);
         return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
-    }, []);
+    }, [boot.offline, sync]);
     useEffect(() => { localStorage.setItem(`${storageKey}-parked`, JSON.stringify(parked)); }, [parked, storageKey]);
 
-    const big = catalog.length >= 1000;
+    const big = catalog.length >= boot.catalog_limit && online;
     useEffect(() => {
         if (!big || query.trim().length < 2) { setRemote(null); return undefined; }
         const timer = setTimeout(async () => {
@@ -209,9 +273,9 @@ export default function Pos({ boot }) {
     };
 
     const totalsOf = useCallback((c) => totals(c.lines, c.discount, settings.prices_include_tax, boot.decimals,
-        loyalty && c.customer ? { points: Math.min(c.points || 0, c.customer.points || 0), value: loyalty.value } : null), [loyalty, settings.prices_include_tax, boot.decimals]);
+        loyalty && online && c.customer ? { points: Math.min(c.points || 0, c.customer.points || 0), value: loyalty.value } : null), [loyalty, online, settings.prices_include_tax, boot.decimals]);
     const calc = useMemo(() => totalsOf(cart), [cart, totalsOf]);
-    const maxPoints = loyalty && cart.customer && cart.customer.points >= loyalty.min ? Math.max(0, Math.min(cart.customer.points, calc.maxPoints)) : 0;
+    const maxPoints = loyalty && online && cart.customer && cart.customer.points >= loyalty.min ? Math.max(0, Math.min(cart.customer.points, calc.maxPoints)) : 0;
     const overDiscount = !user.manager && calc.rows.some((row, i) => {
         const gross = cart.lines[i].quantity * cart.lines[i].unitPrice;
         return gross > 0 && ((row.discount - row.points) / gross) * 100 > settings.max_discount + 0.001;
@@ -256,7 +320,41 @@ export default function Pos({ boot }) {
     });
     useEffect(() => { if (!modal) searchRef.current?.focus(); }, [modal]);
 
-    const submit = async ({ payments, forceCredit, changeCurrency = null }) => {
+    // Vente sans connexion : gardée sur l'appareil avec le prix encaissé, l'heure et un ticket provisoire.
+    const keepSale = async (body, { payments, change, changeOut, changeCurrency, left }) => {
+        if (body.points) throw Object.assign(new Error(t('Les points ne peuvent pas être utilisés sans connexion : le total a été recalculé.')), { status: 1 });
+        const { customer } = cart;
+        if (left > 0.004 && !user.manager && customer?.credit_limit !== null) {
+            const owed = customer.balance + queue.filter((e) => e.body.customer_id === customer.id).reduce((a, e) => a + e.due, 0);
+            if (owed + left > customer.credit_limit + 0.004) throw Object.assign(new Error(t('Plafond de crédit de :name dépassé.', { name: customer.name })), { status: 1 });
+        }
+        const show = (v, currency) => (currency && currency !== boot.currency ? new Intl.NumberFormat(boot.locale, { style: 'currency', currency }).format(v) : money.format(v));
+        const label = (l) => `${l.product.name}${l.packaging ? ` — ${l.packaging.name}` : ''}`;
+        const soldAt = Date.now();
+        const ref = nextRef(session.id);
+        const entry = {
+            uuid: body.uuid, ref, soldAt, sessionId: session.id, locationId: session.location_id, seller: user.name, total: calc.total, due: left, error: null,
+            lines: cart.lines.map((l) => ({ productId: l.product.id, units: l.quantity * l.factor })),
+            body: { ...body, lines: body.lines.map((l, i) => ({ ...l, unit_price: cart.lines[i].unitPrice, label: label(cart.lines[i]), tax_rate: cart.lines[i].taxRate })) },
+            offline: { ref, session_id: session.id, seller_id: user.id, rate: boot.second?.rate ?? null, total: calc.total },
+            ticket: {
+                date: new Date(soldAt).toLocaleString(boot.locale, { dateStyle: 'short', timeStyle: 'short' }), customer: customer?.name ?? null,
+                lines: cart.lines.map((l, i) => ({
+                    label: label(l), total: money.format(calc.rows[i].total),
+                    detail: `${money.qty(l.quantity)} × ${money.format(l.unitPrice)}${calc.rows[i].discount > 0 ? ` − ${money.format(calc.rows[i].discount)}` : ''}`,
+                })),
+                discount: calc.discount > 0 ? money.format(calc.discount) : null, tax: money.format(calc.tax), total: money.format(calc.total),
+                payments: payments.filter((p) => p.amount > 0).map((p) => ({ label: boot.methods[p.method], amount: show(p.amount, p.currency) })),
+                change: change > 0 ? show(changeOut, changeCurrency) : null, due: left > 0.004 ? money.format(left) : null,
+            },
+        };
+        try { await saveSale(entry); } catch { throw Object.assign(new Error(t('Cet appareil ne peut pas garder la vente : elle n’est pas enregistrée.')), { status: 1 }); }
+        setQueue(await readQueue());
+        return { number: ref, total: calc.total, change, change_out: changeOut, change_currency: changeCurrency ?? boot.currency, currency: boot.currency, due: left, entry };
+    };
+
+    const submit = async (payment) => {
+        const { payments, forceCredit, changeCurrency = null } = payment;
         const body = {
             uuid: cart.id, customer_id: cart.customer?.id ?? null, invoice: cart.invoice, force_credit: forceCredit,
             discount: cart.discount || 0, points: calc.points || 0, note: cart.note || null,
@@ -268,12 +366,29 @@ export default function Pos({ boot }) {
             payments: payments.filter((p) => p.amount > 0).map((p) => ({ method: p.method, amount: p.amount, currency: p.currency || null, reference: p.reference || null })),
             change_currency: changeCurrency,
         };
-        const result = await request(urls.sale, { method: 'POST', body, csrf: boot.csrf });
+        let result;
+        if (!boot.offline) result = await request(urls.sale, { method: 'POST', body, csrf: boot.csrf });
+        else if (!online) result = await keepSale(body, payment);
+        else {
+            const send = () => request(urls.sale, { method: 'POST', body, csrf: boot.csrf, timeout: 20000 });
+            try {
+                result = await send().catch(async (e) => {
+                    if (e.status !== 419) throw e;
+                    boot.csrf = (await request(boot.offline.ping, { timeout: 10000 })).csrf;
+                    return send();
+                });
+            } catch (e) {
+                // Réponse perdue : le même identifiant est gardé, la vente ne sera pas comptée deux fois.
+                if (!unreachable(e)) throw e;
+                wasOffline.current = true;
+                setOnline(false);
+                setLogin(e.status === 401);
+                result = await keepSale(body, payment);
+            }
+        }
         // Stock du catalogue mis à jour sans recharger.
-        setCatalog((list) => list.map((p) => {
-            const used = cart.lines.filter((l) => l.product.id === p.id).reduce((a, l) => a + l.quantity * l.factor, 0);
-            return used && p.track_stock ? { ...p, stock: roundTo(p.stock - used, 3) } : p;
-        }));
+        const sold = cart.lines.map((l) => ({ productId: l.product.id, units: l.quantity * l.factor }));
+        setCatalog((list) => without(list, sold));
         newCart();
         setModal({ receipt: result });
     };
@@ -281,6 +396,19 @@ export default function Pos({ boot }) {
     const print = (url) => {
         const win = window.open(url, 'gp-ticket', 'width=420,height=680');
         if (!win) window.location.href = url;
+    };
+
+    // Autres écrans : ils demandent une connexion ; la clôture attend l'envoi des ventes gardées.
+    const leave = (e, closing = false) => {
+        if (!boot.offline) return;
+        if (closing && queue.length) {
+            e.preventDefault();
+            notify(t('Envoyez d’abord les ventes hors ligne : elles doivent entrer dans cette caisse.'));
+            setModal('queue');
+        } else if (!online) {
+            e.preventDefault();
+            notify(t('Cet écran demande une connexion.'));
+        }
     };
 
     const fullscreen = () => {
@@ -296,16 +424,28 @@ export default function Pos({ boot }) {
                     <span className="font-semibold">{boot.shop.name}</span>
                     <span className="hidden text-slate-500 sm:inline"> · {session.location} · {session.register} · {user.name}</span>
                 </div>
-                {!online && <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">{t('Hors ligne')}</span>}
+                {!online && <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${boot.offline ? 'bg-amber-50 text-amber-800' : 'bg-red-50 text-red-700'}`}>{t('Hors ligne')}</span>}
+                {boot.offline && (
+                    <span className="relative">
+                        <IconButton icon="cloud-upload" label={t('Ventes hors ligne à envoyer')} onClick={() => setModal('queue')} className="h-9 w-9 text-slate-600 hover:bg-paper" />
+                        {queue.length > 0 && <span className={`pointer-events-none absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-semibold text-white ${queue.some((e) => e.error) ? 'bg-red-700' : 'bg-amber-700'}`}>{queue.length}</span>}
+                    </span>
+                )}
                 <span className="relative">
                     <IconButton icon="circle-pause" label={t('Ventes en attente')} onClick={() => setModal('parked')} className="h-9 w-9 text-slate-600 hover:bg-paper" />
                     {parked.length > 0 && <span className="pointer-events-none absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-brand-600 px-1 text-[10px] font-semibold text-white">{parked.length}</span>}
                 </span>
-                {urls.sales && <a href={urls.sales} title={t('Ventes')} aria-label={t('Ventes')} className="grid h-9 w-9 place-items-center rounded-md text-slate-600 hover:bg-paper"><UiIcon name="receipt" /></a>}
-                <a href={urls.session} title={t('Session de caisse et clôture')} aria-label={t('Session de caisse et clôture')} className="grid h-9 w-9 place-items-center rounded-md text-slate-600 hover:bg-paper"><UiIcon name="calculator" /></a>
-                <IconButton icon="maximize" label={t('Plein écran')} onClick={fullscreen} className="h-9 w-9 text-slate-600 hover:bg-paper" />
-                <a href={urls.exit} title={t('Quitter la caisse')} aria-label={t('Quitter la caisse')} className="grid h-9 w-9 place-items-center rounded-md text-slate-600 hover:bg-paper"><UiIcon name="log-out" /></a>
+                {urls.sales && <a href={urls.sales} onClick={leave} title={t('Ventes')} aria-label={t('Ventes')} className="grid h-9 w-9 place-items-center rounded-md text-slate-600 hover:bg-paper"><UiIcon name="receipt" /></a>}
+                <a href={urls.session} onClick={(e) => leave(e, true)} title={t('Session de caisse et clôture')} aria-label={t('Session de caisse et clôture')} className="grid h-9 w-9 place-items-center rounded-md text-slate-600 hover:bg-paper"><UiIcon name="calculator" /></a>
+                <IconButton icon="maximize" label={t('Plein écran')} onClick={fullscreen} className="h-9 w-9 max-sm:hidden text-slate-600 hover:bg-paper" />
+                <a href={urls.exit} onClick={leave} title={t('Quitter la caisse')} aria-label={t('Quitter la caisse')} className="grid h-9 w-9 place-items-center rounded-md text-slate-600 hover:bg-paper"><UiIcon name="log-out" /></a>
             </header>
+            {outdated && (
+                <p className="flex shrink-0 items-center justify-center gap-2 bg-amber-50 px-3 py-2 text-center text-sm text-amber-800" role="status">
+                    {t('La caisse ou l’utilisateur a changé depuis l’ouverture de cette page.')}
+                    <IconButton icon="refresh-cw" label={t('Recharger la caisse')} onClick={() => window.location.reload()} className="h-8 w-8 hover:bg-amber-100" />
+                </p>
+            )}
 
             <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
                 {/* Catalogue */}
@@ -409,7 +549,7 @@ export default function Pos({ boot }) {
                         <button type="button" onClick={() => setModal('discount')} className="flex w-full justify-between text-slate-600 hover:text-night" disabled={!cart.lines.length}>
                             <span className="inline-flex items-center gap-1"><UiIcon name="percent" className="h-3.5 w-3.5" />{t('Remises')}</span><span className="tabular-nums">{calc.discount > 0 ? `− ${money.format(calc.discount)}` : '—'}</span>
                         </button>
-                        {loyalty && cart.customer && (
+                        {loyalty && online && cart.customer && (
                             <button type="button" onClick={() => setModal('points')} disabled={!maxPoints} className="flex w-full justify-between gap-3 text-slate-600 hover:text-night disabled:hover:text-slate-600">
                                 <span className="inline-flex min-w-0 items-center gap-1"><UiIcon name="gift" className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{t('Points fidélité')} ({money.qty(cart.customer.points)})</span></span>
                                 <span className="shrink-0 tabular-nums">{calc.pointsDiscount > 0 ? `− ${money.format(calc.pointsDiscount)}` : maxPoints ? t('Utiliser') : cart.customer.points > 0 && cart.customer.points < loyalty.min ? t('dès :min points', { min: money.qty(loyalty.min) }) : '—'}</span>
@@ -434,12 +574,19 @@ export default function Pos({ boot }) {
                 <div role="status" className={`fixed bottom-4 left-1/2 z-[60] -translate-x-1/2 rounded-xl px-4 py-3 text-sm font-medium shadow-lg ${toast.tone === 'ok' ? 'bg-night text-white' : 'bg-red-700 text-white'}`}>{toast.message}</div>
             )}
 
-            {(modal === 'customer' || modal === 'customer-pay') && <CustomerModal boot={boot} money={money} onClose={() => setModal(modal === 'customer-pay' ? 'pay' : null)}
+            {(modal === 'customer' || modal === 'customer-pay') && <CustomerModal boot={boot} money={money} online={online || !boot.offline} onClose={() => setModal(modal === 'customer-pay' ? 'pay' : null)}
                 onPick={(c) => { pickCustomer(c); setModal(modal === 'customer-pay' ? 'pay' : null); }} />}
             {modal === 'discount' && <DiscountModal money={money} total={calc.gross} value={cart.discount} max={user.manager ? null : settings.max_discount} onClose={() => setModal(null)} onSave={(v) => { setCart((c) => ({ ...c, discount: v })); setModal(null); }} />}
             {modal === 'points' && cart.customer && (
                 <Modal title={t('Utiliser les points')} onClose={() => setModal(null)}>
                     <PointsForm loyalty={loyalty} money={money} customer={cart.customer} max={maxPoints} value={calc.points} onSave={(points) => { setCart((c) => ({ ...c, points })); setModal(null); }} />
+                </Modal>
+            )}
+            {modal === 'queue' && (
+                <Modal title={t('Ventes hors ligne à envoyer')} onClose={() => setModal(null)}>
+                    <Pending boot={boot} money={money} queue={queue} online={online} login={login} ready={ready} onSend={sync} onPrint={(e) => printTicket(boot.shop, e)}
+                        onForce={async (e) => { await saveSale({ ...e, error: null, body: { ...e.body, force_credit: true } }); await sync(); }}
+                        onRemove={async (e) => { await removeSale(e.uuid); setQueue(await readQueue()); }} />
                 </Modal>
             )}
             {modal === 'parked' && (
@@ -467,7 +614,7 @@ export default function Pos({ boot }) {
             })()}
             {modal === 'pay' && <PayModal boot={boot} money={money} cart={cart} total={calc.total} onClose={() => setModal(null)} onSubmit={submit}
                 onInvoice={(invoice) => setCart((c) => ({ ...c, invoice }))} onCustomer={() => setModal('customer-pay')} />}
-            {modal?.receipt && <ReceiptModal money={money} receipt={modal.receipt} onPrint={() => print(modal.receipt.print)} onClose={() => setModal(null)} />}
+            {modal?.receipt && <ReceiptModal money={money} receipt={modal.receipt} onPrint={() => (modal.receipt.entry ? printTicket(boot.shop, modal.receipt.entry) : print(modal.receipt.print))} onClose={() => setModal(null)} />}
         </div>
     );
 }
@@ -481,8 +628,8 @@ async function findByCard(boot, code) {
     return found[0];
 }
 
-function CustomerModal({ boot, money, onClose, onPick }) {
-    const camera = useCameraSupport(Boolean(boot.loyalty));
+function CustomerModal({ boot, money, online, onClose, onPick }) {
+    const camera = useCameraSupport(Boolean(boot.loyalty && online));
     const [scanning, setScanning] = useState(false);
     const pickCard = async (code) => {
         setScanning(false);
@@ -496,14 +643,24 @@ function CustomerModal({ boot, money, onClose, onPick }) {
     const [error, setError] = useState(null);
     useEffect(() => {
         const timer = setTimeout(async () => {
+            // Sans connexion : clients gardés sur l'appareil.
+            const local = async () => {
+                const words = q.trim().toLowerCase();
+                const kept = (await readCache('customers')) ?? [];
+                setItems(kept.filter((c) => !words || c.name.toLowerCase().includes(words) || (c.phone || '').includes(words)).slice(0, 15));
+            };
+            if (!online) { await local(); return; }
             try {
                 const url = new URL(boot.urls.customers, window.location.origin);
                 url.searchParams.set('q', q.trim());
                 setItems(await request(url));
-            } catch (e) { setError(e.message); }
+            } catch (e) {
+                if (boot.offline && unreachable(e)) await local();
+                else setError(e.message);
+            }
         }, q ? 200 : 0);
         return () => clearTimeout(timer);
-    }, [q, boot.urls.customers]);
+    }, [q, boot.urls.customers, boot.offline, online]);
     const create = async (e) => {
         e.preventDefault();
         try {
@@ -533,7 +690,7 @@ function CustomerModal({ boot, money, onClose, onPick }) {
                             onKeyDown={(e) => { const code = e.key === 'Enter' && cardCode(boot.loyalty, q); if (code) { e.preventDefault(); pickCard(code); } }}
                             className="min-w-0 flex-1 rounded-lg border border-line px-3 py-2 text-sm" />
                         {camera && <IconButton icon="scan-qr-code" label={t('Scanner la carte avec l’appareil photo')} onClick={() => setScanning((s) => !s)} className="h-10 w-10 rounded-lg border border-line text-slate-600 hover:bg-paper" />}
-                        <IconButton icon="user-plus" label={t('Nouveau client')} onClick={() => { setForm({ name: q, phone: '' }); setCreating(true); }} className="h-10 w-10 rounded-lg border border-line text-slate-600 hover:bg-paper" />
+                        <IconButton icon="user-plus" disabled={!online} label={online ? t('Nouveau client') : t('Nouveau client : connexion nécessaire')} onClick={() => { setForm({ name: q, phone: '' }); setCreating(true); }} className="h-10 w-10 rounded-lg border border-line text-slate-600 hover:bg-paper" />
                     </div>
                     {scanning && <CardCamera loyalty={boot.loyalty} onCode={pickCard} />}
                     {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
@@ -682,7 +839,8 @@ function PayModal({ boot, money, cart, total, onClose, onSubmit, onInvoice, onCu
         if (paid + 0.004 < total && !cart.customer) { setPayments(list); setError(t('Une vente non réglée en totalité demande un client (vente à crédit).')); return; }
         setBusy(true);
         try {
-            await onSubmit({ payments: list, forceCredit, changeCurrency: change > 0 ? changeCurrency : null });
+            const currencyOut = change > 0 ? changeCurrency : null;
+            await onSubmit({ payments: list, forceCredit, changeCurrency: currencyOut, change, changeOut: fromMain(change, currencyOut), left: money.round(Math.max(0, total - paid)) });
         } catch (e) {
             setPayments(list);
             setError(e.status ? e.message : t('Connexion impossible : la vente n’est pas enregistrée. Réessayez, elle ne sera pas comptée deux fois.'));
@@ -778,9 +936,10 @@ function ReceiptModal({ money, receipt, onPrint, onClose }) {
         return () => window.removeEventListener('keydown', key);
     }, [onClose]);
     return (
-        <Modal title={t('Vente enregistrée')} onClose={onClose}>
+        <Modal title={receipt.entry ? t('Vente gardée sur cet appareil') : t('Vente enregistrée')} onClose={onClose}>
             <div className="text-center">
-                <UiIcon name="circle-check" className="mx-auto h-12 w-12 text-emerald-600" />
+                <UiIcon name={receipt.entry ? 'cloud-upload' : 'circle-check'} className={`mx-auto h-12 w-12 ${receipt.entry ? 'text-amber-700' : 'text-emerald-600'}`} />
+                {receipt.entry && <p className="mt-2 text-sm text-amber-800">{t('Elle sera envoyée dès que la connexion revient.')}</p>}
                 <p className="mt-2 text-sm text-slate-500">{receipt.number}</p>
                 <p className="text-3xl font-semibold tabular-nums">{money.format(receipt.total)}</p>
                 {receipt.change > 0 && <p className="mt-3 text-xl font-semibold text-emerald-700">{t('Rendu')} : {receipt.change_currency && receipt.change_currency !== receipt.currency

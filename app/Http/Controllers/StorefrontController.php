@@ -8,9 +8,11 @@ use App\Commerce\Models\Product;
 use App\Commerce\Online\Cart;
 use App\Commerce\Online\CartException;
 use App\Commerce\Online\Catalog;
+use App\Commerce\Online\Coupons;
 use App\Commerce\Online\Gateway;
 use App\Commerce\Online\GatewayException;
 use App\Commerce\Online\Gateways;
+use App\Commerce\Online\Lists;
 use App\Commerce\Online\ManagedGateway;
 use App\Commerce\Online\OnsiteGateway;
 use App\Commerce\Online\Orders;
@@ -100,6 +102,11 @@ class StorefrontController extends Controller
             $category = Category::query()->where('slug', $rest[1])->first();
 
             return $category ? $responder->respond($this->listing($category, $locale, $request)) : null;
+        }
+        foreach (array_keys(Lists::MAX) as $list) {
+            if ($rest === [$word($list)] && Lists::enabled($list)) {
+                return $this->private($responder->respond($this->context($list, $locale, ['products' => Lists::products($list)])));
+            }
         }
         if (count($rest) === 1) {
             $product = Catalog::query()->with(['category', 'variants.media'])->where('slug', $rest[0])->first();
@@ -223,6 +230,63 @@ class StorefrontController extends Controller
             ->with($error ? 'shop_error' : 'shop_status', $error ?? $message);
     }
 
+    /** Favoris et comparaison : ajoute ou retire un produit. Répond en JSON au script du site. */
+    public function lists(Request $request)
+    {
+        $this->speak($request);
+        $data = $request->validate([
+            'list' => ['required', Rule::in(array_keys(Lists::MAX))],
+            'action' => ['required', Rule::in(['toggle', 'remove'])],
+            'product' => ['required', 'integer'],
+            'locale' => ['nullable', 'string', 'max:10'],
+        ]);
+        abort_unless(Lists::enabled($data['list']), 404);
+        $list = $data['list'];
+        $id = (int) $data['product'];
+        $active = false;
+        $message = $error = null;
+        try {
+            if ($data['action'] === 'remove' || ! ($product = Catalog::query()->find($id))) {
+                Lists::remove($list, $id);
+            } elseif ($active = Lists::toggle($list, $product)) {
+                $message = $list === Lists::FAVORITES
+                    ? __('« :name » ajouté à vos favoris.', ['name' => $product->name])
+                    : __('« :name » ajouté à la comparaison.', ['name' => $product->name]);
+            }
+        } catch (CartException $e) {
+            $error = $e->getMessage();
+        }
+        if ($request->wantsJson()) {
+            return response()->json([
+                'list' => $list, 'product' => $id, 'active' => $active, 'count' => count(Lists::ids($list)), 'message' => $error ?? $message, 'error' => (bool) $error,
+                'url' => Permalinks::shopList($list, $this->locale($data['locale'] ?? null)), 'link' => $list === Lists::FAVORITES ? __('Voir mes favoris') : __('Comparer'),
+            ], $error ? 422 : 200);
+        }
+
+        return back()->with($error ? 'shop_error' : 'shop_status', $error ?? $message);
+    }
+
+    /** Code promo saisi dans le panier, ou retiré (champ vide). */
+    public function coupon(Request $request)
+    {
+        abort_unless(Storefront::open(), 404);
+        $this->speak($request);
+        $data = $request->validate(['code' => ['nullable', 'string', 'max:40'], 'locale' => ['nullable', 'string', 'max:10']]);
+        $cart = redirect(Permalinks::cart($this->locale($data['locale'] ?? null)));
+        if (trim((string) ($data['code'] ?? '')) === '') {
+            Coupons::forget();
+
+            return $cart;
+        }
+        try {
+            $coupon = Coupons::apply($data['code']);
+        } catch (CartException $e) {
+            return $cart->withInput(['code' => $data['code']])->with('shop_error', $e->getMessage());
+        }
+
+        return $cart->with('shop_status', __('Code promo :code appliqué.', ['code' => $coupon->code]));
+    }
+
     /** Passe la commande, puis envoie le client payer en ligne ou vers sa page de suivi. */
     public function checkout(Request $request)
     {
@@ -240,6 +304,7 @@ class StorefrontController extends Controller
             'country' => ['nullable', 'string', 'size:2'],
             'note' => ['nullable', 'string', 'max:1000'],
             'payment' => ['required', 'string', 'max:20'],
+            'seen' => ['nullable', 'string', 'max:30'],
             'website' => ['nullable', 'max:0'], // piège à robots
         ]);
         $locale = $this->locale($data['locale'] ?? null);

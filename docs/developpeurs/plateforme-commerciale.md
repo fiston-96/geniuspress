@@ -367,9 +367,19 @@ elle est servie **à la racine de son propre sous-domaine** (ex. `https://consol
 **Retour en arrière** : retirer `GP_CONSOLE_DOMAIN` du `.env` (et la ligne `fastcgi_param`), vider les caches :
 la console revient sous `/console`. Les exploitants devront se reconnecter dans les deux sens (sessions séparées).
 
-## 14. Reste à faire
+## 14. Factures et confirmation des adresses
+
+- **Factures** (`App\Platform\Invoices`, table `platform_invoices`) : créées au paiement d'une commande, numérotées par année
+  (`F-2026-00001`), contenu figé et jamais modifié. PDF fait par `App\Support\Pdf`, sans dépendance, joint à l'e-mail et
+  téléchargeable par le client et dans la console. Tant que l'identité du vendeur n'est pas remplie (console → Exploitants et
+  réglages → Factures), le client reçoit un **reçu**, pas une facture.
+- **Adresse confirmée** (`App\Platform\EmailVerification`) : lien signé valable 3 jours, envoyé à l'inscription. Google et le
+  mot de passe oublié confirment aussi l'adresse. Un compte à mot de passe jamais confirmé, repris par Google, perd son ancien
+  mot de passe. Exiger la confirmation avant un essai : réglage de la console, inactif par défaut.
+
+## 15. Reste à faire
 
 - `npm run build` au déploiement : les vues de la plateforme utilisent quelques classes Tailwind nouvelles.
 
 - Prestataire des paiements par carte et registraire, après choix de l'exploitant ; validation des paiements Monerails par code SMS.
-- Factures PDF, e-mails de confirmation et rappels d'échéance, vérification de l'adresse e-mail des clients.
+- CinetPay en USD pour la RDC : la nouvelle API n'a que le CDF pour ce pays (une devise par pays dans son SDK officiel) ; à ajouter si CinetPay ouvre un compte en dollars.

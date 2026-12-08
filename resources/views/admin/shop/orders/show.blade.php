@@ -33,12 +33,15 @@
                             <tr>
                                 <td class="px-4 py-3">{{ $line->label }}@if ($line->product?->sku)<span class="block text-xs text-slate-500">{{ $line->product->sku }}</span>@endif</td>
                                 <td class="px-4 py-3 text-right tabular-nums">{{ Money::quantity($line->quantity) }}</td>
-                                <td class="px-4 py-3 text-right tabular-nums">{{ $money($line->unit_price) }}</td>
+                                <td class="px-4 py-3 text-right tabular-nums">{{ $money($line->unit_price) }}@if ((float) $line->discount > 0)<span class="block text-xs text-slate-500">−{{ $money($line->discount) }}</span>@endif</td>
                                 <td class="px-4 py-3 text-right tabular-nums">{{ $money($line->total) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
                     <tfoot class="border-t border-line">
+                        @if ($order->coupon_code)
+                            <tr><td colspan="3" class="px-4 py-2 text-right text-slate-500">{{ __('Code promo :code', ['code' => $order->coupon_code]) }}</td><td class="px-4 py-2 text-right tabular-nums">{{ (float) $order->discount_total > 0 ? '−'.$money($order->discount_total) : __('Livraison offerte') }}</td></tr>
+                        @endif
                         @if ((float) $order->shipping_fee > 0)
                             <tr><td colspan="3" class="px-4 py-2 text-right text-slate-500">{{ __('Livraison') }}</td><td class="px-4 py-2 text-right tabular-nums">{{ $money($order->shipping_fee) }}</td></tr>
                         @endif

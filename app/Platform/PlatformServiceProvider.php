@@ -55,6 +55,12 @@ class PlatformServiceProvider extends ServiceProvider
             // Réglages de l'hébergement choisis dans la console (nombre de sites, délai de grâce…).
             rescue(fn () => PlatformSettings::apply(), report: false);
         }
+        // Nouvelle connexion d'un client dans le même navigateur : l'empreinte du précédent (auth.session) ne compte plus.
+        Event::listen(\Illuminate\Auth\Events\Login::class, function ($event) {
+            if ($event->guard === 'customer' && request()->hasSession()) {
+                request()->session()->forget('password_hash_customer');
+            }
+        });
         RateLimiter::for('platform-relay', fn (Request $request) => [
             Limit::perMinute((int) config('geniuspress.platform.relay_per_minute'))
                 ->by('relay|'.substr(hash('sha256', (string) $request->bearerToken()), 0, 32)),

@@ -45,8 +45,15 @@ final class Orders
         if ($summary['changed']) {
             throw new CartException(__('Votre panier a changé (prix ou disponibilité) : vérifiez-le avant de commander.'));
         }
+        // Un code qui ne s'applique plus ne disparaît pas en silence : le client revoit son total d'abord.
+        if (($summary['coupon']['problem'] ?? null) && ! $summary['coupon']['code']) {
+            throw new CartException($summary['coupon']['problem']);
+        }
+        if (isset($data['seen']) && $data['seen'] !== Cart::seen($summary)) {
+            throw new CartException(__('Le montant de votre panier a changé : vérifiez le récapitulatif, puis validez de nouveau.'));
+        }
         $config = Storefront::config();
-        if ($config['min_order'] > 0 && $summary['subtotal'] + 0.004 < $config['min_order']) {
+        if ($config['min_order'] > 0 && $summary['net'] + 0.004 < $config['min_order']) {
             throw new CartException(__('Commande minimale : :amount.', ['amount' => Money::format($config['min_order'])]));
         }
         $payments = Storefront::paymentMethods();
@@ -69,7 +76,7 @@ final class Orders
             if (trim((string) ($data['address'] ?? '')) === '') {
                 throw new CartException(__('Indiquez l’adresse de livraison.'));
             }
-            [$locationId, $methodName, $fee] = [Storefront::locationId(), $method['name'], Storefront::fee($method, $summary['subtotal'])];
+            [$locationId, $methodName, $fee] = [Storefront::locationId(), $method['name'], Storefront::cartFee($method, $summary)];
         }
         if (! $locationId) {
             throw new CartException(__('La boutique ne peut pas prendre de commande pour le moment.'));
@@ -87,12 +94,19 @@ final class Orders
                 }
             }
             $customer = self::customer($data);
+            $coupon = $summary['coupon']['coupon'] ?? null;
+            if ($coupon) {
+                Coupons::reserve($coupon, $customer->id);
+            }
+            $total = Money::round($summary['net'] + $fee);
             $order = Order::create([
                 'number' => Sequence::next('order'),
                 'token' => Str::random(40),
                 'status' => Order::NEW,
-                'payment_status' => Order::UNPAID,
-                'payment_method' => $data['payment'],
+                // Commande entièrement offerte par un code : déjà réglée, rien à demander à une passerelle.
+                'payment_status' => $total > 0.004 ? Order::UNPAID : Order::PAID,
+                'paid_at' => $total > 0.004 ? null : now(),
+                'payment_method' => $total > 0.004 || ! Gateways::get($data['payment']) ? $data['payment'] : 'cod',
                 'customer_id' => $customer->id,
                 'location_id' => $locationId,
                 'delivery' => ($data['delivery'] ?? '') === Order::PICKUP ? Order::PICKUP : Order::DELIVERY,
@@ -108,14 +122,17 @@ final class Orders
                 'currency' => Commerce::currency(),
                 'prices_include_tax' => $summary['inclusive'],
                 'subtotal' => $summary['subtotal'],
+                'coupon_id' => $coupon?->id,
+                'coupon_code' => $coupon?->code,
+                'discount_total' => $summary['discount'],
                 'tax_total' => $summary['tax'],
                 'shipping_fee' => Money::round($fee),
-                'total' => Money::round($summary['subtotal'] + $fee),
+                'total' => $total,
             ]);
             foreach ($summary['lines'] as $line) {
                 $order->lines()->create([
                     'product_id' => $line['id'], 'label' => Str::limit($line['name'], 186), 'quantity' => $line['quantity'],
-                    'unit_price' => $line['unit_price'], 'tax_rate' => $line['tax_rate'], 'tax' => $line['tax'], 'total' => $line['total'],
+                    'unit_price' => $line['unit_price'], 'discount' => $line['discount'], 'tax_rate' => $line['tax_rate'], 'tax' => $line['tax'], 'total' => $line['net'],
                 ]);
             }
 
@@ -183,11 +200,11 @@ final class Orders
                     'factor' => 1.0,
                     'quantity' => (float) $line->quantity,
                     'unit_price' => (float) $line->unit_price,
-                    'discount' => 0.0,
+                    'discount' => (float) $line->discount,
                     'tax_rate' => (float) $line->tax_rate,
                     'unit_cost' => round((float) ($product?->cost_price ?? 0), 4),
                     'serials' => $product && Serials::tracked($product) ? (Serials::normalize($serials[$line->id] ?? []) ?: null) : null,
-                ] + Sales::amounts((float) $line->quantity, (float) $line->unit_price, 0, (float) $line->tax_rate, $inclusive);
+                ] + Sales::amounts((float) $line->quantity, (float) $line->unit_price, (float) $line->discount, (float) $line->tax_rate, $inclusive);
             }
             if ((float) $order->shipping_fee > 0) {
                 $lines[] = [

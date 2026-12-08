@@ -40,7 +40,7 @@ class SaleController extends Controller
             'sales' => (clone $base)->with(['customer', 'location'])
                 ->when($type, fn ($q, $t) => $q->where('type', $t))
                 ->when($unpaid, fn ($q) => $this->unpaid($q))
-                ->when($term !== '', fn ($q) => $q->where(fn ($w) => $w->where('number', 'like', "%{$term}%")->orWhere('customer_name', 'like', "%{$term}%")
+                ->when($term !== '', fn ($q) => $q->where(fn ($w) => $w->where('number', 'like', "%{$term}%")->orWhere('offline_ref', 'like', "%{$term}%")->orWhere('customer_name', 'like', "%{$term}%")
                     ->orWhereHas('customer', fn ($c) => $c->search($term))))
                 ->orderByRaw('issued_at IS NULL desc')->latest('issued_at')->latest('id')->paginate(30)->withQueryString(),
             'type' => $type,

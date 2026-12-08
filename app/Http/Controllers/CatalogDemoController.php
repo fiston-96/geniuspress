@@ -87,6 +87,14 @@ class CatalogDemoController extends Controller
         return $this->within($template, $data, $request->input('locale') === 'en' ? 'en' : 'fr', fn () => $storefront->cart($request));
     }
 
+    /** Favoris et comparaison de la démonstration (même principe). */
+    public function lists(Request $request, StorefrontController $storefront, string $template)
+    {
+        $data = $this->load($template);
+
+        return $this->within($template, $data, $request->input('locale') === 'en' ? 'en' : 'fr', fn () => $storefront->lists($request));
+    }
+
     /** Exécute $callback avec les réglages, les adresses et les produits du modèle, puis remet tout en place. */
     private function within(string $template, array $data, string $locale, \Closure $callback): mixed
     {

@@ -46,7 +46,7 @@ final class Backups
             'name' => basename($f),
             'size' => filesize($f),
             'date' => \Illuminate\Support\Carbon::createFromTimestamp(filemtime($f)),
-            'kind' => preg_match('/-(auto|manuelle|avant-restauration)\.zip$/', $f, $m) ? $m[1] : 'manuelle',
+            'kind' => preg_match('/-(auto|manuelle|avant-restauration|avant-mise-a-jour)\.zip$/', $f, $m) ? $m[1] : 'manuelle',
         ], $files);
         // Même seconde : la copie « avant restauration » est forcément la plus récente.
         usort($list, fn ($a, $b) => [$b['date'], $b['kind'] === 'avant-restauration'] <=> [$a['date'], $a['kind'] === 'avant-restauration']);
@@ -57,7 +57,7 @@ final class Backups
     /** Chemin d'une sauvegarde par son nom (jamais en dehors du dossier des sauvegardes). */
     public function path(string $name): ?string
     {
-        if (! preg_match('/^geniuspress-sauvegarde-[0-9]{8}-[0-9]{6}-(auto|manuelle|avant-restauration)\.zip$/', $name)) {
+        if (! preg_match('/^geniuspress-sauvegarde-[0-9]{8}-[0-9]{6}-(auto|manuelle|avant-restauration|avant-mise-a-jour)\.zip$/', $name)) {
             return null;
         }
         $path = $this->directory().DIRECTORY_SEPARATOR.$name;

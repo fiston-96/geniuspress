@@ -44,6 +44,23 @@ class GoogleLoginTest extends TestCase
         return $this->get(route($callback, $query + ['state' => $params['state'], 'code' => 'code-test']));
     }
 
+    /** Compte ouvert par mot de passe avec l'adresse d'un autre : le vrai propriétaire le reprend avec Google. */
+    public function test_google_takes_over_an_unconfirmed_password_account(): void
+    {
+        $this->fakeGoogle([]);
+        $customer = Customer::create(['name' => 'Amani', 'email' => 'amani@gmail.com', 'password' => 'mot-de-passe-2026', 'status' => 'active']);
+        $this->roundTrip('platform.google.redirect', 'platform.google.callback')->assertSessionHas('status');
+        $customer->refresh();
+        $this->assertNotNull($customer->email_verified_at);
+        $this->assertFalse(\Illuminate\Support\Facades\Hash::check('mot-de-passe-2026', $customer->password));
+
+        // Adresse déjà confirmée : le mot de passe est gardé.
+        Auth::guard('customer')->logout();
+        $customer->forceFill(['google_id' => null, 'password' => 'mot-de-passe-2027'])->save();
+        $this->roundTrip('platform.google.redirect', 'platform.google.callback');
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('mot-de-passe-2027', $customer->refresh()->password));
+    }
+
     public function test_new_customer_signs_up_with_google(): void
     {
         $this->fakeGoogle([]);

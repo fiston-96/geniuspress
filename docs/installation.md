@@ -42,6 +42,8 @@ L'assistant vérifie tout cela à la première étape et indique précisément c
 3. Si possible, choisissez `geniuspress/public` comme dossier racine du domaine. Sinon, envoyez le contenu dans `public_html` : le fichier `.htaccess` fourni redirige tout vers `public/` et bloque l'accès aux fichiers sensibles.
 4. Ouvrez l'adresse du site : l'assistant d'installation démarre.
 
+Les versions suivantes s'installent ensuite en un clic : voir [Mettre à jour GeniusPress](guide/mises-a-jour.md).
+
 Pour fabriquer le paquet vous-même depuis le code source :
 
 ```bash

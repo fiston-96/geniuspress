@@ -43,6 +43,9 @@ final class Storefront
             'style' => in_array($stored['style'] ?? null, self::STYLES, true) ? $stored['style'] : 'shadow',
             'ratio' => in_array($stored['ratio'] ?? null, self::RATIOS, true) ? $stored['ratio'] : '1:1',
             'radius' => max(0, min(40, (int) ($stored['radius'] ?? 14))),
+            // Une boutique déjà réglée garde son apparence : c'est au marchand de les ajouter.
+            'favorites' => (bool) ($stored['favorites'] ?? $stored === []),
+            'compare' => (bool) ($stored['compare'] ?? false),
         ];
     }
 
@@ -64,6 +67,12 @@ final class Storefront
     public static function cartAction(): string
     {
         return DemoShop::active() ? route('catalog.cart', DemoShop::template()) : route('shop.cart');
+    }
+
+    /** Adresse des formulaires des favoris et de la comparaison (même règle). */
+    public static function listAction(): string
+    {
+        return DemoShop::active() ? route('catalog.lists', DemoShop::template()) : route('shop.lists');
     }
 
     /** Magasin d'où partent les livraisons (et dont le stock est affiché). */
@@ -92,6 +101,12 @@ final class Storefront
         $config = self::config();
 
         return $config['delivery'] ? array_values(array_filter($config['delivery_methods'], fn ($m) => trim((string) ($m['name'] ?? '')) !== '')) : [];
+    }
+
+    /** Frais d'une méthode de livraison pour ce panier (Cart::summary), code promo compris. */
+    public static function cartFee(array $method, array $cart): float
+    {
+        return $cart['free_shipping'] ? 0.0 : self::fee($method, $cart['net']);
     }
 
     /** Frais d'une méthode de livraison pour ce montant de panier. */
@@ -163,6 +178,8 @@ final class Storefront
             'style' => in_array($input['style'] ?? null, self::STYLES, true) ? $input['style'] : 'shadow',
             'ratio' => in_array($input['ratio'] ?? null, self::RATIOS, true) ? $input['ratio'] : '1:1',
             'radius' => max(0, min(40, (int) ($input['radius'] ?? 14))),
+            'favorites' => (bool) ($input['favorites'] ?? false),
+            'compare' => (bool) ($input['compare'] ?? false),
         ];
     }
 }

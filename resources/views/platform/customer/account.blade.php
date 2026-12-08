@@ -26,6 +26,18 @@
                 </form>
             </section>
 
+            {{-- Coordonnées portées sur les factures. --}}
+            <section class="rounded-2xl border border-line bg-white p-6">
+                <h2 class="flex items-center gap-2 font-semibold"><x-icon name="receipt" class="h-5 w-5 text-brand-600" />{{ __('Coordonnées de facturation') }}</h2>
+                <form method="POST" action="{{ route('platform.customer.billing') }}" class="mt-4 grid gap-3 sm:grid-cols-6">@csrf @method('PUT')
+                    @foreach ([['name', __('Nom complet'), 3, 'name', 120], ['company', __('Entreprise ou association (facultatif)'), 3, 'organization', 120], ['address', __('Adresse'), 6, 'street-address', 190], ['postal_code', __('Code postal'), 2, 'postal-code', 20], ['city', __('Ville'), 4, 'address-level2', 100]] as [$key, $label, $span, $complete, $max])
+                        <label @class(['block text-sm', 'sm:col-span-2' => $span === 2, 'sm:col-span-3' => $span === 3, 'sm:col-span-4' => $span === 4, 'sm:col-span-6' => $span === 6])><span class="mb-1 block font-medium text-slate-700">{{ $label }}</span>
+                            <input name="{{ $key }}" value="{{ old($key, $customer->{$key}) }}" maxlength="{{ $max }}" autocomplete="{{ $complete }}" @required($key === 'name') class="w-full rounded-lg border border-slate-300 px-3 py-2"></label>
+                    @endforeach
+                    <div class="sm:col-span-6"><button class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500">{{ __('Enregistrer') }}</button></div>
+                </form>
+            </section>
+
             {{-- SMS importants (seulement si la plateforme envoie des SMS). --}}
             @if (\App\Platform\Messaging\Sms::enabled())
                 <section class="rounded-2xl border border-line bg-white p-6">

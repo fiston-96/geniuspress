@@ -3,6 +3,8 @@
 namespace App\Platform\Notifications;
 
 use App\Notifications\Notice;
+use App\Platform\EmailVerification;
+use Illuminate\Notifications\Messages\MailMessage;
 
 /** Bienvenue (compte client créé, par mot de passe ou avec Google). */
 class CustomerWelcome extends Notice
@@ -35,5 +37,21 @@ class CustomerWelcome extends Notice
     public function mail(object $notifiable): bool
     {
         return true;
+    }
+
+    /** Un seul e-mail à l'inscription : le bouton y confirme l'adresse si elle ne l'est pas encore. */
+    public function toMail(object $notifiable): MailMessage
+    {
+        if ($notifiable->email_verified_at) {
+            return parent::toMail($notifiable);
+        }
+        [$title, $params] = $this->title();
+        [$body, $bodyParams] = $this->body();
+
+        return (new MailMessage)->subject(__($title, $params))->greeting(__('Bonjour :name,', ['name' => $notifiable->name]))
+            ->line(__($body, $bodyParams))
+            ->line(__('Confirmez d’abord votre adresse e-mail : un clic suffit.'))
+            ->action(__('Confirmer mon adresse'), EmailVerification::url($notifiable))
+            ->line(__('Ce lien est valable :days jours. Si vous n’avez pas créé de compte, ignorez cet e-mail.', ['days' => EmailVerification::DAYS]));
     }
 }

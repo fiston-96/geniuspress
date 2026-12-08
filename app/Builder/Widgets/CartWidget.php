@@ -4,6 +4,7 @@ namespace App\Builder\Widgets;
 
 use App\Builder\RenderContext;
 use App\Commerce\Online\Cart;
+use App\Commerce\Online\Lists;
 use App\Site\Permalinks;
 
 /** Lien vers le panier avec le nombre d'articles (en-tête du site) ; site.js le tient à jour. */
@@ -21,6 +22,7 @@ class CartWidget extends ShopWidget
         return [
             'label' => 'string:40',
             'show_label' => 'bool',
+            'show_favorites' => 'bool',
             'size' => 'int:14:48',
             'align' => 'enum:left,center,right@r',
             'color' => 'color@h',
@@ -47,7 +49,16 @@ class CartWidget extends ShopWidget
         $label = trim((string) ($s['label'] ?? '')) ?: __('Panier', [], $locale);
         $count = Cart::count();
 
-        return '<a class="gp-shop-cartlink" href="'.e(Permalinks::cart($locale)).'" aria-label="'.e(__('Panier (:count article(s))', ['count' => $count], $locale)).'">'
+        // Cœur à côté du panier, si les favoris sont activés dans « Vente en ligne ».
+        $favorites = '';
+        if (($s['show_favorites'] ?? false) && Lists::enabled(Lists::FAVORITES)) {
+            $saved = count(Lists::ids(Lists::FAVORITES));
+            $favorites = '<a class="gp-shop-cartlink gp-shop-cartlink--favorites" href="'.e(Permalinks::shopList(Lists::FAVORITES, $locale)).'" aria-label="'.e(__('Favoris', [], $locale)).'">'
+                .'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'.Lists::ICONS[Lists::FAVORITES].'</svg>'
+                .'<span class="gp-shop-cartlink__count" data-gp-list-count="favorites" data-count="'.$saved.'">'.$saved.'</span></a>';
+        }
+
+        return $favorites.'<a class="gp-shop-cartlink" href="'.e(Permalinks::cart($locale)).'" aria-label="'.e(__('Panier (:count article(s))', ['count' => $count], $locale)).'">'
             .'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'.self::ICON.'</svg>'
             .'<span class="gp-shop-cartlink__count" data-gp-cart-count data-count="'.$count.'">'.$count.'</span>'
             .(($s['show_label'] ?? false) ? '<span>'.e($label).'</span>' : '').'</a>';

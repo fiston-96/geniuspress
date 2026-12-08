@@ -37,7 +37,12 @@ $slugs = [
     'download' => ['fr' => 'telecharger', 'en' => 'download'],
     'docs' => ['fr' => 'documentation', 'en' => 'documentation'],
     'doc-installation' => ['fr' => 'documentation/installation', 'en' => 'documentation/installation'],
+    'doc-start' => ['fr' => 'documentation/premiers-pas', 'en' => 'documentation/getting-started'],
+    'doc-pages' => ['fr' => 'documentation/creer-ses-pages', 'en' => 'documentation/building-pages'],
+    'doc-shop' => ['fr' => 'documentation/boutique', 'en' => 'documentation/shop'],
+    'doc-online' => ['fr' => 'documentation/vente-en-ligne', 'en' => 'documentation/selling-online'],
     'doc-backup' => ['fr' => 'documentation/sauvegarde', 'en' => 'documentation/backup'],
+    'doc-updates' => ['fr' => 'documentation/mises-a-jour', 'en' => 'documentation/updates'],
     'doc-plugins' => ['fr' => 'documentation/plugins', 'en' => 'documentation/plugins'],
     'doc-brand' => ['fr' => 'documentation/marque', 'en' => 'documentation/brand'],
     'roadmap' => ['fr' => 'feuille-de-route', 'en' => 'roadmap'],
@@ -48,13 +53,23 @@ $slugs = [
 $docFiles = [
     'fr' => [
         'doc-installation' => 'docs/installation.md',
+        'doc-start' => 'docs/guide/premiers-pas.md',
+        'doc-pages' => 'docs/guide/creer-ses-pages.md',
+        'doc-shop' => 'docs/guide/boutique.md',
+        'doc-online' => 'docs/guide/vente-en-ligne.md',
         'doc-backup' => 'docs/guide/sauvegarde.md',
+        'doc-updates' => 'docs/guide/mises-a-jour.md',
         'doc-plugins' => 'docs/developpeurs/plugins.md',
         'doc-brand' => 'docs/marque.md',
     ],
     'en' => [
         'doc-installation' => 'docs/en/installation.md',
+        'doc-start' => 'docs/en/guide/getting-started.md',
+        'doc-pages' => 'docs/en/guide/building-pages.md',
+        'doc-shop' => 'docs/en/guide/shop.md',
+        'doc-online' => 'docs/en/guide/selling-online.md',
         'doc-backup' => 'docs/en/guide/backup.md',
+        'doc-updates' => 'docs/en/guide/updates.md',
         'doc-plugins' => 'docs/en/developers/plugins.md',
         'doc-brand' => 'docs/en/brand.md',
     ],
@@ -91,7 +106,12 @@ $build = function (string $lang) use ($repo, $base, $slugs, $docFiles, $primaire
     $docTitles = [
         'docs' => $t('Vue d’ensemble', 'Overview'),
         'doc-installation' => $t('Installer GeniusPress', 'Installing GeniusPress'),
+        'doc-start' => $t('Premiers pas', 'Getting started'),
+        'doc-pages' => $t('Créer ses pages', 'Building your pages'),
+        'doc-shop' => $t('Gérer sa boutique', 'Running your shop'),
+        'doc-online' => $t('Vendre en ligne', 'Selling online'),
         'doc-backup' => $t('Sauvegarde, export et import', 'Backup, export and import'),
+        'doc-updates' => $t('Mettre à jour', 'Updating'),
         'doc-plugins' => $t('Créer un plugin', 'Creating a plugin'),
         'doc-brand' => $t('Marque et logo', 'Brand and logo'),
     ];
@@ -139,6 +159,26 @@ $build = function (string $lang) use ($repo, $base, $slugs, $docFiles, $primaire
         'doc-installation' => $t(
             'Installer GeniusPress chez un hébergeur, sur un VPS, avec Docker ou en local hors ligne : prérequis, assistant, ligne de commande.',
             'Install GeniusPress on shared hosting, a VPS, with Docker or offline on your own computer: requirements, setup wizard, command line.'
+        ),
+        'doc-start' => $t(
+            'De l’installation à la mise en ligne : modèle, identité du site, utilisateurs, vérifications avant d’ouvrir.',
+            'From installation to going live: template, site identity, users, checks before opening.'
+        ),
+        'doc-pages' => $t(
+            'Le builder de GeniusPress : sections, réglages par appareil, brouillons, langues, formulaires et assistant IA.',
+            'The GeniusPress builder: sections, per-device settings, drafts, languages, forms and AI assistant.'
+        ),
+        'doc-shop' => $t(
+            'Caisse, vente sans connexion, factures, clients, stock de plusieurs magasins, achats, comptes et rapports.',
+            'Till, offline selling, invoices, customers, stock across several stores, purchases, accounts and reports.'
+        ),
+        'doc-online' => $t(
+            'Ouvrir une boutique en ligne : paiement, livraison, favoris, codes promo et suivi des commandes.',
+            'Open an online shop: payment, delivery, favorites, promo codes and order tracking.'
+        ),
+        'doc-updates' => $t(
+            'Mettre à jour GeniusPress en un clic, avec sauvegarde et retour automatique à l’ancienne version en cas d’échec.',
+            'Update GeniusPress in one click, with a backup and an automatic return to the previous version if it fails.'
         ),
         'doc-backup' => $t(
             'Exporter tout votre site dans un fichier, le restaurer ou le déplacer vers une autre installation de GeniusPress.',
@@ -242,14 +282,14 @@ $build = function (string $lang) use ($repo, $base, $slugs, $docFiles, $primaire
     // ─── Documentation ───────────────────────────────────────────────────
     $pages[] = $docPage('docs', $t(
         '<p>Bienvenue dans la documentation de GeniusPress. Elle est écrite en français, puis traduite, et vit dans le dépôt à côté du code : chaque amélioration est relue comme du code.</p>'
-        .'<h2>Utiliser GeniusPress</h2><ul><li><a href="'.$u('doc-installation').'">Installer GeniusPress</a> : hébergement mutualisé, VPS, Docker, local hors ligne.</li><li><a href="'.$u('doc-backup').'">Sauvegarde, export et import</a> : vos données vous appartiennent.</li></ul>'
+        .'<h2>Utiliser GeniusPress</h2><ul><li><a href="'.$u('doc-installation').'">Installer GeniusPress</a> : hébergement mutualisé, VPS, Docker, local hors ligne.</li><li><a href="'.$u('doc-start').'">Premiers pas</a> : de l’installation à la mise en ligne.</li><li><a href="'.$u('doc-pages').'">Créer ses pages</a> : builder, langues, formulaires, assistant IA.</li><li><a href="'.$u('doc-shop').'">Gérer sa boutique</a> : caisse, factures, stock, comptes.</li><li><a href="'.$u('doc-online').'">Vendre en ligne</a> : paiement, livraison, codes promo.</li><li><a href="'.$u('doc-backup').'">Sauvegarde, export et import</a> : vos données vous appartiennent.</li><li><a href="'.$u('doc-updates').'">Mettre à jour</a> : en un clic, sans rien perdre.</li></ul>'
         .'<h2>Développer</h2><ul><li><a href="'.$u('doc-plugins').'">Créer un plugin</a> : widgets, hooks, routes, traductions.</li><li><a href="'.$repo.'">Code source et tickets sur GitHub</a>.</li></ul>'
         .'<h2>Le projet</h2><ul><li><a href="'.$u('doc-brand').'">Marque et logo</a>.</li><li><a href="'.$u('roadmap').'">Feuille de route</a>.</li><li><a href="'.$u('contribute').'">Contribuer</a>.</li></ul>',
         '<p>Welcome to the GeniusPress documentation. It is written in French, then translated, and lives in the repository next to the code: every improvement is reviewed like code.</p>'
-        .'<h2>Using GeniusPress</h2><ul><li><a href="'.$u('doc-installation').'">Installing GeniusPress</a>: shared hosting, VPS, Docker, offline on your own computer.</li><li><a href="'.$u('doc-backup').'">Backup, export and import</a>: your data belongs to you.</li></ul>'
+        .'<h2>Using GeniusPress</h2><ul><li><a href="'.$u('doc-installation').'">Installing GeniusPress</a>: shared hosting, VPS, Docker, offline on your own computer.</li><li><a href="'.$u('doc-start').'">Getting started</a>: from installation to going live.</li><li><a href="'.$u('doc-pages').'">Building your pages</a>: builder, languages, forms, AI assistant.</li><li><a href="'.$u('doc-shop').'">Running your shop</a>: till, invoices, stock, accounts.</li><li><a href="'.$u('doc-online').'">Selling online</a>: payment, delivery, promo codes.</li><li><a href="'.$u('doc-backup').'">Backup, export and import</a>: your data belongs to you.</li><li><a href="'.$u('doc-updates').'">Updating</a>: in one click, without losing anything.</li></ul>'
         .'<h2>Developing</h2><ul><li><a href="'.$u('doc-plugins').'">Creating a plugin</a>: widgets, hooks, routes, translations.</li><li><a href="'.$repo.'">Source code and issues on GitHub</a>.</li></ul>'
         .'<h2>The project</h2><ul><li><a href="'.$u('doc-brand').'">Brand and logo</a>.</li><li><a href="'.$u('roadmap').'">Roadmap</a>.</li><li><a href="'.$u('contribute').'">Contribute</a>.</li></ul>'
-    ), $t('Documentation de GeniusPress : installation, sauvegarde, plugins, marque.', 'GeniusPress documentation: installation, backup, plugins, brand.'));
+    ), $t('Documentation de GeniusPress : installation, pages, boutique, sauvegarde, mises à jour, plugins.', 'GeniusPress documentation: installation, pages, shop, backup, updates, plugins.'));
 
     array_push($pages, ...$docPages);
 
@@ -270,19 +310,19 @@ $build = function (string $lang) use ($repo, $base, $slugs, $docFiles, $primaire
                     .'<h2>Phase 1 · fondations open source · presque terminée</h2><ul><li>Système de plugins et registre de widgets.</li><li>Interface traduite (français, anglais).</li><li>Installateur depuis zéro, paquet zip, Docker.</li><li>Export et import de site.</li><li>Tests automatiques à chaque proposition sur GitHub : à venir.</li></ul>'
                     .'<h2>Phase 2 · éditeur avancé et modèles · terminée</h2><ul><li>Conteneurs imbriqués, réglages par appareil et au survol.</li><li>'.count(\App\Providers\AppServiceProvider::CORE_WIDGETS).' widgets, dont le formulaire de contact, les graphiques, les carrousels et les titres animés.</li><li>'.count(require __DIR__.'/../templates/catalog.php').' modèles dans '.count(array_unique(array_column(require __DIR__.'/../templates/catalog.php', 'sector'))).' secteurs, dont les médias, avec démonstrations.</li><li>Page Modèles, assistant IA et nouvelle vitrine.</li></ul>'
                     .'<h2>Phase 3 · articles et constructeur de thème · terminée</h2><ul><li>Articles, catégories, étiquettes, flux RSS et recherche.</li><li>Gabarits d’en-tête, de pied de page, d’article et d’archive, avec conditions d’affichage.</li><li>Widgets dynamiques, en-tête collant et méga-menu.</li></ul>'
-                    .'<h2>Phase 4 · boutique et gestion commerciale · en grande partie fait</h2><ul><li>Boutique en ligne : produits à variantes, panier, livraison et retrait, commandes (fait).</li><li>Paiements par carte, Mobile Money et à la livraison (fait).</li><li>Caisse, factures, devis, clients, fournisseurs et stock de plusieurs magasins (fait).</li><li>Comptes (caisse, banque, Mobile Money), dépenses, résultat et rapports, commissions des vendeurs (fait).</li><li>'.count(array_filter(require __DIR__.'/../templates/catalog.php', fn ($m) => $m['sector'] === 'boutique')).' modèles de boutiques, avec leurs produits (fait).</li><li>Programme de fidélité ; caisse hors ligne ; liste de souhaits et comparaison de produits : à venir.</li></ul>'
+                    .'<h2>Phase 4 · boutique et gestion commerciale · terminée</h2><ul><li>Boutique en ligne : produits à variantes, panier, livraison et retrait, commandes (fait).</li><li>Paiements par carte, Mobile Money et à la livraison (fait).</li><li>Caisse, factures, devis, clients, fournisseurs et stock de plusieurs magasins (fait).</li><li>Comptes (caisse, banque, Mobile Money), dépenses, résultat et rapports, commissions des vendeurs (fait).</li><li>'.count(array_filter(require __DIR__.'/../templates/catalog.php', fn ($m) => $m['sector'] === 'boutique')).' modèles de boutiques, avec leurs produits (fait).</li><li>Fidélité avec carte à QR code, caisse hors ligne, favoris, comparaison de produits et codes promo (fait).</li></ul>'
                     .'<h2>Phase 5 · éditeur enrichi · terminée</h2><ul><li>Animations d’apparition, effets au survol et au défilement, parallaxe, transitions entre les pages.</li><li>Fenêtres surgissantes, CSS personnalisé et blocs réutilisables.</li></ul>'
                     .'<h2>Phase 6 · modèles nouvelle génération · terminée</h2><ul><li>Blog et gabarits du thème dans chaque modèle.</li><li>'.count(require __DIR__.'/../templates/catalog.php').' modèles, dont des boutiques en ligne.</li></ul>'
-                    .'<h2>Phase 7 · hébergement et plateforme · en cours</h2><ul><li>Site et démonstrations en ligne sur un serveur, en HTTPS (fait).</li><li>Essai hébergé, offres, noms de domaine et crédits IA : en cours.</li><li>Sauvegardes automatiques et mises à jour en un clic.</li></ul>'
+                    .'<h2>Phase 7 · hébergement et plateforme · en cours</h2><ul><li>Site et démonstrations en ligne sur un serveur, en HTTPS (fait).</li><li>Essai hébergé, offres, noms de domaine et crédits IA : en cours.</li><li>Sauvegardes automatiques et mises à jour en un clic (fait).</li></ul>'
                     .'<h2>Phase 8 · lancement de la version 1.0 · juin 2027</h2><p>Documentation complète en français et en anglais, lancement public.</p>',
                     '<h2>First version · done</h2><p>Visual editor, AI assistant, admin, media library, multilingual site.</p>'
                     .'<h2>Phase 1 · open source foundations · almost done</h2><ul><li>Plugin system and widget registry.</li><li>Translated interface (French, English).</li><li>Installer from scratch, zip package, Docker.</li><li>Site export and import.</li><li>Automated tests on every GitHub contribution: coming.</li></ul>'
                     .'<h2>Phase 2 · advanced editor and templates · done</h2><ul><li>Nested containers, per-device and hover settings.</li><li>'.count(\App\Providers\AppServiceProvider::CORE_WIDGETS).' widgets, including the contact form, charts, carousels and animated headings.</li><li>'.count(require __DIR__.'/../templates/catalog.php').' templates in '.count(array_unique(array_column(require __DIR__.'/../templates/catalog.php', 'sector'))).' sectors, including media, with demos.</li><li>Templates page, AI assistant and new showcase.</li></ul>'
                     .'<h2>Phase 3 · posts and theme builder · done</h2><ul><li>Posts, categories, tags, RSS feed and search.</li><li>Header, footer, single post and archive templates, with display conditions.</li><li>Dynamic widgets, sticky header and mega menu.</li></ul>'
-                    .'<h2>Phase 4 · store and business management · largely done</h2><ul><li>Online store: products with variants, cart, delivery and pickup, orders (done).</li><li>Payments by card, Mobile Money and cash on delivery (done).</li><li>Point of sale, invoices, quotes, customers, suppliers and stock across several shops (done).</li><li>Accounts (cash, bank, Mobile Money), expenses, profit and reports, sales commissions (done).</li><li>'.count(array_filter(require __DIR__.'/../templates/catalog.php', fn ($m) => $m['sector'] === 'boutique')).' store templates, complete with products (done).</li><li>Loyalty program; offline point of sale; wishlist and product comparison: coming.</li></ul>'
+                    .'<h2>Phase 4 · store and business management · done</h2><ul><li>Online store: products with variants, cart, delivery and pickup, orders (done).</li><li>Payments by card, Mobile Money and cash on delivery (done).</li><li>Point of sale, invoices, quotes, customers, suppliers and stock across several shops (done).</li><li>Accounts (cash, bank, Mobile Money), expenses, profit and reports, sales commissions (done).</li><li>'.count(array_filter(require __DIR__.'/../templates/catalog.php', fn ($m) => $m['sector'] === 'boutique')).' store templates, complete with products (done).</li><li>Loyalty with a QR code card, offline point of sale, favorites, product comparison and promo codes (done).</li></ul>'
                     .'<h2>Phase 5 · richer editor · done</h2><ul><li>Entrance animations, hover and scroll effects, parallax, page transitions.</li><li>Popups, custom CSS and reusable blocks.</li></ul>'
                     .'<h2>Phase 6 · next-generation templates · done</h2><ul><li>Blog and theme templates in every template.</li><li>'.count(require __DIR__.'/../templates/catalog.php').' templates, including online stores.</li></ul>'
-                    .'<h2>Phase 7 · hosting and platform · in progress</h2><ul><li>Website and demos online on a server, over HTTPS (done).</li><li>Hosted trial, plans, domain names and AI credits: in progress.</li><li>Automatic backups and one-click updates.</li></ul>'
+                    .'<h2>Phase 7 · hosting and platform · in progress</h2><ul><li>Website and demos online on a server, over HTTPS (done).</li><li>Hosted trial, plans, domain names and AI credits: in progress.</li><li>Automatic backups and one-click updates (done).</li></ul>'
                     .'<h2>Phase 8 · version 1.0 launch · June 2027</h2><p>Full documentation in French and English, public launch.</p>'
                 ), ['font_size' => 17]),
             ], ['padding_top' => 64, 'padding_bottom' => 88, 'max_width' => 860]),

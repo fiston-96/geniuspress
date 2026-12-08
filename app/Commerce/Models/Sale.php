@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * Document de vente : ticket de caisse, facture, devis ou avoir. Brouillon modifiable ;
  * validé, il reçoit son numéro et n'est plus modifié (on fait un avoir).
  */
-#[Fillable(['uuid', 'type', 'status', 'number', 'customer_id', 'customer_name', 'location_id', 'register_session_id', 'parent_id', 'user_id', 'issued_at', 'due_at', 'prices_include_tax', 'subtotal', 'discount_total', 'tax_total', 'total', 'paid_total', 'credited_total', 'cost_total', 'restocked', 'note'])]
+#[Fillable(['uuid', 'type', 'status', 'number', 'offline_ref', 'customer_id', 'customer_name', 'location_id', 'register_session_id', 'parent_id', 'user_id', 'issued_at', 'due_at', 'prices_include_tax', 'subtotal', 'discount_total', 'tax_total', 'total', 'paid_total', 'credited_total', 'cost_total', 'restocked', 'note'])]
 class Sale extends Model
 {
     public const TICKET = 'ticket';

@@ -49,6 +49,29 @@
         </div>
         <div class="gp-shop-summary">
             <p class="gp-shop-summary__row"><span>{{ __('Sous-total', [], $locale) }}</span><strong>{{ \App\Commerce\Money::format($cart['subtotal']) }}</strong></p>
+            @php($coupon = $cart['coupon'])
+            @if ($coupon['code'])
+                <form class="gp-shop-summary__row" method="post" action="{{ route('shop.coupon') }}">
+                    @csrf
+                    <input type="hidden" name="locale" value="{{ $locale }}">
+                    <span>{{ __('Code promo :code', ['code' => $coupon['code']], $locale) }}
+                        @php($remove = __('Retirer le code promo', [], $locale))
+                        <button type="submit" class="gp-shop-remove" title="{{ $remove }}" aria-label="{{ $remove }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+                    </span>
+                    @if (! $coupon['problem'])<strong>{{ $cart['free_shipping'] ? __('Livraison offerte', [], $locale) : '−'.\App\Commerce\Money::format($cart['discount']) }}</strong>@endif
+                </form>
+            @elseif (\App\Commerce\Online\Coupons::offered())
+                <form class="gp-shop-coupon" method="post" action="{{ route('shop.coupon') }}">
+                    @csrf
+                    <input type="hidden" name="locale" value="{{ $locale }}">
+                    <label><span class="gp-sr-only">{{ __('Code promo', [], $locale) }}</span><input type="text" name="code" value="{{ old('code') }}" maxlength="30" required autocomplete="off" autocapitalize="characters" placeholder="{{ __('Code promo', [], $locale) }}"></label>
+                    <button type="submit" class="gp-btn gp-btn-sm">{{ __('Appliquer', [], $locale) }}</button>
+                </form>
+            @endif
+            @if ($coupon['problem'])<p class="gp-shop-note" role="status">{{ $coupon['problem'] }}</p>@endif
+            @if ($cart['discount'] > 0)
+                <p class="gp-shop-summary__row gp-shop-summary__total"><span>{{ __('Total hors livraison', [], $locale) }}</span><strong>{{ \App\Commerce\Money::format($cart['net']) }}</strong></p>
+            @endif
             @if ($cart['tax'] > 0)
                 <p class="gp-shop-note">{{ $cart['inclusive'] ? __('Dont taxes : :amount', ['amount' => \App\Commerce\Money::format($cart['tax'])], $locale) : __('Taxes ajoutées : :amount', ['amount' => \App\Commerce\Money::format($cart['tax'])], $locale) }}</p>
             @endif

@@ -4,6 +4,23 @@ return [
     // Version du cœur, comparée à « requires.geniuspress » dans plugin.json.
     'version' => '0.1.0',
 
+    // Mises à jour en un clic des sites installés depuis le paquet zip (App\Updates\Updates).
+    'updates' => [
+        'enabled' => (bool) env('GP_UPDATES', true),
+        'url' => env('GP_UPDATES_URL', 'https://geniuspress.site/telecharger'),
+        // Clé publique des versions signées (« geniuspress:release-key ») ; sans elle, rien n'est proposé.
+        'public_key' => resource_path('release/public-key.txt'),
+        // Après l'échange des fichiers, le site vérifie lui-même que la nouvelle version démarre (/up).
+        'health' => true,
+        // Dossier des paquets publiés par cette installation (geniuspress.site).
+        'releases' => base_path('dist'),
+        // Emplacements remplacés par les tests : racine du site, dossier de travail, page d'attente, fichiers compilés.
+        'root' => null,
+        'work' => null,
+        'guard' => null,
+        'compiled' => null,
+    ],
+
     // Langues disponibles pour l'interface d'administration et le builder.
     // Pour en ajouter une : créer lang/{code}.json et lang/{code}/*.php.
     'ui_locales' => [

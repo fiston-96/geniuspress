@@ -11,6 +11,7 @@ use App\Commerce\Models\ShopLog;
 use App\Commerce\Models\Stock as StockRow;
 use App\Commerce\Models\StockMovement;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -43,12 +44,13 @@ final class Sales
     /**
      * Lignes saisies → lignes calculées. Prix du catalogue (conditionnement compris) sauf pour un
      * gérant ; remise plafonnée sans droit de gérant ; une remise globale est répartie sur les
-     * lignes au prorata (les taxes restent justes).
+     * lignes au prorata (les taxes restent justes). $offline : vente déjà faite sans connexion,
+     * le prix encaissé est gardé et tout écart avec le tarif actuel est journalisé.
      *
      * @param  array<int, array<string, mixed>>  $rows
      * @return array<int, array<string, mixed>>
      */
-    public static function buildLines(array $rows, bool $inclusive, User $user, float $globalDiscount = 0, ?Sale $sale = null): array
+    public static function buildLines(array $rows, bool $inclusive, User $user, float $globalDiscount = 0, ?Sale $sale = null, bool $offline = false): array
     {
         $manager = $user->can('shop.manage');
         // Tarif du client (option « tarifs ») : prix par quantité ou remise sur le catalogue.
@@ -71,8 +73,8 @@ final class Sales
             $price = $catalog;
             // Un prix envoyé égal au prix de base du catalogue n'est pas une modification : le tarif s'applique.
             $base = $product ? Pricing::catalog($product, $packaging) : null;
-            if (isset($row['unit_price']) && is_numeric($row['unit_price']) && ($manager || ! $product)
-                && ! ($product && abs((float) $row['unit_price'] - $base) < 0.005)) {
+            if (isset($row['unit_price']) && is_numeric($row['unit_price']) && ($offline || (($manager || ! $product)
+                && ! ($product && abs((float) $row['unit_price'] - $base) < 0.005)))) {
                 $price = Money::round(max(0, (float) $row['unit_price']));
                 if ($product && abs($price - $catalog) >= 0.005 && $sale) {
                     ShopLog::record('sale.price_changed', $sale, ['product' => $product->name, 'catalog' => $catalog, 'price' => $price]);
@@ -168,11 +170,12 @@ final class Sales
 
     /**
      * Valide un brouillon : numéro, date, échéance, sortie de stock (ticket, facture), contrôle du
-     * plafond de crédit. $paidNow : montant réglé tout de suite (caisse).
+     * plafond de crédit. $paidNow : montant réglé tout de suite (caisse). $soldAt : vente faite hors
+     * ligne à cette heure ; la marchandise est déjà partie, un stock insuffisant est journalisé.
      */
-    public static function validate(Sale $sale, ?User $user, bool $forceCredit = false, float $paidNow = 0): Sale
+    public static function validate(Sale $sale, ?User $user, bool $forceCredit = false, float $paidNow = 0, ?CarbonInterface $soldAt = null): Sale
     {
-        return DB::transaction(function () use ($sale, $user, $forceCredit, $paidNow) {
+        return DB::transaction(function () use ($sale, $user, $forceCredit, $paidNow, $soldAt) {
             $sale = Sale::query()->lockForUpdate()->findOrFail($sale->id);
             if (! $sale->isDraft()) {
                 throw new SaleException(__('Ce document est déjà validé.'));
@@ -189,12 +192,12 @@ final class Sales
             $sale->forceFill([
                 'status' => Sale::VALIDATED,
                 'number' => Sequence::next($sale->type),
-                'issued_at' => now(),
+                'issued_at' => $soldAt ?? now(),
                 'customer_name' => $customer?->name,
-                'due_at' => $sale->due_at ?? ($sale->type === Sale::INVOICE ? now()->addDays(Commerce::dueDays()) : now()),
+                'due_at' => $sale->due_at ?? ($sale->type === Sale::INVOICE ? ($soldAt ?? now())->copy()->addDays(Commerce::dueDays()) : ($soldAt ?? now())),
             ])->save();
             if ($selling) {
-                self::takeStock($sale, $lines);
+                self::takeStock($sale, $lines, $soldAt !== null);
                 Loyalty::earn($sale);
             }
 
@@ -261,7 +264,7 @@ final class Sales
     }
 
     /** Sortie de stock d'une vente validée, en unités de base, après contrôle des quantités. */
-    private static function takeStock(Sale $sale, $lines): void
+    private static function takeStock(Sale $sale, $lines, bool $offline = false): void
     {
         $needs = [];
         foreach ($lines as $line) {
@@ -274,6 +277,11 @@ final class Sales
                 $available = (float) (StockRow::query()->where(['product_id' => $productId, 'location_id' => $sale->location_id])->lockForUpdate()->value('quantity') ?? 0);
                 if ($available + 0.0005 < $qty) {
                     $name = $lines->firstWhere('product_id', $productId)->product->name;
+                    if ($offline) {
+                        ShopLog::record('sale.offline_stock', $sale, ['product' => $name, 'available' => $available, 'sold' => $qty]);
+
+                        continue;
+                    }
                     throw new StockException(__('Stock insuffisant pour « :product » : :available disponible(s).', ['product' => $name, 'available' => Money::quantity($available)]));
                 }
             }
@@ -289,6 +297,8 @@ final class Sales
     /**
      * Vente en caisse, en une fois : ticket (ou facture) validé et règlements. Idempotente :
      * le même identifiant (uuid, créé par l'appareil) renvoie la vente déjà enregistrée.
+     * $data['offline'] : vente faite sans connexion (App\Commerce\OfflineSales), avec son heure, son
+     * ticket provisoire, son vendeur, son taux et le total encaissé.
      *
      * @return array{sale: Sale, change: float, created: bool}
      */
@@ -301,20 +311,24 @@ final class Sales
             throw new SaleException(__('Cette session de caisse est clôturée.'));
         }
 
-        return DB::transaction(function () use ($data, $user, $session) {
+        $offline = $data['offline'] ?? null;
+
+        return DB::transaction(function () use ($data, $user, $session, $offline) {
+            $soldAt = $offline['sold_at'] ?? null;
             $sale = new Sale;
             $sale->forceFill([
                 'uuid' => $data['uuid'], 'type' => ! empty($data['invoice']) ? Sale::INVOICE : Sale::TICKET, 'status' => Sale::DRAFT,
                 'customer_id' => $data['customer_id'] ?? null, 'location_id' => $session->register->location_id,
-                'register_session_id' => $session->id, 'user_id' => $user->id, 'note' => $data['note'] ?? null,
+                'register_session_id' => $session->id, 'user_id' => $offline['seller_id'] ?? $user->id, 'note' => $data['note'] ?? null,
+                'offline_ref' => $offline['ref'] ?? null,
                 'prices_include_tax' => Commerce::pricesIncludeTax(),
             ])->save();
-            $lines = self::buildLines($data['lines'] ?? [], $sale->prices_include_tax, $user, (float) ($data['discount'] ?? 0), $sale);
+            $lines = self::buildLines($data['lines'] ?? [], $sale->prices_include_tax, $user, (float) ($data['discount'] ?? 0), $sale, $offline !== null);
             if ($lines === []) {
                 throw new SaleException(__('Ajoutez au moins une ligne avant de valider.'));
             }
             // Points du client utilisés en remise (option « fidélité »), hors plafond de remise du vendeur.
-            $points = Loyalty::reserve($sale->customer_id, (int) ($data['points'] ?? 0));
+            $points = $offline ? 0 : Loyalty::reserve($sale->customer_id, (int) ($data['points'] ?? 0));
             $points = $points > 0 ? Loyalty::apply($lines, $points, $sale->prices_include_tax) : 0;
             self::fill($sale, $lines);
             Loyalty::spend($sale, $points, array_sum(array_column($lines, 'points_discount')));
@@ -323,7 +337,7 @@ final class Sales
             // Règlements : la monnaie rendue sort de l'espèce reçue. Double devise : un règlement
             // peut être reçu dans la seconde devise (converti au taux du jour), la monnaie rendue dans l'une ou l'autre.
             $second = $session->foreign_currency && $session->foreign_currency === Commerce::secondCurrency() ? $session->foreign_currency : null;
-            $rate = Commerce::exchangeRate();
+            $rate = $offline['rate'] ?? Commerce::exchangeRate();
             $payments = collect($data['payments'] ?? [])->filter(fn ($p) => (float) ($p['amount'] ?? 0) > 0 && in_array($p['method'] ?? '', \App\Commerce\Models\Payment::METHODS, true))
                 ->map(function ($p) use ($second, $rate) {
                     $foreign = $second && ($p['currency'] ?? null) === $second ? Money::round((float) $p['amount'], $second) : null;
@@ -339,7 +353,7 @@ final class Sales
                 throw new SaleException(__('Le montant reçu dépasse le total : seule une partie en espèces peut être rendue.'));
             }
             $paid = Money::round(min($tendered, $total));
-            self::validate($sale, $user, (bool) ($data['force_credit'] ?? false), $paid);
+            self::validate($sale, $user, (bool) ($data['force_credit'] ?? false), $paid, $soldAt);
             $sale->refresh();
             $toReturn = $change;
             $toReturnOut = $changeOut;
@@ -364,17 +378,23 @@ final class Sales
                     $extra += ['cash_main' => Money::round($cashMain), 'cash_foreign' => Money::round($cashForeign, $second)];
                 }
                 if ($amount > 0) {
-                    Payments::forSale($sale, $amount, $p['method'], $user, $session, $p['reference'] ?? null, null, null, $extra);
+                    Payments::forSale($sale, $amount, $p['method'], $user, $session, $p['reference'] ?? null, null, $soldAt, $extra);
                     $sale->refresh();
                 } elseif (abs($extra['cash_main'] ?? 0) > 0.004 || abs($extra['cash_foreign'] ?? 0) > 0.004) {
                     // Espèces reçues puis entièrement rendues dans l'autre devise : rien d'imputé, mais le tiroir a bougé.
                     $moved = \App\Commerce\Models\Payment::create(['direction' => 'in', 'method' => 'cash', 'amount' => 0, 'sale_id' => $sale->id, 'customer_id' => $sale->customer_id,
-                        'register_session_id' => $session->id, 'user_id' => $user->id, 'paid_at' => now()] + $extra);
+                        'register_session_id' => $session->id, 'user_id' => $user->id, 'paid_at' => $soldAt ?? now()] + $extra);
                     Accounts::post($moved);
                 }
             }
             if ($sale->customer_id) {
                 Payments::allocate($sale->customer);
+            }
+            if ($offline) {
+                ShopLog::record('sale.offline', $sale, ['ref' => $offline['ref']]);
+                if (isset($offline['total']) && abs($offline['total'] - $total) >= 0.005) {
+                    ShopLog::record('sale.offline_total', $sale, ['charged' => $offline['total'], 'total' => $total]);
+                }
             }
 
             return ['sale' => $sale->refresh(), 'change' => $change, 'change_out' => $changeOut, 'change_currency' => $changeForeign ? $second : Commerce::currency(), 'created' => true];

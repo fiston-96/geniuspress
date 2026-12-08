@@ -1,6 +1,21 @@
 # Backing up, exporting and importing a site
 
-Your data belongs to you. At any time, GeniusPress can gather your whole site into **a single zip file**, so you can back it up or move it to another installation: another host, a VPS, an offline computer...
+Your data belongs to you. GeniusPress offers two tools, under **System → Backup** (administrators only):
+
+| | Full backup | Export |
+|---|---|---|
+| Used to | Put **this** site back into a saved state | Move the content to **another** installation |
+| Contains | The whole database (accounts, store and settings included) and every uploaded file | Pages, posts, media, theme and public settings |
+
+## Full backups
+
+- **Back up now** creates a backup, kept on the server and never public. Download one from time to time: a copy on the same server does not protect you from that server failing.
+- **Automatic backup**: every day or every week, keeping as many recent ones as you choose. It works without cron, thanks to visits to the site; a site with very few visits should use the secret address shown under *Scheduled tasks*.
+- **Restore** puts the whole site back into the chosen state. The current state is backed up first, then you need to sign in again.
+
+A full backup contains personal data and private settings: store the file somewhere safe. Provider keys in it are encrypted with the `APP_KEY` from the `.env` file; on another server, reuse that key or enter them again.
+
+On the command line: `php artisan geniuspress:backup`.
 
 ## What the export contains
 
@@ -46,7 +61,7 @@ php artisan geniuspress:import site.zip --replace   # restore a backup
 php artisan geniuspress:import site.zip --no-settings
 ```
 
-For an automatic nightly backup, add the export command to your server's scheduler (cron).
+For an automatic nightly export, add this command to your server's scheduler (cron).
 
 ## Security
 

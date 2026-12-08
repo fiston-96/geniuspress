@@ -41,6 +41,8 @@ COPY --from=assets --chown=www-data:www-data /app/public/build /var/www/html/pub
 
 # Le .env est rangé dans le volume « storage » pour survivre aux mises à jour de l'image.
 ENV GP_ENV_DIR=/var/www/html/storage
+# Avec Docker, on met à jour l'image, pas les fichiers du conteneur.
+ENV GP_UPDATES=false
 
 RUN chmod +x /usr/local/bin/geniuspress-entrypoint \
     && rm -rf tests .git node_modules \

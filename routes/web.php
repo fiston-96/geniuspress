@@ -211,6 +211,12 @@ Route::prefix('admin')->name('admin.')->middleware('auth')->group(function () {
         Route::delete('/sauvegardes/{name}', [\App\Http\Controllers\Admin\BackupController::class, 'destroy'])->where('name', '[a-z0-9-]+\.zip')->name('backups.destroy');
         Route::post('/transfer/import', [TransferController::class, 'import'])->name('transfer.import');
 
+        // Mises à jour de GeniusPress (sites installés depuis le paquet zip).
+        Route::get('/mises-a-jour', [\App\Http\Controllers\Admin\UpdateController::class, 'index'])->name('updates.index');
+        Route::post('/mises-a-jour/verifier', [\App\Http\Controllers\Admin\UpdateController::class, 'check'])->middleware('throttle:10,1')->name('updates.check');
+        Route::post('/mises-a-jour/menage', [\App\Http\Controllers\Admin\UpdateController::class, 'clean'])->middleware('throttle:10,1')->name('updates.clean');
+        Route::post('/mises-a-jour/{step}', [\App\Http\Controllers\Admin\UpdateController::class, 'step'])->whereIn('step', \App\Updates\Updates::STEPS)->middleware('throttle:30,1')->name('updates.step');
+
         Route::get('/plugins', [PluginController::class, 'index'])->name('plugins.index');
         Route::post('/plugins/{slug}/activate', [PluginController::class, 'activate'])->name('plugins.activate');
         Route::post('/plugins/{slug}/deactivate', [PluginController::class, 'deactivate'])->name('plugins.deactivate');
@@ -227,6 +233,9 @@ Route::get('/cron/{token}', function (string $token) {
 
 // Paquet prêt à l'emploi de GeniusPress (dernière version), lien de la page « Télécharger ».
 Route::get('/telecharger/geniuspress.zip', \App\Http\Controllers\PackageDownloadController::class)->middleware('throttle:20,1')->name('package.download');
+// Mises à jour en un clic : fiche signée de la dernière version, et son paquet.
+Route::get('/telecharger/version.json', [\App\Http\Controllers\PackageDownloadController::class, 'release'])->middleware('throttle:60,1')->name('package.release');
+Route::get('/telecharger/geniuspress-{version}.zip', [\App\Http\Controllers\PackageDownloadController::class, 'version'])->where('version', '\d+\.\d+\.\d+')->middleware('throttle:20,1')->name('package.version');
 
 // Catalogue public des modèles (index.json et zips), consulté par les sites installés ailleurs.
 // Avant les démonstrations : « v1 » n'est pas un modèle.
@@ -236,6 +245,7 @@ Route::get('/catalogue/v1/{file}', \App\Http\Controllers\CatalogFileController::
 // Démonstrations des modèles du catalogue (en local, et sur geniuspress.site)
 Route::get('/catalogue/{template}/media/{file}', [CatalogDemoController::class, 'media'])->name('catalog.media');
 Route::post('/catalogue/{template}/panier', [CatalogDemoController::class, 'cart'])->middleware('throttle:60,1')->name('catalog.cart');
+Route::post('/catalogue/{template}/listes', [CatalogDemoController::class, 'lists'])->middleware('throttle:60,1')->name('catalog.lists');
 Route::get('/catalogue/{template}/{path?}', [CatalogDemoController::class, 'show'])->where('path', '.*')->name('catalog.demo');
 
 // Pages protégées par mot de passe : déverrouillage pour la session du visiteur.
@@ -260,6 +270,8 @@ Route::post('/newsletter/desinscription/{token}', [NewsletterController::class, 
 
 // Boutique en ligne : panier, commande, paiement, notifications des passerelles (pages : PublicPageController).
 Route::post('/boutique-en-ligne/panier', [\App\Http\Controllers\StorefrontController::class, 'cart'])->middleware('throttle:60,1')->name('shop.cart');
+Route::post('/boutique-en-ligne/listes', [\App\Http\Controllers\StorefrontController::class, 'lists'])->middleware('throttle:60,1')->name('shop.lists');
+Route::post('/boutique-en-ligne/code-promo', [\App\Http\Controllers\StorefrontController::class, 'coupon'])->middleware('throttle:10,1')->name('shop.coupon');
 Route::post('/boutique-en-ligne/commande', [\App\Http\Controllers\StorefrontController::class, 'checkout'])->middleware('throttle:forms')->name('shop.checkout');
 Route::post('/boutique-en-ligne/commande/{token}/payer', [\App\Http\Controllers\StorefrontController::class, 'pay'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('shop.pay');
 Route::post('/boutique-en-ligne/commande/{token}/code', [\App\Http\Controllers\StorefrontController::class, 'authorizePayment'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('shop.authorize');

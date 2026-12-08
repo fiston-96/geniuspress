@@ -1401,6 +1401,37 @@ html.gp-offcanvas-lock { overflow: hidden; }
 .gp-shop-cartlink svg { width: var(--gp-cart-size, 24px); height: var(--gp-cart-size, 24px); }
 .gp-shop-cartlink__count { position: absolute; top: -8px; left: calc(var(--gp-cart-size, 24px) - 8px); min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: var(--gp-cart-badge, var(--gp-primary)); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
 .gp-shop-cartlink__count[data-count="0"] { display: none; }
+.gp-shop-cartlink--favorites { margin-right: 20px; }
+/* Favoris et comparaison */
+.gp-shop-card { position: relative; }
+.gp-shop-lists { display: flex; gap: 6px; }
+.gp-shop-lists form { margin: 0; }
+.gp-shop-card .gp-shop-lists { position: absolute; top: 8px; right: 8px; z-index: 2; flex-direction: column; }
+.gp-shop-listbtn { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; box-sizing: border-box; border: 1px solid var(--gp-line, #e2e8f0); border-radius: 999px; background: #fff; color: #334155; cursor: pointer; transition: color .2s, border-color .2s; }
+.gp-shop-listbtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.gp-shop-listbtn:hover { color: var(--gp-primary); border-color: currentColor; }
+.gp-shop-listbtn--favorites[aria-pressed="true"] { color: #dc2626; }
+.gp-shop-listbtn--favorites[aria-pressed="true"] svg { fill: currentColor; }
+.gp-shop-listbtn--compare[aria-pressed="true"] { background: var(--gp-primary); border-color: var(--gp-primary); color: #fff; }
+.gp-shop-product__head { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; }
+.gp-shop-listlinks { display: flex; gap: 22px; align-items: center; padding: 0 12px; }
+.gp-shop-compare { overflow-x: auto; border: 1px solid var(--gp-line, #e2e8f0); border-radius: var(--gp-shop-radius, 14px); background: #fff; }
+.gp-shop-compare table { width: 100%; border-collapse: collapse; text-align: left; }
+.gp-shop-compare th, .gp-shop-compare td { padding: 14px 16px; vertical-align: top; min-width: 170px; border-top: 1px solid var(--gp-line, #e2e8f0); font-weight: 400; }
+.gp-shop-compare thead th, .gp-shop-compare thead td { border-top: 0; }
+.gp-shop-compare tr > :first-child { position: sticky; left: 0; z-index: 1; min-width: 110px; background: #fff; color: var(--gp-color-doux, #64748b); font-size: .9rem; }
+.gp-shop-compare thead form { text-align: right; margin: 0; }
+.gp-shop-compare__media { display: block; max-width: 200px; aspect-ratio: var(--gp-shop-ratio, 1 / 1); overflow: hidden; border-radius: min(12px, var(--gp-shop-radius, 12px)); background: var(--gp-tint, #f1f5f9); }
+.gp-shop-compare__media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gp-shop-compare__name { display: block; margin-top: 10px; color: inherit; font-weight: 700; text-decoration: none; }
+.gp-shop-compare__option { display: block; }
+/* Code promo */
+.gp-shop-coupon { display: flex; gap: 8px; margin: 0; }
+.gp-shop-coupon label { flex: 1; min-width: 0; }
+.gp-shop-coupon input[type="text"] { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 12px; border: 1px solid var(--gp-line-strong, #cbd5e1); border-radius: min(8px, var(--gp-shop-radius, 8px)); background: #fff; color: inherit; text-transform: uppercase; }
+.gp-shop-coupon input::placeholder { text-transform: none; }
+.gp-shop-coupon .gp-btn { cursor: pointer; font: inherit; font-weight: 600; }
+.gp-shop-summary form.gp-shop-summary__row { align-items: center; }
 .gp-shop-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 200; padding: 12px 18px; border-radius: 12px; background: #0f172a; color: #fff; box-shadow: 0 16px 40px -12px rgba(0,0,0,.4); display: flex; gap: 14px; align-items: center; font-size: .95rem; }
 .gp-shop-toast a { color: #fff; font-weight: 700; }
 .gp-shop-toast.is-error { background: #991b1b; }

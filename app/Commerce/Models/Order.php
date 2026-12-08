@@ -46,6 +46,7 @@ class Order extends Model
         return [
             'prices_include_tax' => 'boolean',
             'subtotal' => 'decimal:2',
+            'discount_total' => 'decimal:2',
             'tax_total' => 'decimal:2',
             'shipping_fee' => 'decimal:2',
             'total' => 'decimal:2',

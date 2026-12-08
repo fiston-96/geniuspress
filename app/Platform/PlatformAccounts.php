@@ -20,19 +20,21 @@ class PlatformAccounts
 {
     public function __construct(private CreditAccount $credits, private LicenseKeys $keys) {}
 
-    public function register(string $name, string $email, string $password, ?string $phone = null, ?string $country = null, string $locale = 'fr'): Customer
+    public function register(string $name, string $email, string $password, ?string $phone = null, ?string $country = null, string $locale = 'fr', bool $verified = false): Customer
     {
         $email = Str::lower(trim($email));
         if (Customer::query()->where('email', $email)->exists()) {
             throw new PlatformException(__('Un compte existe déjà avec cette adresse e-mail.'));
         }
 
-        $customer = Customer::create([
+        $customer = new Customer([
             'name' => $name, 'email' => $email, 'password' => $password,
             'phone' => $phone, 'country' => $country ? strtoupper($country) : null,
             'locale' => in_array($locale, array_keys(config('geniuspress.ui_locales')), true) ? $locale : 'fr',
             'status' => Customer::ACTIVE,
         ]);
+        // Adresse déjà confirmée par Google ; sinon, lien dans l'e-mail de bienvenue.
+        $customer->forceFill(['email_verified_at' => $verified ? now() : null])->save();
 
         // Crédits IA de bienvenue (console → Tarifs) : offerts une fois, à l'inscription (mot de passe ou Google).
         $welcome = (int) Setting::read('platform_welcome_credits', 0);

@@ -23,6 +23,9 @@
             {{ __('État :') }}
             <span @class(['rounded-full px-2 py-0.5 text-xs font-medium', 'bg-emerald-50 text-emerald-700' => $order->isPaid(), 'bg-amber-50 text-amber-700' => ! $order->isPaid()])>{{ Labels::status($order->status) }}</span>
         </p>
+        @if ($order->isPaid())
+            <a href="{{ route('platform.customer.orders.invoice', $order) }}" target="_blank" rel="noopener" class="mt-4 inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-50"><x-icon name="download" class="h-4 w-4" />{{ \App\Platform\Invoices\Invoices::ready() ? __('Facture (PDF)') : __('Reçu (PDF)') }}</a>
+        @endif
     </div>
 
     @if ($order->status === 'pending')

@@ -44,6 +44,7 @@ class OrderFulfiller
 
         if ($order) {
             $this->deliver($order);
+            rescue(fn () => Invoices\Invoices::issue($order)); // sinon, à la première consultation
             PlatformNotifier::send($order->customer, new Notifications\OrderPaid($order));
             PlatformNotifier::admins(new Notifications\OrderPaid($order, forAdmin: true));
             // Affiliation : commission si c'est la première commande payée d'un client apporté.

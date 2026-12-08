@@ -81,8 +81,15 @@ final class Cart
         self::store($items);
     }
 
+    /** Montant hors livraison tel que le client l'a vu, comparé au moment de commander. */
+    public static function seen(array $summary): string
+    {
+        return number_format($summary['net'], 2, '.', '').($summary['free_shipping'] ? 'F' : '');
+    }
+
     public static function clear(): void
     {
+        Coupons::forget();
         session()->forget(self::key());
     }
 
@@ -102,17 +109,18 @@ final class Cart
 
     /**
      * Lignes calculées : produits encore vendables, prix du moment, quantités limitées au
-     * disponible. Les produits retirés de la vente sont enlevés du panier.
+     * disponible. Les produits retirés de la vente sont enlevés du panier. `total` d'une ligne et
+     * `subtotal` sont avant le code promo ; `net` et `tax`, après.
      *
-     * @return array{lines: array<int, array>, subtotal: float, tax: float, count: int, changed: bool}
+     * @return array{lines: array<int, array>, subtotal: float, discount: float, net: float, tax: float, count: int, changed: bool}
      */
-    public static function summary(): array
+    public static function summary(bool $withCoupon = true): array
     {
         $items = self::items();
         $inclusive = Commerce::pricesIncludeTax();
         $lines = [];
         $changed = false;
-        $subtotal = $tax = 0.0;
+        $subtotal = 0.0;
         foreach ($items as $id => $quantity) {
             $product = Catalog::sellable((int) $id);
             if (! $product) {
@@ -144,20 +152,28 @@ final class Cart
                 'max' => $available,
                 'unit_price' => $price,
                 'tax_rate' => (float) $product->tax_rate,
+                'discount' => 0.0,
                 'tax' => $amounts['tax'],
                 'total' => $amounts['total'],
+                'net' => $amounts['total'],
             ];
             $subtotal += $amounts['total'];
-            $tax += $amounts['tax'];
         }
         if ($changed) {
             self::store($items);
         }
 
+        $subtotal = Money::round($subtotal);
+        $coupon = $withCoupon ? Coupons::discount($lines, $subtotal, $inclusive) : null;
+
         return [
             'lines' => $lines,
-            'subtotal' => Money::round($subtotal),
-            'tax' => Money::round($tax),
+            'subtotal' => $subtotal,
+            'coupon' => $coupon,
+            'discount' => $coupon['discount'] ?? 0.0,
+            'free_shipping' => $coupon['free_shipping'] ?? false,
+            'net' => Money::round($subtotal - ($coupon['discount'] ?? 0)),
+            'tax' => Money::round(array_sum(array_column($lines, 'tax'))),
             'inclusive' => $inclusive,
             'count' => (int) ceil(array_sum(array_column($lines, 'quantity'))),
             'changed' => $changed,

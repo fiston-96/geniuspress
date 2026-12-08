@@ -125,6 +125,14 @@
     </header>
 
     <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8 md:py-8">
+        @if ($me && ! $me->email_verified_at)
+            <div class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                <p>{{ __('Confirmez votre adresse :email avec le lien reçu par e-mail : vos factures et vos liens de connexion y sont envoyés.', ['email' => $me->email]) }}</p>
+                <form method="POST" action="{{ route('platform.email.send') }}">@csrf
+                    <button class="inline-flex items-center gap-2 rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-medium hover:bg-amber-100"><x-icon name="send" class="h-4 w-4" />{{ __('Renvoyer le lien') }}</button>
+                </form>
+            </div>
+        @endif
         @if (session('warnings'))
             <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                 <ul class="list-disc pl-5">@foreach (session('warnings') as $warning)<li>{{ $warning }}</li>@endforeach</ul>

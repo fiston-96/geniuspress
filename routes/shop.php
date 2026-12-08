@@ -40,6 +40,7 @@ Route::prefix('boutique')->name('shop.')->group(function () {
         // Vente en ligne : ouverture, livraison, retrait, paiements et passerelles.
         Route::get('/vente-en-ligne', [Shop\OnlineController::class, 'edit'])->name('online');
         Route::put('/vente-en-ligne', [Shop\OnlineController::class, 'update'])->name('online.update');
+        Route::resource('codes-promo', Shop\CouponController::class)->except('show')->parameters(['codes-promo' => 'coupon'])->names('coupons');
     });
 
     // Caisse : ouverture, vente (JSON, idempotente), clôture et rapport de session.
@@ -48,6 +49,8 @@ Route::prefix('boutique')->name('shop.')->group(function () {
         Route::post('/caisse/ouvrir', [Shop\PosController::class, 'open'])->name('pos.open');
         Route::post('/caisse/vente', [Shop\PosController::class, 'sale'])->name('pos.sale');
         Route::get('/caisse/produits', [Shop\PosController::class, 'products'])->name('pos.products');
+        Route::get('/caisse/clients', [Shop\PosController::class, 'customers'])->name('pos.customers');
+        Route::get('/caisse/connexion', [Shop\PosController::class, 'ping'])->name('pos.ping');
     });
     Route::middleware('can:shop')->group(function () {
         Route::get('/caisse/sessions', [Shop\RegisterController::class, 'sessions'])->name('registers.sessions');

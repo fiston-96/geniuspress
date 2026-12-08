@@ -97,6 +97,7 @@ export const SHOP_WIDGETS = {
         controls: [
             { key: 'show_label', label: t('Afficher le texte'), type: 'toggle' },
             { key: 'label', label: t('Texte'), type: 'text', placeholder: t('Panier'), when: (o) => !!o.show_label },
+            { key: 'show_favorites', label: t('Afficher les favoris (s’ils sont activés)'), type: 'toggle' },
             { key: 'size', label: t('Taille de l’icône (px)'), type: 'slider', min: 14, max: 48, default: 24, tab: 'style' },
             { key: 'align', label: t('Alignement'), type: 'segmented', options: ALIGN, tab: 'style', responsive: true },
             { key: 'color', label: t('Couleur'), type: 'color', tab: 'style', hover: true },

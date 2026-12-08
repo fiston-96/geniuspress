@@ -29,7 +29,9 @@
                                 'bg-amber-50 text-amber-700' => in_array($order->status, ['pending', 'awaiting_payment'], true),
                                 'bg-slate-100 text-slate-600' => ! in_array($order->status, ['paid', 'completed', 'fulfilled', 'pending', 'awaiting_payment'], true)])>{{ Labels::status($order->status) }}</span>
                         </td>
-                        <td class="px-5 py-3.5 text-right font-semibold tabular-nums">{{ Money::format($order->total, $order->currency) }}</td>
+                        <td class="px-5 py-3.5 text-right font-semibold tabular-nums">{{ Money::format($order->total, $order->currency) }}
+                            @if ($order->isPaid())@php($label = __('Facture ou reçu de la commande :number (PDF)', ['number' => $order->number]))<a href="{{ route('platform.customer.orders.invoice', $order) }}" target="_blank" rel="noopener" class="ml-1 inline-grid h-8 w-8 place-items-center rounded-lg align-middle text-slate-500 hover:bg-cream hover:text-night" title="{{ $label }}" aria-label="{{ $label }}"><x-icon name="download" class="h-4 w-4" /></a>@endif
+                        </td>
                     </tr>
                 @empty
                     <tr><td colspan="4" class="px-5 py-14 text-center">

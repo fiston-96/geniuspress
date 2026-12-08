@@ -4,6 +4,8 @@ namespace App\Platform\Http\Controllers\Console;
 
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
+use App\Platform\EmailVerification;
+use App\Platform\Invoices\Invoices;
 use App\Platform\Models\Operator;
 use App\Platform\Money;
 use App\Platform\PlatformSettings;
@@ -22,7 +24,10 @@ class OperatorController extends Controller
     {
         return view('platform.admin.operators', [
             'operators' => Operator::query()->orderByRaw("status = 'active' desc")->orderBy('name')->get(),
+            'issuer' => Invoices::issuer(),
+            'invoicing' => Invoices::ready(),
             'settings' => [
+                'require_verified' => EmailVerification::required(),
                 'hosting_max_sites' => (int) config('hosting.max_sites'),
                 'hosting_sites_per_account' => (int) config('hosting.sites_per_account'),
                 'hosting_trial_grace_days' => (int) config('hosting.trial.grace_days'),
@@ -86,7 +91,32 @@ class OperatorController extends Controller
             'platform_low_credit_threshold' => Money::usdToMicros($data['low_credit']),
         ]);
 
+        Setting::write(['platform_require_verified_email' => $request->boolean('require_verified')]);
+
         return back()->with('status', __('Réglages enregistrés.'));
+    }
+
+    /** Identité portée sur les factures : les factures déjà émises ne changent pas. */
+    public function invoices(Request $request)
+    {
+        $data = $request->validateWithBag('invoice', [
+            'invoice_name' => ['required', 'string', 'max:120'],
+            'invoice_address' => ['required', 'string', 'max:300'],
+            'invoice_registration' => ['required', 'string', 'max:200'],
+            'invoice_email' => ['nullable', 'email', 'max:190'],
+            'invoice_tax_name' => ['nullable', 'string', 'max:20'],
+            'invoice_tax_rate' => ['nullable', 'string', 'regex:/^\d{1,2}([.,]\d{1,2})?$/D'],
+            'invoice_note' => ['nullable', 'string', 'max:300'],
+        ], [], [
+            'invoice_name' => __('raison sociale'), 'invoice_address' => __('adresse'), 'invoice_registration' => __('immatriculation'), 'invoice_tax_rate' => __('taux de la taxe'),
+        ]);
+        Setting::write(['platform_invoice' => [
+            'name' => $data['invoice_name'], 'address' => $data['invoice_address'], 'registration' => $data['invoice_registration'],
+            'email' => $data['invoice_email'] ?? '', 'tax_name' => $data['invoice_tax_name'] ?? '',
+            'tax_rate' => (float) str_replace(',', '.', $data['invoice_tax_rate'] ?? '0'), 'note' => $data['invoice_note'] ?? '',
+        ]]);
+
+        return back()->with('status', __('Facturation enregistrée : chaque commande payée reçoit sa facture numérotée.'));
     }
 
     private function invite(Operator $operator): bool

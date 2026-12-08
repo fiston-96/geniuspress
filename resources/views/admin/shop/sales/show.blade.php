@@ -13,6 +13,7 @@
         <div class="flex flex-wrap items-center gap-3">
             <h1 class="text-2xl font-semibold tracking-tight text-night">{{ $title }}</h1>
             <span class="rounded-full bg-paper px-2 py-0.5 text-xs font-medium text-slate-700">{{ $types[$sale->type] }}</span>
+            @if ($sale->offline_ref)<span class="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800" title="{{ __('Ticket provisoire : :ref', ['ref' => $sale->offline_ref]) }}">{{ __('Hors ligne') }}</span>@endif
             @if ($sale->isSale())@include('admin.shop.partials.payment-state', ['sale' => $sale])
             @else @include('admin.shop.partials.status', ['status' => $sale->status === 'validated' ? 'done' : ($sale->status === 'converted' ? 'received' : $sale->status), 'label' => $statuses[$sale->status]])@endif
         </div>
@@ -163,7 +164,11 @@
                     <h2 class="text-sm font-semibold text-night">{{ __('Historique') }}</h2>
                     <ul class="mt-2 space-y-2 text-sm">
                         @foreach ($logs as $log)
-                            <li><span class="text-night">{{ $actions[$log->action] ?? $log->action }}</span><span class="block text-xs text-slate-500">{{ $log->created_at?->format('d/m/Y H:i') }} · {{ $log->user?->name ?? '—' }}@if (! empty($log->data['credit_note'])) · {{ $log->data['credit_note'] }}@endif</span></li>
+                            <li><span class="text-night">{{ $actions[$log->action] ?? $log->action }}</span><span class="block text-xs text-slate-500">{{ $log->created_at?->format('d/m/Y H:i') }} · {{ $log->user?->name ?? '—' }}@if (! empty($log->data['credit_note'])) · {{ $log->data['credit_note'] }}@endif
+                                @if ($log->action === 'sale.offline') · {{ __('Ticket provisoire : :ref', ['ref' => $log->data['ref'] ?? '']) }}
+                                @elseif ($log->action === 'sale.offline_stock') · {{ __(':product : :sold vendu(s), :available en stock', ['product' => $log->data['product'], 'sold' => \App\Commerce\Money::quantity($log->data['sold']), 'available' => \App\Commerce\Money::quantity($log->data['available'])]) }}
+                                @elseif ($log->action === 'sale.offline_total') · {{ __('encaissé :charged, enregistré :total', ['charged' => \App\Commerce\Money::format($log->data['charged']), 'total' => \App\Commerce\Money::format($log->data['total'])]) }}
+                                @elseif ($log->action === 'sale.price_changed') · {{ __(':product : :price au lieu de :catalog', ['product' => $log->data['product'], 'price' => \App\Commerce\Money::format($log->data['price']), 'catalog' => \App\Commerce\Money::format($log->data['catalog'])]) }}@endif</span></li>
                         @endforeach
                     </ul>
                 </section>

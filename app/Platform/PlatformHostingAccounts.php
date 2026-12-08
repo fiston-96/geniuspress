@@ -33,6 +33,9 @@ class PlatformHostingAccounts implements HostingAccounts
         if (! $user->isActive()) {
             return __('Ce compte est suspendu. Contactez-nous.');
         }
+        if (EmailVerification::required() && $user->email_verified_at === null) {
+            return __('Confirmez d’abord votre adresse e-mail : le lien est dans votre e-mail de bienvenue, et « Mon espace » permet d’en recevoir un autre.');
+        }
         // Sites gratuits sans limite : ni offre d'essai, ni « essai déjà utilisé ».
         if (config('hosting.unlimited')) {
             return null;

@@ -13,6 +13,7 @@
             <span class="gp-shop-badge gp-shop-badge--muted">{{ __('Épuisé', [], $locale) }}</span>
         @endif
     </a>
+    @include('public.shop.partials.lists', ['productId' => $card['id'], 'productName' => $card['name']])
     <div class="gp-shop-card__body">
         @if ($options['show_category'] && ! empty($card['category']))
             <p class="gp-shop-card__category">{{ $card['category'] }}</p>

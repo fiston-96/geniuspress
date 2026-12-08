@@ -3,8 +3,10 @@
 namespace App\Platform\Notifications;
 
 use App\Notifications\Notice;
+use App\Platform\Invoices\Invoices;
 use App\Platform\Models\Order;
 use App\Platform\Money;
+use Illuminate\Notifications\Messages\MailMessage;
 
 /** Paiement confirmé : au client (e-mail + cloche) ; aux administrateurs de la plateforme (cloche). */
 class OrderPaid extends Notice
@@ -38,6 +40,17 @@ class OrderPaid extends Notice
     public function mail(object $notifiable): bool
     {
         return ! $this->forAdmin;
+    }
+
+    /** Facture (ou reçu) en pièce jointe ; un document impossible à produire ne retient pas l'e-mail. */
+    public function toMail(object $notifiable): MailMessage
+    {
+        $mail = parent::toMail($notifiable);
+        if (! $this->forAdmin && ($document = rescue(fn () => Invoices::document($this->order)))) {
+            $mail->line(__('Votre justificatif est joint à cet e-mail.'))->attachData($document['pdf'], $document['name'], ['mime' => 'application/pdf']);
+        }
+
+        return $mail;
     }
 
     /** SMS (message important), en plus de la cloche et de l'e-mail. */

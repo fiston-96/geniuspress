@@ -1,0 +1,54 @@
+<?php
+
+/*
+ * Page d'attente pendant une mise à jour de GeniusPress (écrite par App\Updates\Updates dans
+ * storage/framework/maintenance.php, que public/index.php lit avant tout le reste).
+ * Elle laisse passer la mise à jour elle-même, remet l'ancienne version si la nouvelle ne démarre
+ * pas ou si la mise à jour est abandonnée, et fait patienter les visiteurs.
+ */
+(static function () {
+    $config = /*GP_CONFIG*/;
+    if (! is_file($config['swap']) || ! is_file($config['journal'])) {
+        @unlink(__FILE__);
+
+        return;
+    }
+    if (! class_exists(\App\Updates\Swap::class, false)) {
+        require $config['swap'];
+    }
+    $swap = \App\Updates\Swap::open($config['journal']);
+    if (! $swap || in_array($swap->get('state'), ['done', 'rolled_back'], true)) {
+        @unlink(__FILE__);
+
+        return;
+    }
+
+    $token = (string) ($_SERVER['HTTP_X_GP_UPDATE'] ?? '');
+    if ($token !== '' && hash_equals((string) $swap->get('token'), $token)) {
+        // La nouvelle version ne démarre pas : l'ancienne revient aussitôt.
+        register_shutdown_function(static function () use ($swap) {
+            $error = error_get_last();
+            $fatal = $error && in_array($error['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true);
+            if (($fatal || (int) http_response_code() >= 500) && $swap->rollback()) {
+                $swap->release();
+            }
+        });
+
+        return;
+    }
+
+    // Mise à jour abandonnée (navigateur fermé, coupure) : retour à l'ancienne version.
+    if (time() > (int) $swap->get('expires')) {
+        $swap->rollback();
+        $swap->release();
+
+        return;
+    }
+
+    http_response_code(503);
+    header('Retry-After: 30');
+    header('Cache-Control: no-store');
+    header('Content-Type: text/html; charset=UTF-8');
+    echo $config['page'];
+    exit;
+})();

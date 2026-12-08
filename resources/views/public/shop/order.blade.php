@@ -26,7 +26,7 @@
     <div class="gp-shop-order__grid">
         <div class="gp-shop-box" id="paiement">
             @if ($order->isPaid())
-                <p class="gp-shop-badge-line is-ok">{{ __('Paiement reçu', [], $locale) }}</p>
+                <p class="gp-shop-badge-line is-ok">{{ (float) $order->total > 0 ? __('Paiement reçu', [], $locale) : __('Rien à payer', [], $locale) }}</p>
             @elseif ($order->status !== Order::CANCELLED)
                 @if ($onsite)
                     @include('public.shop.partials.mobile-money')
@@ -54,6 +54,9 @@
             @foreach ($order->lines as $line)
                 <p class="gp-shop-summary__row"><span>{{ Money::quantity($line->quantity) }} × {{ $line->label }}</span><span>{{ Money::format($line->total, $order->currency) }}</span></p>
             @endforeach
+            @if ((float) $order->discount_total > 0)
+                <p class="gp-shop-note">{{ __('Remise déjà déduite (code :code) : :amount', ['code' => $order->coupon_code, 'amount' => Money::format($order->discount_total, $order->currency)], $locale) }}</p>
+            @endif
             @if ((float) $order->shipping_fee > 0)
                 <p class="gp-shop-summary__row"><span>{{ __('Livraison', [], $locale) }}</span><span>{{ Money::format($order->shipping_fee, $order->currency) }}</span></p>
             @endif

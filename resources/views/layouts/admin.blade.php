@@ -37,7 +37,7 @@
             $user->can('shop.sales') ? ['admin.shop.sales.index', __('Ventes'), 'receipt', 'admin.shop.sales.*|admin.shop.registers.*'] : null,
             $user->can('shop.sales') ? ['admin.shop.customers.index', __('Clients'), 'users', 'admin.shop.customers.*'] : null,
             $user->can('shop.sales') && \App\Commerce\Online\Storefront::config()['enabled'] ? ['admin.shop.orders.index', __('Commandes en ligne'), 'shopping-bag', 'admin.shop.orders.*', \App\Commerce\Models\Order::query()->where('status', 'new')->count() ?: null] : null,
-            $user->can('shop.manage') ? ['admin.shop.online', __('Vente en ligne'), 'globe', 'admin.shop.online*'] : null,
+            $user->can('shop.manage') ? ['admin.shop.online', __('Vente en ligne'), 'globe', 'admin.shop.online*|admin.shop.coupons.*'] : null,
             $user->can('shop.catalog') ? ['admin.shop.products.index', __('Produits'), 'package', 'admin.shop.products.*|admin.shop.categories.*'] : null,
             $user->can('shop.stock') ? ['admin.shop.stock.index', __('Stock'), 'boxes', 'admin.shop.stock.*|admin.shop.transfers.*|admin.shop.counts.*'] : null,
             $user->can('shop.purchases') ? ['admin.shop.purchases.index', __('Achats'), 'truck', 'admin.shop.purchases.*'] : null,
@@ -59,6 +59,7 @@
         $groups[] = [__('Système'), array_values(array_filter([
             ['admin.plugins.index', __('Plugins'), 'puzzle'],
             ['admin.transfer.index', __('Sauvegarde'), 'hard-drive-download'],
+            \App\Updates\Updates::visible() ? ['admin.updates.index', __('Mises à jour'), 'refresh-cw', null, app(\App\Updates\Updates::class)->available() ? 1 : 0] : null,
             ! \App\Commerce\Commerce::enabled() && \App\Commerce\Commerce::available() ? ['admin.shop.activation', __('Boutique'), 'store', 'admin.shop.activation'] : null,
             ['admin.users.index', __('Utilisateurs'), 'users'],
             ['admin.settings.edit', __('Réglages'), 'settings'],
@@ -188,7 +189,8 @@
                             </select>
                         </form>
                         <div class="my-1 border-t border-slate-100"></div>
-                        <form method="POST" action="{{ route('logout') }}">@csrf
+                        {{-- Caisse hors ligne : la page, le catalogue et les clients gardés sur l'appareil partent avec la session (jamais les ventes à envoyer). --}}
+                        <form method="POST" action="{{ route('logout') }}" onsubmit="window.caches && caches.delete('gp-pos-page'); window.indexedDB && indexedDB.deleteDatabase('gp-pos-cache')">@csrf
                             <button class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-red-50 hover:text-red-700"><x-icon name="log-out" class="h-4 w-4" />{{ __('Se déconnecter') }}</button>
                         </form>
                     </div>

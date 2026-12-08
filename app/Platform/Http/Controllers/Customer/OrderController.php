@@ -3,6 +3,7 @@
 namespace App\Platform\Http\Controllers\Customer;
 
 use App\Platform\Checkout;
+use App\Platform\Invoices\Invoices;
 use App\Platform\Models\Order;
 use App\Platform\Money;
 use App\Platform\Payments\CinetPayClient;
@@ -46,6 +47,23 @@ class OrderController extends CustomerController
             'countries' => $gateway instanceof MonerailsGateway && $order->status === 'pending' ? $this->countries($order, $gateway) : [],
             'cinetpay' => $order->status === 'pending' && CinetPayGateway::enabled() ? $this->cinetpayCountries($order) : [],
             'walletBalance' => app(\App\Platform\Referrals\Wallet::class)->balance($order->customer, $order->currency),
+        ]);
+    }
+
+    /** Facture de la commande payée en PDF (reçu tant que la facturation n'est pas ouverte). */
+    public function invoice(Request $request, Order $order)
+    {
+        $this->own($request, $order);
+        abort_unless($order->isPaid(), 404);
+
+        return self::pdf(Invoices::document($order));
+    }
+
+    /** @param  array{name: string, pdf: string}  $document */
+    public static function pdf(array $document)
+    {
+        return response($document['pdf'], 200, [
+            'Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename="'.$document['name'].'"', 'Cache-Control' => 'private, no-store',
         ]);
     }
 

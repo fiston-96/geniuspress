@@ -56,6 +56,9 @@ class ShopOrderStatus extends Notification
             foreach ($o->lines as $line) {
                 $mail->line(Money::quantity($line->quantity).' × '.$line->label.' : '.Money::format($line->total, $o->currency));
             }
+            if ((float) $o->discount_total > 0) {
+                $mail->line(__('Remise déjà déduite (code :code) : :amount', ['code' => $o->coupon_code, 'amount' => Money::format($o->discount_total, $o->currency)]));
+            }
             if ((float) $o->shipping_fee > 0) {
                 $mail->line(__('Livraison : :method', ['method' => $o->delivery_method]).' : '.Money::format($o->shipping_fee, $o->currency));
             }
@@ -63,7 +66,7 @@ class ShopOrderStatus extends Notification
             if ($o->payment_method === 'manual' && ! $o->isPaid()) {
                 $mail->line(__('Pour payer :'))->line(Storefront::config()['manual_instructions'])
                     ->line(__('Indiquez le numéro :number comme référence.', ['number' => $o->number]));
-            } elseif ($o->payment_method === 'cod') {
+            } elseif ($o->payment_method === 'cod' && ! $o->isPaid()) {
                 $mail->line($o->delivery === Order::PICKUP ? __('Vous paierez au retrait.') : __('Vous paierez à la livraison.'));
             }
         }

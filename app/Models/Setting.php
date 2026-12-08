@@ -68,6 +68,8 @@ class Setting extends Model
         'platform_monerails_webhook_secret', 'platform_monerails_webhook_secret_hint', 'platform_monerails_usd',
         // CinetPay (comptes par pays, chiffrés) et encaissement des boutiques des marchands.
         'platform_cinetpay_enabled', 'platform_cinetpay_accounts', 'platform_merchant_open', 'platform_merchant_rate', 'platform_merchant_hold_days',
+        // Factures de la plateforme (identité du vendeur) et confirmation des adresses.
+        'platform_invoice', 'platform_require_verified_email',
         'platform_merchant_company', 'platform_merchant_law', 'platform_merchant_contract',
         // Messagerie (Africa's Talking) : activation, utilisateur, clé chiffrée, expéditeur.
         'platform_sms_enabled', 'platform_at_username', 'platform_at_key', 'platform_at_key_hint', 'platform_at_sender',
@@ -75,6 +77,8 @@ class Setting extends Model
         // Boutique en ligne : clés des passerelles de paiement du marchand (chiffrées).
         'shop_gateways',
         'cron_token', 'cron_visits', 'cron_last_run', 'cron_last_source', 'backup_frequency', 'backup_keep',
+        // Mises à jour : dernière version connue (fiche signée), vérification, dernière mise à jour faite.
+        'update_latest', 'update_checked_at', 'update_notified', 'update_last',
     ];
 
     public static function publicValues(): array

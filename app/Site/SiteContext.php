@@ -29,6 +29,8 @@ final class SiteContext
     public const CART = 'cart';
     public const CHECKOUT = 'checkout';
     public const ORDER = 'order';
+    public const FAVORITES = 'favorites';
+    public const COMPARE = 'compare';
 
     /** Vrai pendant le rendu du contenu d'un article : empêche un widget « contenu » de s'inclure lui-même. */
     public bool $insideContent = false;
@@ -104,7 +106,7 @@ final class SiteContext
     /** Page de la boutique en ligne (catalogue, produit, panier, commande). */
     public function isShop(): bool
     {
-        return in_array($this->kind, [self::SHOP, self::PRODUCT, self::CART, self::CHECKOUT, self::ORDER], true);
+        return in_array($this->kind, [self::SHOP, self::PRODUCT, self::CART, self::CHECKOUT, self::ORDER, self::FAVORITES, self::COMPARE], true);
     }
 
     public function isArchive(): bool
@@ -124,6 +126,8 @@ final class SiteContext
             self::SHOP => isset($this->shop['category']) ? $this->shop['category']->name : __('Boutique', [], $this->locale),
             self::PRODUCT => $this->shop['product']->name,
             self::CART => __('Panier', [], $this->locale),
+            self::FAVORITES => __('Favoris', [], $this->locale),
+            self::COMPARE => __('Comparer des produits', [], $this->locale),
             self::CHECKOUT => __('Commande', [], $this->locale),
             self::ORDER => __('Commande :number', ['number' => $this->shop['order']->number], $this->locale),
             default => __('Page introuvable', [], $this->locale),

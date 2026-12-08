@@ -21,6 +21,7 @@ class OrderLine extends Model
         return [
             'quantity' => 'decimal:3',
             'unit_price' => 'decimal:2',
+            'discount' => 'decimal:2',
             'tax_rate' => 'decimal:2',
             'tax' => 'decimal:2',
             'total' => 'decimal:2',

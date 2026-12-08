@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Shop;
 use App\Commerce\Commerce;
 use App\Commerce\Loyalty;
 use App\Commerce\Models\Category;
+use App\Commerce\Models\Customer;
 use App\Commerce\Models\Location;
 use App\Commerce\Models\Packaging;
 use App\Commerce\Models\Payment;
@@ -13,6 +14,7 @@ use App\Commerce\Models\Product;
 use App\Commerce\Models\Register;
 use App\Commerce\Models\Sale;
 use App\Commerce\Money;
+use App\Commerce\OfflineSales;
 use App\Commerce\Pricing;
 use App\Commerce\Registers;
 use App\Commerce\SaleException;
@@ -26,9 +28,18 @@ use Illuminate\Validation\Rule;
 /**
  * Caisse plein écran (resources/js/pos) : ouverture d'une caisse avec son fond, catalogue du
  * magasin, vente en une fois (JSON, idempotente grâce à l'identifiant créé par l'appareil).
+ * Option « caisse hors ligne » : l'appareil garde la page (public/pos-sw.js), le catalogue, les clients
+ * et les ventes faites sans connexion, puis les envoie ici (App\Commerce\OfflineSales).
  */
 class PosController extends Controller
 {
+    /** Produits gardés par la caisse ; au-delà, la recherche se fait sur le serveur. */
+    private const CATALOG = 1000;
+
+    private const CATALOG_OFFLINE = 5000;
+
+    private const CUSTOMERS_OFFLINE = 3000;
+
     public function show(Request $request)
     {
         $user = $request->user();
@@ -59,6 +70,10 @@ class PosController extends Controller
                 ? ['code' => $second, 'rate' => Commerce::exchangeRate(), 'decimals' => Money::decimals($second)] : null,
             'loyalty' => Loyalty::active() ? ['amount' => Loyalty::amount(), 'value' => Loyalty::value(), 'min' => Loyalty::minimum(), 'prefix' => Loyalty::PREFIX] : null,
             'methods' => Payment::methodLabels(),
+            'catalog_limit' => Commerce::feature('offline') ? self::CATALOG_OFFLINE : self::CATALOG,
+            'offline' => Commerce::feature('offline') ? [
+                'worker' => asset('pos-sw.js'), 'page' => route('admin.shop.pos'), 'ping' => route('admin.shop.pos.ping'), 'customers' => route('admin.shop.pos.customers'),
+            ] : null,
             'categories' => Category::query()->orderBy('name')->get(['id', 'name']),
             'urls' => [
                 'products' => route('admin.shop.pos.products'),
@@ -112,7 +127,7 @@ class PosController extends Controller
         $location = $session->register->location_id;
         $products = Product::query()->active()->sellable()->with(['unit', 'packagings', 'media'])
             ->withSum(['stocks as on_hand' => fn ($q) => $q->where('location_id', $location)], 'quantity')
-            ->search($request->query('q'))->orderBy('name')->limit($request->filled('q') ? 50 : 1000)->get();
+            ->search($request->query('q'))->orderBy('name')->limit($request->filled('q') ? 50 : (Commerce::feature('offline') ? self::CATALOG_OFFLINE : self::CATALOG))->get();
 
         return response()->json($products->map(fn (Product $p) => [
             'id' => $p->id, 'parent_id' => $p->parent_id, 'name' => $p->name, 'sku' => $p->sku, 'barcode' => $p->barcode, 'category_id' => $p->category_id,
@@ -123,12 +138,32 @@ class PosController extends Controller
         ]));
     }
 
+    /** Connexion rétablie ? Jeton à jour (la page gardée par l'appareil a l'ancien) et session de caisse. */
+    public function ping(Request $request)
+    {
+        return response()->json(['csrf' => csrf_token(), 'user' => $request->user()->id, 'session' => Registers::current($request->user())?->id])
+            ->header('Cache-Control', 'no-store');
+    }
+
+    /** Clients gardés par l'appareil pour vendre sans connexion (option « caisse hors ligne »). */
+    public function customers()
+    {
+        abort_unless(Commerce::feature('offline'), 404);
+        $customers = Customer::query()->where('is_active', true)->orderBy('name')->limit(self::CUSTOMERS_OFFLINE)->get();
+        $balances = Customer::balances($customers->pluck('id')->all());
+
+        return response()->json($customers->map(fn (Customer $c) => [
+            'id' => $c->id, 'name' => $c->name, 'phone' => $c->phone, 'balance' => $balances[$c->id] ?? 0.0,
+            'credit_limit' => $c->credit_limit === null ? null : (float) $c->credit_limit, 'price_list_id' => $c->price_list_id, 'points' => null,
+        ]))->header('Cache-Control', 'no-store');
+    }
+
     /** Vente en caisse : lignes, client, remise, règlements → ticket ou facture validés. */
     public function sale(Request $request)
     {
         $user = $request->user();
         $session = Registers::current($user);
-        if (! $session) {
+        if (! $session && ! $request->filled('offline')) {
             return response()->json(['message' => __('Aucune caisse ouverte : ouvrez une caisse pour vendre.')], 409);
         }
         $data = $request->validate([
@@ -154,8 +189,18 @@ class PosController extends Controller
             'payments.*.reference' => ['nullable', 'string', 'max:80'],
             'payments.*.currency' => ['nullable', 'string', 'size:3'],
             'change_currency' => ['nullable', 'string', 'size:3'],
+            'offline' => ['nullable', 'array'],
+            'offline.ref' => ['required_with:offline', 'string', 'max:30', 'regex:/^[A-Z0-9-]+$/'],
+            'offline.session_id' => ['required_with:offline', 'integer'],
+            'offline.age' => ['required_with:offline', 'integer', 'min:0', 'max:31536000'],
+            'offline.seller_id' => ['nullable', 'integer'],
+            'offline.rate' => ['nullable', 'numeric', 'min:0'],
+            'offline.total' => ['nullable', 'numeric', 'min:0'],
         ]);
         try {
+            if (! empty($data['offline'])) {
+                [$session, $data] = OfflineSales::prepare($data, $user);
+            }
             $result = Sales::pos($data, $user, $session);
         } catch (SaleException|StockException $e) {
             return response()->json(['message' => $e->getMessage()], 422);

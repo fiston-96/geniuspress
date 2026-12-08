@@ -10,6 +10,7 @@
     </div>
     <div class="sep"></div>
     <div class="small">{{ \App\Commerce\Models\Sale::typeLabels()[$sale->type] }} {{ $sale->number }}<br>{{ $sale->issued_at?->format('d/m/Y H:i') }} · {{ $sale->user?->name }}
+        @if ($sale->offline_ref)<br>{{ __('Ticket provisoire : :ref', ['ref' => $sale->offline_ref]) }}@endif
         @if ($sale->customer)<br>{{ __('Client') }} : {{ $sale->customer->name }}@endif</div>
     <div class="sep"></div>
     <table>

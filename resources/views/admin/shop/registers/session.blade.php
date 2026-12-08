@@ -70,6 +70,14 @@
             @if ($canClose)
                 @include('admin.shop.registers.move')
                 <form method="POST" action="{{ route('admin.shop.registers.close', $session) }}" class="space-y-3 rounded-2xl border border-line bg-white p-6" onsubmit="return confirm(@js(__('Clôturer la caisse ? Les ventes de cette session ne pourront plus y être ajoutées.')))">
+                    @if (\App\Commerce\Commerce::feature('offline'))
+                        {{-- Ventes faites hors ligne et gardées sur cet appareil (resources/js/pos/offline.js). --}}
+                        <p id="offline-pending" hidden class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{{ __('Des ventes hors ligne de cette caisse attendent sur cet appareil : reprenez la caisse pour les envoyer avant de clôturer.') }} <a href="{{ route('admin.shop.pos') }}" class="font-semibold underline">{{ __('Reprendre la caisse') }}</a></p>
+                        <script>
+                            try { document.getElementById('offline-pending').hidden = ! JSON.parse(localStorage.getItem('gp-pos-pending') || '{}')[{{ $session->id }}]; } catch {}
+                        </script>
+                        <p class="text-xs text-slate-500">{{ __('Si d’autres appareils ont vendu avec cette caisse, vérifiez qu’ils ont tout envoyé.') }}</p>
+                    @endif
                     @csrf
                     <h2 class="flex items-center gap-2 text-sm font-semibold text-night"><x-icon name="lock" class="h-4 w-4" />{{ __('Clôturer la caisse') }}</h2>
                     <p class="text-xs text-slate-500">{{ __('Comptez les espèces du tiroir et saisissez le montant : l’écart avec le montant attendu est enregistré.') }}</p>

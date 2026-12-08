@@ -36,8 +36,8 @@ final class Permalinks
 
     /** Mots des archives, par langue (anglais par défaut). */
     private const WORDS = [
-        'fr' => ['category' => 'categorie', 'tag' => 'etiquette', 'shop' => 'boutique', 'cart' => 'panier', 'checkout' => 'commande'],
-        'en' => ['category' => 'category', 'tag' => 'tag', 'shop' => 'shop', 'cart' => 'cart', 'checkout' => 'checkout'],
+        'fr' => ['category' => 'categorie', 'tag' => 'etiquette', 'shop' => 'boutique', 'cart' => 'panier', 'checkout' => 'commande', 'favorites' => 'favoris', 'compare' => 'comparer'],
+        'en' => ['category' => 'category', 'tag' => 'tag', 'shop' => 'shop', 'cart' => 'cart', 'checkout' => 'checkout', 'favorites' => 'favorites', 'compare' => 'compare'],
     ];
 
     public static function defaultLocale(): string
@@ -126,6 +126,14 @@ final class Permalinks
         $locale ??= self::defaultLocale();
 
         return self::url(self::prefix($locale).self::word($locale, 'shop').'/'.self::word($locale, 'category').'/'.$category->slug);
+    }
+
+    /** Favoris ou comparaison du visiteur (App\Commerce\Online\Lists). */
+    public static function shopList(string $list, ?string $locale = null): string
+    {
+        $locale ??= self::defaultLocale();
+
+        return self::url(self::prefix($locale).self::word($locale, 'shop').'/'.self::word($locale, $list));
     }
 
     public static function cart(?string $locale = null): string

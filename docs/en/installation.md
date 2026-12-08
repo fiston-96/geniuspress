@@ -42,6 +42,8 @@ At the end, you are logged in to the dashboard. The installer is then **permanen
 3. If possible, choose `geniuspress/public` as the domain's root folder. Otherwise, upload the contents into `public_html`: the supplied `.htaccess` file redirects everything to `public/` and blocks access to sensitive files.
 4. Open the site's address: the installer starts.
 
+Later versions are then installed in one click: see [Updating GeniusPress](guide/updates.md).
+
 To build the package yourself from the source code:
 
 ```bash

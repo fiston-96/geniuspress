@@ -248,6 +248,7 @@ Fonctions de base, toujours présentes. ✅ = livré, sinon phase prévue.
 - ✅ Livraison (modes, frais, gratuité dès un montant) ou retrait en magasin ; stock réservé par les commandes ouvertes
 - ✅ Paiement à la livraison, virement / Mobile Money, Stripe, Flutterwave, CinetPay, Monerails (vérifiés auprès de la passerelle)
 - ✅ Commande → facture et sortie de stock ; annulation → avoir ; widgets de la boutique dans le builder
+- ✅ Favoris, comparaison de produits et codes promo
 
 **Contrôle**
 - Droits par rôle et par magasin ; journal d'audit des actions sensibles (annulation, avoir, remise
@@ -268,6 +269,7 @@ sans perdre de données.
 | `serials` — Numéros de série | saisis à la réception ou à la vente, retrouvés depuis la vente (garantie, SAV) | 2b ✅ |
 | `loyalty` — Fidélité | points par montant acheté, utilisés comme remise à la caisse, carte client à QR code | 3b ✅ |
 | `commissions` — Commissions vendeurs | % par vendeur (ou par catégorie), calcul par période dans les rapports | 3 ✅ |
+| `offline` — Caisse hors ligne | la caisse vend sans connexion, les ventes partent au retour du réseau | 5 ✅ |
 
 ### Fonctionnement des options livrées (phase 2b)
 
@@ -315,7 +317,23 @@ sans perdre de données.
     seule ou planche A4 de 10. À la caisse, un lecteur 2D « tape » le code dans la recherche de produits
     ou de clients ; l'appareil photo n'est proposé que si le navigateur a `BarcodeDetector` (Chrome sur
     Android et macOS ; pas Windows, Firefox ni Safari) et en HTTPS.
+- **Caisse hors ligne** (`App\Commerce\OfflineSales`, `resources/js/pos/offline.js`, `public/pos-sw.js`) : le service
+  worker garde la page et ses fichiers, IndexedDB le catalogue et les ventes en attente. Chaque vente a son
+  UUID : renvoyée, elle n'est jamais comptée deux fois. À l'arrivée, elle est enregistrée telle qu'elle a eu
+  lieu (prix encaissé, heure, vendeur) et les écarts (prix changé, stock négatif) vont au journal. Restent
+  à trancher par un gérant : remise ou crédit au-delà du plafond, numéro de série déjà vendu, caisse clôturée
+  sans caisse ouverte dans le même magasin. Ni création de client ni points sans connexion. Le ticket remis
+  pendant la coupure porte une référence provisoire, gardée sur la vente.
 - `Stock::check` (`geniuspress:shop-stock --check`) vérifie aussi la somme des lots et les lots numérotés.
+
+## Favoris, comparaison et codes promo
+
+- **Listes** (`App\Commerce\Online\Lists`) : cookie chiffré `gp_shop_lists` (180 jours, 60 favoris, 4 produits comparés),
+  aucun compte ni table. Réglages `favorites` et `compare` de `shop_online`, inactifs sur une boutique déjà réglée.
+- **Codes promo** (`App\Commerce\Online\Coupons`, table `shop_coupons`) : pourcentage, montant ou livraison offerte. Le
+  code est en session ; la remise est répartie sur les lignes de la commande, donc sur la facture et les taxes. Les limites
+  sont revérifiées sous verrou au moment de commander (`reserve`) ; une commande annulée ne compte pas. Une commande
+  entièrement offerte est marquée payée sans passer par une passerelle.
 
 ## Règles
 

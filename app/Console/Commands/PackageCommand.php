@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Updates\Release;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Symfony\Component\Finder\Finder;
@@ -16,7 +17,7 @@ use ZipArchive;
  */
 class PackageCommand extends Command
 {
-    protected $signature = 'geniuspress:package {--output= : Dossier de sortie (défaut : dist/)} {--keep : Garder le dossier de travail}';
+    protected $signature = 'geniuspress:package {--output= : Dossier de sortie (défaut : dist/)} {--keep : Garder le dossier de travail} {--key= : Clé privée de publication (geniuspress:release-key) : signe la version pour les mises à jour en un clic}';
 
     protected $description = 'Crée le paquet zip de GeniusPress pour l’hébergement mutualisé';
 
@@ -110,6 +111,24 @@ class PackageCommand extends Command
 
         if (! $this->option('keep')) {
             File::deleteDirectory($root);
+        }
+
+        // 5. Fiche signée : sans elle, la version se télécharge mais n'est pas proposée aux sites installés.
+        $manifest = substr($zipPath, 0, -4).'.json';
+        File::delete($manifest);
+        if ($key = $this->option('key')) {
+            $public = Release::publicKey();
+            if (! $public || ! is_file($key)) {
+                $this->error('Clé de publication introuvable (voir « geniuspress:release-key »).');
+
+                return self::FAILURE;
+            }
+            $notes = json_decode((string) @file_get_contents(resource_path('release/notes.json')), true)[$version] ?? [];
+            $php = preg_match('/(\d+\.\d+)/', (string) (json_decode((string) file_get_contents(base_path('composer.json')), true)['require']['php'] ?? ''), $m) ? $m[1] : '8.3';
+            $json = Release::sign($zipPath, $version, $php, $notes, (string) file_get_contents($key));
+            Release::parse($json, $public); // la clé privée correspond bien à la clé publique livrée
+            File::put($manifest, $json);
+            $this->info('Version signée : '.$manifest);
         }
 
         $this->info(sprintf('Paquet prêt : %s (%s Mo, %d fichiers du projet)', $zipPath, number_format(filesize($zipPath) / 1048576, 1, ',', ' '), $count));

@@ -6,6 +6,7 @@
     <p class="mt-2 text-sm text-slate-500">
             <a href="{{ route('console.customers.show', $order->customer) }}" class="hover:text-brand-600">{{ $order->customer->name }} · {{ $order->customer->email }}</a>
             · {{ Labels::status($order->status) }} @if ($order->paid_at)· {{ __('payée le :date', ['date' => $order->paid_at->isoFormat('lll')]) }}@endif
+            @if ($order->isPaid())· <a href="{{ route('console.orders.invoice', $order) }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 align-middle font-medium text-brand-700 hover:underline"><x-icon name="download" class="h-4 w-4" />{{ __('Facture ou reçu') }}</a>@endif
         </p>
     </x-console.header>
 

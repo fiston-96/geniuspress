@@ -4,7 +4,7 @@
 
 **Un CMS open source avec son propre page builder visuel et un assistant IA intégré**, pensé pour les entreprises, les ONG et les institutions, partout dans le monde.
 
-> Statut : **MVP en développement**. Pas encore prêt pour la production. Voir la [feuille de route](docs/feuille-de-route.html).
+> Statut : **MVP en développement**. Pas encore prêt pour la production. Guides : [documentation](docs/README.md), [in English](docs/en/README.md).
 
 ## Fonctionnalités
 
@@ -13,6 +13,8 @@
 - **Assistant IA (Claude)** : création d'une page à partir d'une description, rédaction et réécriture des textes, traduction des pages, audit SEO et accessibilité.
 - **Site multilingue**, médiathèque, référencement par page, rôles administrateur et éditeur.
 - **Vos données vous appartiennent** : export complet du site en un fichier zip, import dans une autre installation (voir [docs/guide/sauvegarde.md](docs/guide/sauvegarde.md)).
+- **Boutique et gestion commerciale** (facultatif) : caisse, même sans connexion, factures, stock de plusieurs magasins, achats, comptes, rapports, boutique en ligne (voir [docs/guide/boutique.md](docs/guide/boutique.md)).
+- **Mises à jour en un clic** pour les sites installés depuis le paquet zip, avec sauvegarde et retour automatique en cas d'échec (voir [docs/guide/mises-a-jour.md](docs/guide/mises-a-jour.md)).
 - **Sécurité** : tout contenu est nettoyé et validé côté serveur, la clé API est chiffrée et n'est jamais envoyée au navigateur.
 
 ## Prérequis
@@ -90,6 +92,8 @@ Les tests de l'assistant IA utilisent un faux modèle : ils ne font aucun appel 
 | `app/Builder/` | Schéma des widgets, nettoyage du contenu, rendu HTML des pages |
 | `app/Ai/` | Assistant IA et accès à l'API Claude |
 | `app/Http/Controllers/` | Installation, admin, site public |
+| `app/Commerce/` | Boutique : caisse, ventes, stock, comptes, vente en ligne |
+| `app/Updates/` | Mises à jour en un clic |
 | `resources/js/builder/` | Builder React (canevas dans une iframe, panneau, contrôles) |
 | `resources/css/site.css` | Styles de base du site public |
 

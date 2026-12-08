@@ -30,6 +30,12 @@ export function setShopData(sample) {
     }
 }
 
+// Favoris et comparaison (Lists::ICONS) : boutons affichés si le marchand les a activés.
+const LIST_ICONS = {
+    favorites: <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />,
+    compare: <><path d="M8 3 4 7l4 4" /><path d="M4 7h16" /><path d="m16 21 4-4-4-4" /><path d="M20 17H4" /></>,
+};
+
 function Card({ p, o }) {
     const opts = { style: o.style ?? 'shadow', show_category: on(o.show_category ?? true), show_excerpt: !!o.show_excerpt, show_button: on(o.show_button ?? true) };
     return (
@@ -38,6 +44,11 @@ function Card({ p, o }) {
                 {p.image ? <img src={p.image} alt="" draggable={false} /> : <span className="gp-shop-card__placeholder" />}
                 {p.compare ? <span className="gp-shop-badge">{t('Promo')}</span> : !p.in_stock && <span className="gp-shop-badge gp-shop-badge--muted">{t('Épuisé')}</span>}
             </a>
+            {shop().lists?.length > 0 && (
+                <div className="gp-shop-lists">
+                    {shop().lists.map((list) => <span key={list} className={`gp-shop-listbtn gp-shop-listbtn--${list}`}><svg viewBox="0 0 24 24" aria-hidden="true">{LIST_ICONS[list]}</svg></span>)}
+                </div>
+            )}
             <div className="gp-shop-card__body">
                 {opts.show_category && p.category && <p className="gp-shop-card__category">{p.category}</p>}
                 <h3 className="gp-shop-card__title"><a>{p.name}</a></h3>
@@ -157,7 +168,13 @@ export const SHOP_IMPL = {
         },
     },
     cart: {
-        preview: (o) => (
+        preview: (o) => (<>
+            {o.show_favorites && shop().lists?.includes('favorites') && (
+                <a className="gp-shop-cartlink gp-shop-cartlink--favorites">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{LIST_ICONS.favorites}</svg>
+                    <span className="gp-shop-cartlink__count" data-count="1">1</span>
+                </a>
+            )}
             <a className="gp-shop-cartlink">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" /><path d="M3 6h18" /><path d="M16 10a4 4 0 0 1-8 0" />
@@ -165,7 +182,7 @@ export const SHOP_IMPL = {
                 <span className="gp-shop-cartlink__count" data-count="2">2</span>
                 {o.show_label && <span>{o.label || t('Panier')}</span>}
             </a>
-        ),
+        </>),
         css: (o, h) => {
             h.responsive('align', (v) => ({ 'text-align': v }));
             h.rule(`${h.sel} .gp-shop-cartlink`, { '--gp-cart-color': o.color, '--gp-cart-size': o.size != null ? `${o.size}px` : null, '--gp-cart-badge': o.badge_color });

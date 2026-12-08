@@ -48,6 +48,7 @@
             </select>
         </label>
         <button type="submit" class="gp-btn gp-btn-sm">{{ __('Rechercher', [], $locale) }}</button>
+        @include('public.shop.partials.list-links')
     </form>
 
     @if ($products->count())

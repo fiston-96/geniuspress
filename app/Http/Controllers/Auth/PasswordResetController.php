@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Notifications\PasswordChanged;
+use App\Platform\EmailVerification;
 use App\Platform\Models\Customer;
 use App\Platform\Models\Operator;
 use App\Platform\PlatformNotifier;
@@ -82,6 +83,10 @@ class PasswordResetController extends Controller
             function ($account, string $password) {
                 // Le modèle hache le mot de passe (cast « hashed ») ; les sessions « rester connecté » sont coupées.
                 $account->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
+                // Le lien reçu par e-mail prouve que l'adresse est bien la sienne.
+                if ($account instanceof Customer) {
+                    EmailVerification::confirm($account);
+                }
                 event(new PasswordReset($account));
                 PlatformNotifier::send($account, new PasswordChanged(route(match (true) {
                     $account instanceof Customer => 'platform.password.request',

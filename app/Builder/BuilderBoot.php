@@ -78,6 +78,7 @@ final class BuilderBoot
 
         return [
             'enabled' => true,
+            'lists' => array_values(array_filter(array_keys(\App\Commerce\Online\Lists::MAX), fn ($l) => \App\Commerce\Online\Lists::enabled($l))),
             'products' => $cards,
             'options' => $products->map(fn ($p) => ['value' => $p->id, 'label' => $p->name])->values()->all(),
             'categories' => \App\Commerce\Online\Catalog::categories()->load('media')->map(fn ($c) => [

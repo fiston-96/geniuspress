@@ -41,7 +41,12 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
             Route::get('/google/retour', [GoogleController::class, 'callback'])->defaults('audience', 'customer')->middleware('throttle:20,1')->name('google.callback');
         });
 
-        Route::middleware('auth:customer')->group(function () {
+        // Confirmation de l'adresse e-mail : le lien marche connecté ou non.
+        Route::get('/confirmer/{customer}/{hash}', [Customer\EmailVerificationController::class, 'verify'])->whereNumber('customer')->where('hash', '[0-9a-f]{64}')->middleware('throttle:20,1')->name('email.verify');
+
+        // auth.session : un mot de passe changé ferme les sessions ouvertes ailleurs.
+        Route::middleware(['auth:customer', 'auth.session'])->group(function () {
+            Route::post('/confirmer', [Customer\EmailVerificationController::class, 'send'])->middleware('throttle:3,1,email-verify')->name('email.send');
             Route::post('/deconnexion', [Customer\AuthController::class, 'logout'])->name('logout');
 
             Route::name('customer.')->group(function () {
@@ -50,6 +55,7 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
                 Route::get('/mon-compte', [Customer\DashboardController::class, 'account'])->name('account');
                 Route::get('/commandes', [Customer\OrderController::class, 'index'])->name('orders');
                 Route::put('/pays', [Customer\DashboardController::class, 'country'])->name('country');
+                Route::put('/facturation', [Customer\DashboardController::class, 'billing'])->name('billing');
                 Route::put('/sms', [Customer\DashboardController::class, 'sms'])->name('sms');
                 Route::get('/affiliation', [Customer\ReferralController::class, 'index'])->name('referrals');
                 Route::post('/affiliation/retrait', [Customer\ReferralController::class, 'payout'])->middleware('throttle:5,1')->name('referrals.payout');
@@ -101,6 +107,7 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
                 Route::post('/domaines/{domain}/code-transfert', [Customer\DomainController::class, 'authCode'])->middleware('throttle:platform-authcode')->name('domains.authcode');
 
                 Route::get('/commandes/{order:number}', [Customer\OrderController::class, 'show'])->name('orders.show');
+                Route::get('/commandes/{order:number}/facture', [Customer\OrderController::class, 'invoice'])->middleware('throttle:30,1,invoice')->name('orders.invoice');
                 Route::post('/commandes/{order:number}/payer', [Customer\OrderController::class, 'pay'])->middleware('throttle:10,1')->name('orders.pay');
                 Route::post('/commandes/{order:number}/verifier', [Customer\OrderController::class, 'check'])->middleware('throttle:20,1')->name('orders.check');
                 Route::post('/commandes/{order:number}/code', [Customer\OrderController::class, 'authorizePayment'])->middleware('throttle:platform-otp')->name('orders.authorize');
@@ -145,6 +152,7 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
 
         // Affiliation : réglages, commissions, retraits Mobile Money.
         Route::get('/affiliation', [Console\ReferralController::class, 'index'])->name('referrals.index');
+        Route::put('/factures/reglages', [Console\OperatorController::class, 'invoices'])->name('invoices.settings');
         Route::put('/affiliation/reglages', [Console\ReferralController::class, 'settings'])->name('referrals.settings');
         Route::post('/affiliation/commissions/{commission}/annuler', [Console\ReferralController::class, 'cancel'])->name('referrals.cancel');
         Route::post('/affiliation/retraits/{payout}/envoye', [Console\ReferralController::class, 'paid'])->name('referrals.payouts.paid');
@@ -188,6 +196,7 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
 
         Route::get('/orders', [Admin\OrderController::class, 'index'])->name('orders.index');
         Route::get('/orders/{order}', [Admin\OrderController::class, 'show'])->name('orders.show');
+        Route::get('/orders/{order}/facture', [Admin\OrderController::class, 'invoice'])->name('orders.invoice');
         Route::post('/orders/{order}/deliver', [Admin\OrderController::class, 'deliver'])->name('orders.deliver');
 
         Route::get('/domains', [Admin\OrderController::class, 'domains'])->name('domains.index');

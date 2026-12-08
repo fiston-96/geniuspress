@@ -61,6 +61,8 @@ class OnlineController extends Controller
             'style' => ['nullable', Rule::in(Storefront::STYLES)],
             'ratio' => ['nullable', Rule::in(Storefront::RATIOS)],
             'radius' => ['nullable', 'integer', 'min:0', 'max:40'],
+            'favorites' => ['nullable', 'boolean'],
+            'compare' => ['nullable', 'boolean'],
             'gateways' => ['nullable', 'array'],
             'gateways.*' => ['nullable', 'array'],
             'gateways.*.*' => ['nullable', 'string', 'max:500'],

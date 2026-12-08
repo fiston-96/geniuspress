@@ -11,4 +11,10 @@ Artisan::command('inspire', function () {
 \Illuminate\Support\Facades\Schedule::command('geniuspress:newsletter-send')->everyMinute()->withoutOverlapping(20);
 
 // Sauvegarde automatique (réglage du site : chaque jour, chaque semaine ou jamais) ; la commande décide si elle est due.
-\Illuminate\Support\Facades\Schedule::command('geniuspress:backup --auto')->hourly()->withoutOverlapping(120);
+// Une fois par heure, mais pas à une minute précise : sans cron, les tâches ne partent qu'au passage d'un visiteur.
+\Illuminate\Support\Facades\Schedule::command('geniuspress:backup --auto')->everyMinute()->withoutOverlapping(120)
+    ->when(fn () => \Illuminate\Support\Facades\Cache::add('gp-tick-backup', 1, 3540));
+
+// Nouvelle version de GeniusPress : une recherche par jour.
+\Illuminate\Support\Facades\Schedule::command('geniuspress:update-check')->everyMinute()
+    ->when(fn () => \Illuminate\Support\Facades\Cache::add('gp-tick-update', 1, 86100));

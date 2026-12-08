@@ -63,7 +63,7 @@ final class DemoShop
         return [
             'pickup' => ! empty($shop['pickup']), 'delivery' => ! empty($shop['delivery_methods']),
             'delivery_methods' => array_values((array) ($shop['delivery_methods'] ?? [])),
-            'cod' => true, 'manual' => false, 'manual_instructions' => '', 'min_order' => 0, 'per_page' => 12, 'show_out_of_stock' => true,
+            'cod' => true, 'manual' => false, 'manual_instructions' => '', 'min_order' => 0, 'per_page' => 12, 'show_out_of_stock' => true, 'favorites' => true,
         ] + array_intersect_key((array) ($shop['look'] ?? []), array_flip(['style', 'ratio', 'radius']));
     }
 

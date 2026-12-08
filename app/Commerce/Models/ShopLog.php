@@ -37,7 +37,8 @@ class ShopLog extends Model
             'sale.credit_forced' => __('Plafond de crédit dépassé'), 'payment.cancelled' => __('Règlement annulé'),
             'expense.cancelled' => __('Dépense annulée'), 'account.adjusted' => __('Solde d’un compte corrigé'), 'account.cancelled' => __('Opération de compte annulée'),
             'loyalty.adjusted' => __('Points de fidélité corrigés'), 'loyalty.renewed' => __('Carte de fidélité remplacée'),
-            'register.closed' => __('Caisse clôturée'),
+            'register.closed' => __('Caisse clôturée'), 'sale.offline' => __('Vendu hors ligne'), 'sale.offline_stock' => __('Vendu hors ligne sans stock suffisant'),
+            'sale.offline_total' => __('Vendu hors ligne : total recalculé'),
             'order.confirmed' => __('Commande en ligne confirmée'), 'order.paid' => __('Commande en ligne payée'),
             'order.status' => __('Commande en ligne : statut changé'), 'order.cancelled' => __('Commande en ligne annulée'),
         ];

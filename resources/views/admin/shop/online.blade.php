@@ -12,9 +12,12 @@
             <h1 class="text-2xl font-semibold tracking-tight text-night">{{ __('Vente en ligne') }}</h1>
             <p class="mt-1 text-sm text-slate-500">{{ __('Vos produits « visibles en ligne » se vendent sur le site, avec le même stock que la caisse.') }}</p>
         </div>
+        <div class="flex flex-wrap gap-2">
+        <a href="{{ route('admin.shop.coupons.index') }}" class="inline-flex items-center gap-2 rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-night hover:bg-paper"><x-icon name="badge-percent" class="h-4 w-4" />{{ __('Codes promo') }}</a>
         @if ($config['enabled'])
             <a href="{{ $shopUrl }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-night hover:bg-paper"><x-icon name="eye" class="h-4 w-4" />{{ __('Voir la boutique') }}</a>
         @endif
+        </div>
     </div>
     @include('admin.shop.partials.errors')
     @if (session('error'))<p class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ session('error') }}</p>@endif
@@ -53,6 +56,11 @@
                 <label class="block text-sm font-medium text-night">{{ __('Arrondi (px)') }}
                     <input type="number" name="radius" value="{{ old('radius', $config['radius']) }}" min="0" max="40" class="{{ $input }}">
                 </label>
+            </div>
+            <div class="flex flex-wrap gap-x-6 gap-y-2">
+                @foreach (['favorites' => __('Favoris (cœur sur chaque produit)'), 'compare' => __('Comparaison de produits')] as $key => $label)
+                    <label class="flex items-center gap-2 text-sm font-medium text-night"><input type="checkbox" name="{{ $key }}" value="1" @checked($errors->any() ? old($key) : $config[$key]) class="h-4 w-4 rounded border-line"> {{ $label }}</label>
+                @endforeach
             </div>
         </section>
 

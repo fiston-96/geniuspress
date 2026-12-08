@@ -40,7 +40,7 @@ final class Commerce
     public const CURRENCIES = ['USD' => 2, 'EUR' => 2, 'CDF' => 0, 'XOF' => 0, 'XAF' => 0, 'GNF' => 0, 'RWF' => 0, 'BIF' => 0, 'KES' => 2, 'UGX' => 0, 'TZS' => 0, 'NGN' => 2, 'GHS' => 2, 'MAD' => 2, 'TND' => 3, 'DZD' => 2, 'CAD' => 2, 'CHF' => 2, 'GBP' => 2, 'ZAR' => 2];
 
     /** Options activables par le marchand (réglage shop_features) ; une option inactive ne montre rien. */
-    public const FEATURES = ['variants', 'lots', 'serials', 'price_lists', 'dual_currency', 'commissions', 'loyalty'];
+    public const FEATURES = ['variants', 'lots', 'serials', 'price_lists', 'dual_currency', 'commissions', 'loyalty', 'offline'];
 
     public static function featureLabels(): array
     {
@@ -52,6 +52,7 @@ final class Commerce
             'dual_currency' => [__('Double devise'), __('Paiement en caisse dans une seconde devise au taux du jour, monnaie rendue dans l’une ou l’autre, caisse comptée par devise.')],
             'commissions' => [__('Commissions des vendeurs'), __('Un pourcentage par vendeur (fiche utilisateur) ou par catégorie de produits, calculé par période dans les rapports.')],
             'loyalty' => [__('Fidélité'), __('Points gagnés à chaque achat, utilisés en remise à la caisse, carte client à QR code.')],
+            'offline' => [__('Caisse hors ligne'), __('La caisse continue de vendre quand la connexion coupe : les ventes sont gardées sur l’appareil, puis envoyées dès qu’elle revient.')],
         ];
     }
 

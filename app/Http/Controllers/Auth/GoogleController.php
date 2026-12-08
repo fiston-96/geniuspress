@@ -73,6 +73,7 @@ class GoogleController extends Controller
             $customer = app(PlatformAccounts::class)->register(
                 Str::limit($profile['name'], 120, ''), $profile['email'], Str::password(32), null, null,
                 in_array($profile['locale'], array_keys((array) config('geniuspress.ui_locales')), true) ? $profile['locale'] : app()->getLocale(),
+                verified: true,
             );
             $created = true;
             app(\App\Platform\Referrals\Referrals::class)->attach($customer, $request->cookie(\App\Platform\Referrals\Referrals::COOKIE));
@@ -80,13 +81,23 @@ class GoogleController extends Controller
         if (! $customer->isActive()) {
             throw new PlatformException(__('Ce compte est suspendu. Contactez-nous.'));
         }
+        // Compte ouvert par mot de passe sans jamais confirmer l'adresse : rien ne dit qu'il l'a été par
+        // son propriétaire. Google le prouve maintenant ; l'ancien mot de passe ne doit plus ouvrir le compte.
+        $replaced = ! $created && $customer->email_verified_at === null && $customer->google_id === null;
+        if ($replaced) {
+            $customer->forceFill(['password' => Str::password(32), 'remember_token' => Str::random(60)]);
+        }
         $customer->forceFill(['google_id' => $profile['id'], 'email_verified_at' => $customer->email_verified_at ?? now()])->save();
 
         Auth::guard('customer')->login($customer, true);
         $request->session()->regenerate();
 
         return redirect()->intended(route('platform.customer.dashboard'))
-            ->with('status', $created ? __('Bienvenue ! Votre compte GeniusPress est créé.') : null);
+            ->with('status', match (true) {
+                $created => __('Bienvenue ! Votre compte GeniusPress est créé.'),
+                $replaced => __('Compte relié à Google. Par sécurité, l’ancien mot de passe ne fonctionne plus : « Mot de passe oublié » permet d’en choisir un nouveau.'),
+                default => null,
+            });
     }
 
     /** Administration d'un site : seulement un compte déjà créé par un administrateur. */

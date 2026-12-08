@@ -28,6 +28,14 @@ class OrderController extends Controller
         return view('platform.admin.orders.show', ['order' => $order->load(['customer', 'items', 'payments'])]);
     }
 
+    /** Facture (ou reçu) telle que le client la reçoit. */
+    public function invoice(Order $order)
+    {
+        abort_unless($order->isPaid(), 404);
+
+        return \App\Platform\Http\Controllers\Customer\OrderController::pdf(\App\Platform\Invoices\Invoices::document($order));
+    }
+
     /** Relance la livraison des lignes en échec d'une commande payée. */
     public function deliver(Order $order, OrderFulfiller $fulfiller)
     {

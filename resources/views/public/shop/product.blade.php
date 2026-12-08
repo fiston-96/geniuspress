@@ -34,7 +34,10 @@
             @endif
         </div>
         <div class="gp-shop-product__info">
-            <h1 class="gp-shop-product__title">{{ $product->name }}</h1>
+            <div class="gp-shop-product__head">
+                <h1 class="gp-shop-product__title">{{ $product->name }}</h1>
+                @include('public.shop.partials.lists', ['productId' => $product->id, 'productName' => $product->name])
+            </div>
             <p class="gp-shop-price gp-shop-price--lg">
                 <span class="gp-shop-price__now">{{ Money::format($price) }}</span>
                 @if ($compare)<del class="gp-shop-price__was">{{ Money::format($compare) }}</del>@endif

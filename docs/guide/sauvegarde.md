@@ -1,6 +1,21 @@
 # Sauvegarder, exporter et importer un site
 
-Vos données vous appartiennent. GeniusPress peut à tout moment rassembler tout votre site dans **un seul fichier zip**, pour le sauvegarder ou pour le déplacer vers une autre installation : un autre hébergeur, un VPS, un ordinateur hors ligne…
+Vos données vous appartiennent. GeniusPress propose deux outils, dans **Système → Sauvegarde** (administrateurs uniquement) :
+
+| | Sauvegarde complète | Export |
+|---|---|---|
+| Sert à | Remettre **ce** site dans un état enregistré | Déplacer le contenu vers **une autre** installation |
+| Contient | Toute la base (comptes, boutique et réglages compris) et tous les fichiers envoyés | Pages, articles, médias, thème et réglages publics |
+
+## Sauvegardes complètes
+
+- **Sauvegarder maintenant** crée une sauvegarde, gardée sur le serveur et jamais publique. Téléchargez-en une de temps en temps : une copie sur le même serveur ne protège pas d'une panne de ce serveur.
+- **Sauvegarde automatique** : chaque jour ou chaque semaine, en gardant les dernières de votre choix. Elle fonctionne sans cron, grâce aux visites du site ; un site très peu visité a intérêt à utiliser l'adresse secrète indiquée sous *Tâches planifiées*.
+- **Restaurer** remet tout le site dans l'état choisi. L'état actuel est d'abord sauvegardé, puis vous devez vous reconnecter.
+
+Une sauvegarde complète contient des données personnelles et des réglages privés : rangez le fichier en lieu sûr. Les clés des prestataires y sont chiffrées avec la clé `APP_KEY` du fichier `.env` ; sur un autre serveur, reprenez cette clé ou saisissez-les de nouveau.
+
+En ligne de commande : `php artisan geniuspress:backup`.
 
 ## Ce que contient l'export
 
@@ -46,7 +61,7 @@ php artisan geniuspress:import site.zip --replace   # restaurer une sauvegarde
 php artisan geniuspress:import site.zip --no-settings
 ```
 
-Pour une sauvegarde automatique chaque nuit, ajoutez la commande d'export à la planification de votre serveur (cron).
+Pour un export automatique chaque nuit, ajoutez cette commande à la planification de votre serveur (cron).
 
 ## Sécurité
 

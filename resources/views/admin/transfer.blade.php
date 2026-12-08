@@ -2,7 +2,7 @@
 @section('title', __('Sauvegarde'))
 @section('content')
 @php
-    $kindLabels = ['auto' => __('Automatique'), 'manuelle' => __('Manuelle'), 'avant-restauration' => __('Avant restauration')];
+    $kindLabels = ['auto' => __('Automatique'), 'manuelle' => __('Manuelle'), 'avant-restauration' => __('Avant restauration'), 'avant-mise-a-jour' => __('Avant mise à jour')];
     $size = fn (int $b) => $b >= 1048576 ? number_format($b / 1048576, 1, ',', ' ').' Mo' : number_format($b / 1024, 0, ',', ' ').' Ko';
 @endphp
     <h1 class="text-2xl font-bold tracking-tight text-night">{{ __('Sauvegarde et restauration') }}</h1>

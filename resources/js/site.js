@@ -935,6 +935,35 @@ document.addEventListener('submit', async (event) => {
         button?.removeAttribute('disabled');
     }
 });
+// Favoris et comparaison : même principe que le panier ; tous les boutons du produit suivent.
+document.addEventListener('submit', async (event) => {
+    const form = event.target.closest?.('form[data-gp-list-form]');
+    if (!form || !window.fetch) return;
+    event.preventDefault();
+    const button = form.querySelector('[type="submit"]');
+    if (button.getAttribute('aria-busy') === 'true') return;
+    button.setAttribute('aria-busy', 'true');
+    try {
+        const response = await fetch(form.getAttribute('action'), { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+        const data = await response.json();
+        if (!data.list) throw new Error('refus');
+        document.querySelectorAll(`[data-gp-list-button="${data.list}:${data.product}"]`).forEach((el) => {
+            const label = data.active ? el.dataset.remove : el.dataset.add;
+            el.setAttribute('aria-pressed', String(data.active));
+            el.setAttribute('aria-label', label);
+            el.title = label;
+        });
+        document.querySelectorAll(`[data-gp-list-count="${data.list}"]`).forEach((el) => {
+            el.textContent = String(data.count);
+            el.dataset.count = String(data.count);
+        });
+        if (data.message) gpShopToast(data.message, data.url, data.error, data.link);
+    } catch {
+        form.submit();
+    } finally {
+        button.removeAttribute('aria-busy');
+    }
+});
 document.querySelectorAll('[data-gp-gallery]').forEach((gallery) => {
     const main = gallery.querySelector('[data-gp-gallery-main]');
     gallery.querySelectorAll('[data-gp-gallery-thumb]').forEach((thumb) => thumb.addEventListener('click', () => {

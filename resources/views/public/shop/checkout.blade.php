@@ -27,6 +27,7 @@
         <form class="gp-shop-checkout__grid" method="post" @if ($demo) action="#" onsubmit="return false" @else action="{{ route('shop.checkout') }}" @endif data-gp-checkout>
             @csrf
             <input type="hidden" name="locale" value="{{ $locale }}">
+            <input type="hidden" name="seen" value="{{ \App\Commerce\Online\Cart::seen($cart) }}">
             <div class="gp-shop-checkout__main">
                 <fieldset class="gp-shop-box">
                     <legend>{{ __('Vos coordonnées', [], $locale) }}</legend>
@@ -45,7 +46,7 @@
                 <fieldset class="gp-shop-box">
                     <legend>{{ __('Livraison', [], $locale) }}</legend>
                     @foreach ($methods as $i => $method)
-                        @php($fee = \App\Commerce\Online\Storefront::fee($method, $cart['subtotal']))
+                        @php($fee = \App\Commerce\Online\Storefront::cartFee($method, $cart))
                         <label class="gp-shop-choice">
                             <input type="radio" required name="delivery_choice" value="m{{ $i }}" data-delivery="delivery" data-fee="{{ $fee }}" @checked($old('delivery_choice', $defaultDelivery === 'delivery' && $i === 0 ? 'm0' : null) === 'm'.$i)>
                             <span><span class="gp-shop-choice__name"><strong>{{ $method['name'] }}</strong> <em>{{ $fee > 0 ? Money::format($fee) : __('Gratuit', [], $locale) }}</em></span>
@@ -93,9 +94,14 @@
                     <p class="gp-shop-summary__row"><span>{{ Money::quantity($line['quantity']) }} × {{ $line['name'] }}</span><span>{{ Money::format($line['total']) }}</span></p>
                 @endforeach
                 <p class="gp-shop-summary__row"><span>{{ __('Sous-total', [], $locale) }}</span><strong>{{ Money::format($cart['subtotal']) }}</strong></p>
+                @if ($cart['discount'] > 0)
+                    <p class="gp-shop-summary__row"><span>{{ __('Code promo :code', ['code' => $cart['coupon']['code']], $locale) }}</span><strong>−{{ Money::format($cart['discount']) }}</strong></p>
+                @elseif ($cart['coupon']['problem'])
+                    <p class="gp-shop-note" role="status">{{ $cart['coupon']['problem'] }}</p>
+                @endif
                 <p class="gp-shop-summary__row"><span>{{ __('Livraison', [], $locale) }}</span><strong data-gp-fee data-free="{{ __('Gratuit', [], $locale) }}">—</strong></p>
-                <p class="gp-shop-summary__row gp-shop-summary__total"><span>{{ __('Total', [], $locale) }}</span><strong data-gp-total data-subtotal="{{ $cart['subtotal'] }}" data-currency="{{ \App\Commerce\Commerce::currency() }}" data-decimals="{{ \App\Commerce\Money::decimals() }}">{{ Money::format($cart['subtotal']) }}</strong></p>
-                @if ($min_order > 0 && $cart['subtotal'] + 0.004 < $min_order)
+                <p class="gp-shop-summary__row gp-shop-summary__total"><span>{{ __('Total', [], $locale) }}</span><strong data-gp-total data-subtotal="{{ $cart['net'] }}" data-currency="{{ \App\Commerce\Commerce::currency() }}" data-decimals="{{ \App\Commerce\Money::decimals() }}">{{ Money::format($cart['net']) }}</strong></p>
+                @if ($min_order > 0 && $cart['net'] + 0.004 < $min_order)
                     <p class="gp-shop-flash is-error">{{ __('Commande minimale : :amount.', ['amount' => Money::format($min_order)], $locale) }}</p>
                 @endif
                 <button type="submit" class="gp-btn gp-btn-lg gp-shop-summary__cta" @disabled($demo)>{{ __('Valider la commande', [], $locale) }}</button>

@@ -67,6 +67,21 @@ class DashboardController extends CustomerController
         return back()->with('status', __('Pays enregistré : :country.', ['country' => \App\Platform\Countries::name($data['country'])]));
     }
 
+    /** Coordonnées portées sur les prochaines factures (une facture émise ne change pas). */
+    public function billing(Request $request)
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'company' => ['nullable', 'string', 'max:120'],
+            'address' => ['nullable', 'string', 'max:190'],
+            'postal_code' => ['nullable', 'string', 'max:20'],
+            'city' => ['nullable', 'string', 'max:100'],
+        ]);
+        $this->customer($request)->update($data);
+
+        return back()->with('status', __('Coordonnées de facturation enregistrées.'));
+    }
+
     /** Recevoir (ou non) les SMS importants de la plateforme. */
     public function sms(\Illuminate\Http\Request $request)
     {
