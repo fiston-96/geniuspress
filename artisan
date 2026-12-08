@@ -6,6 +6,14 @@ use Symfony\Component\Console\Input\ArgvInput;
 
 define('LARAVEL_START', microtime(true));
 
+// « php artisan test » : le mode « develop » de Xdebug avant 3.4.4 fait planter PHP quand une exception
+// est levée dans Http::fake (bugs.xdebug.org/2352). PHPUnit, lancé dans un autre processus, démarre sans
+// ce mode ; les autres (debug, coverage…) sont gardés, et un XDEBUG_MODE déjà choisi est respecté.
+if (($argv[1] ?? null) === 'test' && extension_loaded('xdebug') && getenv('XDEBUG_MODE') === false) {
+    $modes = array_diff(array_map('trim', explode(',', (string) ini_get('xdebug.mode'))), ['develop', '']);
+    $_ENV['XDEBUG_MODE'] = implode(',', $modes) ?: 'off'; // transmis au processus enfant par Symfony Process
+}
+
 // Register the Composer autoloader...
 require __DIR__.'/vendor/autoload.php';
 

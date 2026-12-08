@@ -33,6 +33,10 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
+        // Des contrôleurs appellent set_time_limit(300) : sans remise à zéro, la limite resterait active
+        // pour toute la suite (un seul processus) et arrêterait PHP pendant un test sans rapport.
+        set_time_limit(0);
+
         // Le client de test se présente par défaut comme un navigateur anglais :
         // les tests tournent en français, la langue source de l'interface.
         $this->withHeader('Accept-Language', 'fr');
