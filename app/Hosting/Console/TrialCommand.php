@@ -5,6 +5,7 @@ namespace App\Hosting\Console;
 use App\Hosting\HostingAccounts;
 use App\Hosting\HostingException;
 use App\Hosting\Site;
+use App\Hosting\SiteCommandRunner;
 use App\Hosting\SiteProvisioner;
 use App\Hosting\Trials;
 use App\Models\User;
@@ -21,12 +22,13 @@ use Throwable;
  *   php artisan geniuspress:trial resume cooperative
  *   php artisan geniuspress:trial delete cooperative --force
  *   php artisan geniuspress:trial expire      (planifiée toutes les heures)
+ *   php artisan geniuspress:trial backup      (planifiée toutes les heures : sauvegardes du jour)
  *   php artisan geniuspress:trial migrate     (après chaque mise à jour du code)
  */
 class TrialCommand extends Command
 {
     protected $signature = 'geniuspress:trial
-        {action : list, create, extend, suspend, resume, delete, expire, migrate ou ai}
+        {action : list, create, extend, suspend, resume, delete, expire, migrate, backup ou ai}
         {site? : Adresse du site (ex. cooperative)}
         {--email= : create : e-mail du compte propriétaire}
         {--name= : create : nom du site}
@@ -49,6 +51,7 @@ class TrialCommand extends Command
                 'delete' => $this->deleteSite($provisioner),
                 'expire' => $this->expire($provisioner),
                 'migrate' => $this->migrateAll($provisioner),
+                'backup' => $this->backupAll(),
                 // IA des sites existants : branchée sur le compte de leur client (crédits).
                 'ai' => $this->connectAi($provisioner),
                 default => $this->invalid(),
@@ -167,6 +170,29 @@ class TrialCommand extends Command
         return $failed ? self::FAILURE : self::SUCCESS;
     }
 
+    /**
+     * Sauvegarde automatique de chaque site en ligne, visité ou non. Chaque site garde son réglage
+     * (chaque jour par défaut) : la commande y décide si une sauvegarde est due.
+     */
+    private function backupAll(): int
+    {
+        $runner = app(SiteCommandRunner::class);
+        $done = $failed = 0;
+        foreach ($this->argument('site') ? [$this->site()] : Site::query()->live()->orderBy('id')->get() as $site) {
+            try {
+                $runner->run((string) $site->slug, ['geniuspress:backup', '--auto'], 1800);
+                $done++;
+            } catch (Throwable $e) {
+                report($e);
+                $failed++;
+                $this->error('✗ '.$site->slug.' : '.$e->getMessage());
+            }
+        }
+        $this->info(__('Sites hébergés vérifiés : :done, échecs : :failed.', ['done' => $done, 'failed' => $failed]));
+
+        return $failed ? self::FAILURE : self::SUCCESS;
+    }
+
     private function connectAi(SiteProvisioner $provisioner): int
     {
         $sites = $this->argument('site') ? [$this->site()] : Site::query()->live()->orderBy('id')->get();
@@ -190,7 +216,7 @@ class TrialCommand extends Command
 
     private function invalid(): int
     {
-        $this->error(__('Action inconnue. Actions : list, create, extend, suspend, resume, delete, expire, migrate.'));
+        $this->error(__('Action inconnue. Actions : list, create, extend, suspend, resume, delete, expire, migrate, backup.'));
 
         return self::FAILURE;
     }

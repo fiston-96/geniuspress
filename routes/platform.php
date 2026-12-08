@@ -90,6 +90,10 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
 
                 Route::get('/domaines', [Customer\DomainController::class, 'index'])->name('domains');
                 Route::post('/domaines', [Customer\DomainController::class, 'buy'])->middleware('throttle:20,1')->name('domains.buy');
+                // Domaine acheté ailleurs, relié à un site hébergé.
+                Route::post('/domaines/externes', [Customer\ExternalDomainController::class, 'store'])->middleware('throttle:20,1')->name('domains.external.store');
+                Route::post('/domaines/externes/{external}/brancher', [Customer\ExternalDomainController::class, 'connect'])->middleware('throttle:20,1')->name('domains.external.connect');
+                Route::delete('/domaines/externes/{external}', [Customer\ExternalDomainController::class, 'destroy'])->name('domains.external.destroy');
                 Route::post('/domaines/{domain}/renouveler', [Customer\DomainController::class, 'renew'])->name('domains.renew');
                 Route::post('/domaines/{domain}/brancher', [Customer\DomainController::class, 'connect'])->middleware('throttle:10,1')->name('domains.connect');
                 Route::post('/domaines/{domain}/debrancher', [Customer\DomainController::class, 'disconnect'])->name('domains.disconnect');
@@ -181,6 +185,7 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
         Route::get('/plans', [Admin\PlanController::class, 'index'])->name('plans.index');
         Route::get('/plans/create', [Admin\PlanController::class, 'create'])->name('plans.create');
         Route::post('/plans', [Admin\PlanController::class, 'store'])->name('plans.store');
+        Route::post('/plans/verifier', [Admin\PlanController::class, 'checkAvailability'])->middleware('throttle:10,1')->name('plans.availability');
         Route::get('/plans/{plan}/edit', [Admin\PlanController::class, 'edit'])->name('plans.edit');
         Route::put('/plans/{plan}', [Admin\PlanController::class, 'update'])->name('plans.update');
 

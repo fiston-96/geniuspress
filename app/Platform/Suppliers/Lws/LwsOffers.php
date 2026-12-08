@@ -40,8 +40,8 @@ final class LwsOffers
             'name' => ['fr' => 'Web Business', 'en' => 'Web Business'],
             'description' => ['fr' => 'Pour les entreprises, les ONG et les agences qui gèrent de nombreux sites.', 'en' => 'For businesses, NGOs and agencies running many websites.'],
             'features' => [
-                'fr' => ['50 sites hébergés', '300 Go d’espace disque SSD', '100 adresses e-mail professionnelles', 'Performances triplées', 'Assistance prioritaire', 'Certificat HTTPS gratuit', 'Sauvegardes automatiques chaque jour', 'Trafic illimité'],
-                'en' => ['50 hosted websites', '300 GB SSD disk space', '100 professional email addresses', 'Three times the performance', 'Priority support', 'Free HTTPS certificate', 'Automatic daily backups', 'Unlimited traffic'],
+                'fr' => ['50 sites hébergés', '300 Go d’espace disque SSD', '100 adresses e-mail professionnelles', 'Performances triplées', 'Certificat HTTPS gratuit', 'Sauvegardes automatiques chaque jour', 'Trafic illimité'],
+                'en' => ['50 hosted websites', '300 GB SSD disk space', '100 professional email addresses', 'Three times the performance', 'Free HTTPS certificate', 'Automatic daily backups', 'Unlimited traffic'],
             ],
         ],
         // ─── Mail pro (prix par boîte) ───────────────────────────────────

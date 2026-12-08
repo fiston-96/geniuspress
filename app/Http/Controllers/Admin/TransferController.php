@@ -17,7 +17,7 @@ class TransferController extends Controller
             'maxUpload' => min(self::bytes(ini_get('upload_max_filesize')), self::bytes(ini_get('post_max_size'))),
             // Sauvegardes complètes et tâches planifiées (mutualisé : sans cron).
             'backups' => app(\App\Backup\Backups::class)->all(),
-            'backupFrequency' => \App\Models\Setting::read('backup_frequency', 'off'),
+            'backupFrequency' => \App\Backup\Backups::frequency(),
             'backupKeep' => (int) \App\Models\Setting::read('backup_keep', 7),
             'cron' => [
                 'url' => \App\Scheduling\WebCron::url(),

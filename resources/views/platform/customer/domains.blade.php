@@ -3,10 +3,12 @@
 @section('content')
 @php use App\Platform\Labels; use App\Platform\Money; @endphp
     <h1 class="text-2xl font-semibold tracking-tight">{{ __('Noms de domaine') }}</h1>
+    @if ($selling || $query !== '')
     <form class="mt-6 flex flex-wrap gap-2">
         <input name="q" value="{{ $query }}" required maxlength="120" placeholder="monassociation.org" aria-label="{{ __('Nom de domaine') }}" class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
         <button class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500">{{ __('Vérifier la disponibilité') }}</button>
     </form>
+    @endif
     @if ($error)<p class="mt-3 text-sm text-red-600">{{ $error }}</p>@endif
 
     @if ($results && $contactFields)
@@ -60,6 +62,7 @@
         </script>
     @endif
 
+    @if ($selling || $domains->isNotEmpty() || $externals === null)
     <h2 class="mt-10 font-semibold">{{ __('Mes domaines') }}</h2>
     <div class="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
         @forelse ($domains as $domain)
@@ -104,4 +107,54 @@
             <p class="px-5 py-4 text-sm text-slate-500">{{ __('Aucun domaine.') }}</p>
         @endforelse
     </div>
+    @endif
+
+    @if ($externals !== null)
+        {{-- Domaine acheté ailleurs : enregistrements à recopier, puis branchement sur un site hébergé. --}}
+        <section id="domaine-existant" class="mt-10">
+            <h2 class="font-semibold">{{ __('Un domaine que vous avez déjà') }}</h2>
+            <p class="mt-1 text-sm text-slate-500">{{ __('Affichez votre site GeniusPress à l’adresse d’un domaine acheté ailleurs. Il reste chez son gestionnaire actuel.') }}</p>
+            <form method="POST" action="{{ route('platform.customer.domains.external.store') }}" class="mt-3 flex flex-wrap gap-2">@csrf
+                <input name="external_domain" value="{{ old('external_domain') }}" required maxlength="190" autocomplete="off" spellcheck="false" placeholder="monassociation.org" aria-label="{{ __('Nom de domaine') }}" class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                <button class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500">{{ __('Ajouter mon domaine') }}</button>
+            </form>
+            @if ($externals->isNotEmpty())
+                <div class="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white text-sm">
+                    @foreach ($externals as $external)
+                        @php $connected = $external->site_slug ? $liveSites->firstWhere('slug', $external->site_slug) : null; @endphp
+                        <div class="px-5 py-4">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div><span class="font-medium">{{ $external->name }}</span>
+                                    @if ($connected)<span class="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">{{ __('Branché sur :site', ['site' => $connected->name]) }}</span>@endif
+                                </div>
+                                <form method="POST" action="{{ route('platform.customer.domains.external.destroy', $external) }}" onsubmit="return confirm(@js(__('Retirer ce domaine ? Votre site ne s’affichera plus à cette adresse.')))">@csrf @method('DELETE')
+                                    <button class="rounded-lg p-2 text-slate-500 hover:text-red-600" title="{{ __('Retirer ce domaine') }}" aria-label="{{ __('Retirer ce domaine') }}"><x-icon name="trash-2" class="h-4 w-4" /></button>
+                                </form>
+                            </div>
+                            <details class="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs" @if (! $connected) open @endif>
+                                <summary class="cursor-pointer font-medium text-slate-700">{{ __('Zone DNS') }}</summary>
+                                <p class="mt-2 text-slate-600">{{ __('Ajoutez ces trois enregistrements dans la zone DNS du domaine, chez son gestionnaire, puis branchez-le. Le dernier prouve que le domaine est à vous.') }}</p>
+                                <div class="overflow-x-auto"><table class="mt-2 font-mono">
+                                    @foreach ($external->records() as $record)
+                                        <tr><td class="pr-3 font-semibold">{{ $record['type'] }}</td><td class="pr-3">{{ $record['name'] }}</td><td class="break-all">{{ $record['value'] }}</td></tr>
+                                    @endforeach
+                                </table></div>
+                            </details>
+                            @if ($liveSites->isNotEmpty())
+                                <form method="POST" action="{{ route('platform.customer.domains.external.connect', $external) }}" class="mt-3 flex flex-wrap items-center gap-2">@csrf
+                                    <label for="external-site-{{ $external->id }}" class="text-slate-600">{{ __('Afficher mon site à cette adresse :') }}</label>
+                                    <select id="external-site-{{ $external->id }}" name="site" class="rounded-lg border border-slate-300 px-2 py-1 text-sm">
+                                        @foreach ($liveSites as $site)<option value="{{ $site->slug }}" @selected($external->site_slug === $site->slug)>{{ $site->name }} ({{ $site->host }})</option>@endforeach
+                                    </select>
+                                    <button class="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-500">{{ $connected ? __('Changer') : __('Brancher') }}</button>
+                                </form>
+                            @else
+                                <p class="mt-3 text-slate-500">{{ __('Créez d’abord un site : vous pourrez ensuite lui donner l’adresse de votre domaine.') }}</p>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+        </section>
+    @endif
 @endsection

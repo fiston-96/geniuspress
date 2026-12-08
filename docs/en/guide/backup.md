@@ -10,7 +10,7 @@ Your data belongs to you. GeniusPress offers two tools, under **System → Backu
 ## Full backups
 
 - **Back up now** creates a backup, kept on the server and never public. Download one from time to time: a copy on the same server does not protect you from that server failing.
-- **Automatic backup**: every day or every week, keeping as many recent ones as you choose. It works without cron, thanks to visits to the site; a site with very few visits should use the secret address shown under *Scheduled tasks*.
+- **Automatic backup**: every day or every week, keeping as many recent ones as you choose. On a website hosted by GeniusPress, it runs daily with nothing to set up. It works without cron, thanks to visits to the site; a site with very few visits should use the secret address shown under *Scheduled tasks*.
 - **Restore** puts the whole site back into the chosen state. The current state is backed up first, then you need to sign in again.
 
 A full backup contains personal data and private settings: store the file somewhere safe. Provider keys in it are encrypted with the `APP_KEY` from the `.env` file; on another server, reuse that key or enter them again.

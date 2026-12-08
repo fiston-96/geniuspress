@@ -169,7 +169,9 @@ GeniusPress revend des services LWS avec sa marge, sans que LWS apparaisse dans 
   dans la file « À livrer » de la console (`platform_services.pending_action`), les exploitants sont
   prévenus, puis le client quand l'équipe marque le service comme livré (`ServiceDesk`).
 - **Marges** : coûts synchronisés chaque nuit (`geniuspress:suppliers sync` : extensions et offres
-  « lws » ; prix LWS mensuel × 12 pour une offre annuelle), taux de change (1 € = x devise) et marge
+  « lws » ; `LwsCatalog::packages` lit les prix annuels `prices_by_year` et l'ancien format mensuel, et
+  rapproche « LWS Perso » de « Perso » ; une formule d'hébergement web introuvable est signalée dans la
+  console et, la nuit, aux exploitants, une fois par semaine au plus), taux de change (1 € = x devise) et marge
   conseillée réglés dans la console (`SupplierPricing`). Les prix de vente restent ceux de l'exploitant ;
   « Appliquer les prix conseillés » les recalcule pour les extensions.
 - **Solde** : `geniuspress:suppliers balance` chaque heure, alerte aux exploitants sous le seuil (une fois par jour).
@@ -377,7 +379,23 @@ la console revient sous `/console`. Les exploitants devront se reconnecter dans 
   mot de passe oublié confirment aussi l'adresse. Un compte à mot de passe jamais confirmé, repris par Google, perd son ancien
   mot de passe. Exiger la confirmation avant un essai : réglage de la console, inactif par défaut.
 
-## 15. Reste à faire
+## 15. Ne vendre que ce qui peut être livré
+
+`App\Platform\Availability` décide si une offre peut être montrée et payée. Elle ne s'applique qu'en vente réelle (paiement
+simulé fermé).
+
+- **Hébergement web automatique** : le fournisseur doit être connecté, hors mode test, avec un solde prépayé d'au moins 1,2 fois
+  le coût de l'offre (LWS), ou une formule et une place libres sur le serveur (WHM). État lu chaque heure par
+  `geniuspress:availability`, gardé 24 h dans le réglage privé `platform_supply` : sans contrôle récent, l'offre est masquée.
+  **Lancer la commande juste après un déploiement.**
+- **Offres livrées par l'équipe** (mail pro, stockage, offre « manuelle ») et **renouvellements** : jamais bloqués.
+- Le contrôle est fait à l'affichage (`sellable`), à la commande (`assertSellable`) et au paiement (`assertPayable`). La console
+  affiche « Masquée » et la raison dans la liste des offres, avec un bouton pour vérifier tout de suite.
+- **Textes de la vitrine** : `Availability::facts()` donne les faits (carte, pays, domaines, CinetPay, boutique hébergée, modèles
+  payants) à `website/showcase.php` et `website/site.php`. Ils sont lus quand le site est construit : lancer
+  `geniuspress:website --import` **sur le serveur** et le refaire quand un moyen de paiement ou la vente de domaines ouvre ou ferme.
+
+## 16. Reste à faire
 
 - `npm run build` au déploiement : les vues de la plateforme utilisent quelques classes Tailwind nouvelles.
 

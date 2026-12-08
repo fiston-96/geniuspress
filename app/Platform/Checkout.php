@@ -54,6 +54,7 @@ class Checkout
                 $meta['request'] = mb_substr($request, 0, 1000);
             }
         }
+        app(Availability::class)->assertSellable($customer, $plan, $meta['domain'] ?? null);
         // Prix à l'unité (mail pro : par boîte) : quantité choisie par le client.
         $quantity = $plan->perUnit() ? max(1, min(100, (int) ($options['quantity'] ?? 1))) : 1;
         if ($quantity > 1) {
@@ -116,6 +117,8 @@ class Checkout
         if ($order->status !== 'pending') {
             throw new PlatformException(__('Cette commande n’est plus en attente de paiement.'));
         }
+        // La commande a pu attendre : pas d'argent pris pour une offre devenue impossible à livrer.
+        app(Availability::class)->assertPayable($order);
         if (($details['gateway'] ?? null) === 'cinetpay') {
             return $this->payWithCinetPay($order, strtoupper((string) ($details['country'] ?? '')));
         }
@@ -247,6 +250,7 @@ class Checkout
      */
     public function payWithWallet(Order $order): Payment
     {
+        app(Availability::class)->assertPayable($order);
         $payment = DB::transaction(function () use ($order) {
             $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
             if ($locked->status !== 'pending') {

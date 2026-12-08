@@ -2,6 +2,7 @@
 
 namespace App\Platform\Http\Controllers\Customer;
 
+use App\Platform\Availability;
 use App\Platform\Checkout;
 use App\Platform\Models\Plan;
 use App\Platform\Models\Subscription;
@@ -15,12 +16,12 @@ use Throwable;
 /** Offres, packs de crédits IA et modèles de sites payants. */
 class ShopController extends CustomerController
 {
-    public function plans(Request $request)
+    public function plans(Request $request, Availability $availability)
     {
         $customer = $this->customer($request);
 
         return view('platform.customer.plans', [
-            'plans' => Plan::query()->active()->orderBy('sort')->orderBy('price')->get()->groupBy('kind'),
+            'plans' => $availability->sellable(Plan::query()->active()->orderBy('sort')->orderBy('price')->get())->groupBy('kind'),
             // Comptes cPanel suspendus (échus) gardés à l'écran : le client les renouvelle en un clic.
             'services' => $customer->services()->with('plan')->where(fn ($q) => $q->whereIn('status', ['pending', 'active', 'failed'])
                 ->orWhere(fn ($q) => $q->where('provider', 'whm')->where('status', 'expired')))->latest('id')->get(),

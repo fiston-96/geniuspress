@@ -81,6 +81,8 @@ class HostingServiceProvider extends ServiceProvider
             $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
                 if (config('hosting.enabled')) {
                     $schedule->command('geniuspress:trial expire')->hourly()->withoutOverlapping();
+                    // Sauvegardes du jour, à côté des autres tâches : une grosse médiathèque prend du temps.
+                    $schedule->command('geniuspress:trial backup')->hourlyAt(20)->withoutOverlapping()->runInBackground();
                 }
             });
         }

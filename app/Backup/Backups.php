@@ -246,10 +246,16 @@ final class Backups
         return $count;
     }
 
+    /** Rythme choisi dans l'administration ; à défaut, chaque jour sur un site hébergé par la plateforme. */
+    public static function frequency(): string
+    {
+        return (string) (Setting::read('backup_frequency') ?? (app(\App\Hosting\CurrentSite::class)->isHosted() ? 'daily' : 'off'));
+    }
+
     /** Sauvegarde automatique si elle est due (réglage « backup_frequency »), puis ménage. */
     public function runScheduled(): ?string
     {
-        $frequency = Setting::read('backup_frequency', 'off');
+        $frequency = self::frequency();
         if (! in_array($frequency, ['daily', 'weekly'], true)) {
             return null;
         }

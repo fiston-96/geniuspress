@@ -63,6 +63,8 @@ class Setting extends Model
         // Serveur revendeur cPanel (WHM) : adresse, identifiant revendeur, jeton d'API chiffré.
         'platform_whm_host', 'platform_whm_port', 'platform_whm_user', 'platform_whm_token', 'platform_whm_token_hint',
         'platform_supplier_markup', 'platform_supplier_rates', 'platform_domain_registrar',
+        // Dernier état connu des fournisseurs : solde, formules, places restantes (App\Platform\Availability).
+        'platform_supply',
         // Paiements : prestataire actif, clés Monerails chiffrées et leurs indices.
         'platform_payment_gateway', 'platform_monerails_key', 'platform_monerails_key_hint',
         'platform_monerails_webhook_secret', 'platform_monerails_webhook_secret_hint', 'platform_monerails_usd',

@@ -5,10 +5,12 @@ namespace App\Platform\Http\Controllers\Customer;
 use App\Hosting\HostingException;
 use App\Hosting\SiteProvisioner;
 use App\Hosting\Trials;
+use App\Platform\Availability;
 use App\Platform\Checkout;
 use App\Platform\Domains\DomainService;
 use App\Platform\Domains\ManagesDns;
 use App\Platform\Models\Domain;
+use App\Platform\Models\ExternalDomain;
 use App\Platform\PlatformException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -46,7 +48,10 @@ class DomainController extends CustomerController
             'contactFields' => $contactFields,
             'contactLabels' => DomainService::contactLabels(),
             'maxRenew' => $maxRenew,
+            'selling' => Availability::domains(),
             'domains' => $customer->domains()->orderBy('name')->get(),
+            'externals' => ExternalDomainController::enabled() ? ExternalDomain::query()->where('customer_id', $customer->id)->orderBy('name')->get() : null,
+            'liveSites' => config('hosting.enabled') ? $trials->sitesFor($customer)->filter->isLive()->values() : collect(),
             'sites' => $this->canConnect($domains) ? $trials->sitesFor($customer)->filter->isLive()->values() : collect(),
         ]);
     }

@@ -3,6 +3,7 @@
 namespace App\Platform\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Platform\Availability;
 use App\Platform\Models\Plan;
 use App\Platform\Money;
 use App\Platform\PlanLimits;
@@ -12,12 +13,25 @@ use Illuminate\Validation\Rule;
 /** Offres : hébergement, options et packs de crédits IA, avec prix et périodes. */
 class PlanController extends Controller
 {
-    public function index()
+    public function index(Availability $availability)
     {
         return view('platform.admin.plans.index', [
+            'availability' => $availability,
             'plans' => Plan::query()->withCount(['subscriptions' => fn ($q) => $q->whereIn('status', ['trialing', 'active'])])
                 ->orderBy('kind')->orderBy('sort')->orderBy('id')->get(),
         ]);
+    }
+
+    /** Relève tout de suite l'état des fournisseurs (après une recharge du solde, par exemple). */
+    public function checkAvailability(Availability $availability)
+    {
+        if ($errors = $availability->refresh()) {
+            return back()->withErrors(['availability' => __('Vérification impossible : :error', ['error' => implode(' ', $errors)])]);
+        }
+        $plans = Plan::query()->active()->get();
+        $hidden = $plans->count() - $availability->sellable($plans)->count();
+
+        return back()->with('status', $hidden ? __('Vérification terminée : :count offre(s) masquée(s), car non livrable(s).', ['count' => $hidden]) : __('Vérification terminée : toutes les offres en vente sont livrables.'));
     }
 
     public function create()

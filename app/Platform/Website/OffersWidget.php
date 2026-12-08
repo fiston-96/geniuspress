@@ -5,10 +5,12 @@ namespace App\Platform\Website;
 use App\Builder\Icons;
 use App\Builder\RenderContext;
 use App\Builder\Widgets\Widget;
+use App\Platform\Availability;
 use App\Platform\Labels;
 use App\Platform\Models\Plan;
 use App\Platform\Models\TldPrice;
 use App\Platform\Money;
+use App\Platform\PlanLimits;
 
 /**
  * Offres de la plateforme, lues en direct (vitrine geniuspress.site) : les offres en vente
@@ -81,6 +83,7 @@ class OffersWidget extends Widget
     {
         $kinds = array_values(array_intersect(array_map('trim', explode(',', (string) ($s['kinds'] ?? 'web_hosting,mail,storage'))), Plan::KINDS));
         $plans = $kinds ? Plan::query()->active()->whereIn('kind', $kinds)->orderByRaw($this->kindOrder($kinds))->orderBy('sort')->orderBy('price')->get() : collect();
+        $plans = app(Availability::class)->sellable($plans);
         $button = (string) ($s['button_text'] ?? __('Commander'));
 
         // Une catégorie par type d'offre, dans l'ordre demandé ; les domaines après le site GeniusPress.
@@ -153,6 +156,10 @@ class OffersWidget extends Widget
     private function planCard(Plan $plan, string $button, bool $featured = false): string
     {
         $features = $plan->featureList();
+        // Limites réelles de l'offre de site, toujours affichées : pages, articles, médias.
+        if ($plan->kind === 'hosting') {
+            array_unshift($features, ucfirst(PlanLimits::content($plan)));
+        }
         if ($plan->trial_days > 0) {
             array_unshift($features, __(':days jours d’essai gratuit', ['days' => $plan->trial_days]));
         }
@@ -171,7 +178,7 @@ class OffersWidget extends Widget
     private function domainsCard(string $button): ?string
     {
         $tlds = TldPrice::query()->where('active', true)->orderBy('register_price')->limit(8)->get();
-        if ($tlds->isEmpty()) {
+        if ($tlds->isEmpty() || ! Availability::domains()) {
             return null;
         }
         $cheapest = $tlds->first();
@@ -188,7 +195,7 @@ class OffersWidget extends Widget
     private function domainFinder(): string
     {
         $tlds = TldPrice::query()->where('active', true)->orderBy('register_price')->limit(9)->get();
-        if ($tlds->isEmpty()) {
+        if ($tlds->isEmpty() || ! Availability::domains()) {
             return '';
         }
         $prices = $tlds->map(fn (TldPrice $tld) => '<li><span class="gp-domainfinder__tld">.'.e($tld->tld).'</span>'

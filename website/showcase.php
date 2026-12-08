@@ -22,6 +22,12 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
     $widgets = count(AppServiceProvider::CORE_WIDGETS);
     $templates = count($catalog);
     $pagesPerLang = $templates * 8;
+    // Ce que la plateforme sait vraiment faire au moment de construire la vitrine (paiements, domaines,
+    // modèles payants) : rien n'est annoncé avant d'être ouvert. Relancer la construction après un changement.
+    $facts = \App\Platform\Availability::facts();
+    $free = $templates - $facts['paid_templates'];
+    $pay = $facts['cards'] ? $t('Mobile Money ou carte bancaire', 'Mobile Money or bank card') : 'Mobile Money';
+    $where = $facts['countries'] ? $t(' dans '.$facts['countries'].' pays d’Afrique', ' in '.$facts['countries'].' African countries') : '';
     $pick = fn (array $ids) => array_map(fn ($id) => S::card($id, $catalog[$id], $lang), $ids);
 
     // Palette des widgets du builder (icône, nom).
@@ -176,7 +182,7 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
                     ]), 'icon_color' => 'global:accent', 'text_color' => 'rgba(255,255,255,0.85)', 'gap' => 12]),
                 ], '50%', ['gap' => 28]),
                 K::col([
-                    // Conversation d'exemple.
+                    K::p($t('Exemple de conversation', 'Sample conversation'), ['font_size' => 13, 'color' => 'rgba(255,255,255,0.6)']),
                     K::box([K::p($t('<p>Nous sommes une ONG d’éducation. Nous voulons présenter nos écoles et recevoir des dons.</p>', '<p>We are an education NGO. We want to present our schools and receive donations.</p>'), ['font_size' => 16, 'line_height' => '1.6', 'color' => $encre])],
                         ['background_color' => '#ffffff', 'border_radius' => ['t' => 16, 'r' => 16, 'b' => 4, 'l' => 16], 'padding' => ['t' => 16, 'r' => 20, 'b' => 16, 'l' => 20], 'width' => '86%', 'align_self' => 'end']),
                     K::box([
@@ -212,8 +218,8 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
                         $t('Animations, carrousels, titres animés | Inclus | Version payante de l’éditeur', 'Animations, carousels, animated headings | Included | Paid version of the editor'),
                         $t('En-tête, pied de page et articles sur mesure | Inclus | Version payante de l’éditeur', 'Custom header, footer and article layout | Included | Paid version of the editor'),
                         $t('Site en plusieurs langues | Inclus | Extension payante', 'Multilingual website | Included | Paid add-on'),
-                        $t('Assistant IA qui rédige vos pages | Inclus | Extension', 'AI assistant that writes your pages | Included | Add-on'),
-                        $t('Modèles prêts par secteur d’activité | '.$templates.', en français et en anglais | Rares', 'Ready-made templates by sector | '.$templates.', in French and English | Rare'),
+                        $t('Assistant IA qui rédige vos pages | Intégré, payé à l’usage | Extension', 'AI assistant that writes your pages | Built in, pay as you go | Add-on'),
+                        $t('Modèles prêts par secteur d’activité | '.$templates.', en français et en anglais'.($free < $templates ? ', dont '.$free.' gratuits' : '').' | Rares', 'Ready-made templates by sector | '.$templates.', in French and English'.($free < $templates ? ', '.$free.' of them free' : '').' | Rare'),
                         $t('Export complet en un fichier | Inclus | Extension', 'Full export in one file | Included | Add-on'),
                     ]),
                     'header' => true, 'striped' => true, 'header_bg' => 'global:secondary', 'header_color' => '#ffffff', 'border_color' => $bord, 'font_size' => 16, 'font_size_mobile' => 14,
@@ -224,10 +230,10 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
             K::section($theme, [
                 $intro($t('Partout dans le monde', 'Anywhere in the world'), $t('Pensé pour la réalité du terrain', 'Designed for real conditions on the ground')),
                 K::grid([
-                    $feature('laptop', $t('Même sans Internet', 'Even without Internet'), $t('Installez GeniusPress sur un ordinateur et travaillez hors ligne. Publiez quand la connexion revient.', 'Install GeniusPress on a computer and work offline. Publish when the connection is back.')),
+                    $feature('laptop', $t('Même sans Internet', 'Even without Internet'), $t('Installez GeniusPress sur un ordinateur et travaillez hors ligne. Quand la connexion revient, exportez le site et importez-le en ligne.', 'Install GeniusPress on a computer and work offline. When the connection is back, export the site and import it online.')),
                     $feature('smartphone', $t('Léger sur mobile', 'Light on mobile'), $t('Des sites rapides, lisibles et faciles à toucher sur téléphone, même avec une petite connexion.', 'Fast, readable, easy-to-tap websites on phones, even on a weak connection.')),
                     $feature('message-circle', $t('WhatsApp et appel', 'WhatsApp and calls'), $t('Bouton WhatsApp flottant, appel en un geste, partage des articles sur WhatsApp.', 'Floating WhatsApp button, one-tap calling, article sharing on WhatsApp.')),
-                    $feature('wallet', $t('Paiement en ligne', 'Online payment'), $t('Domaines, hébergement et mail pro se paient en ligne, dans votre devise, avec les moyens de paiement de votre pays.', 'Domains, hosting and business email are paid online, in your currency, with the payment methods of your country.')),
+                    $feature('wallet', $t('Paiement en ligne', 'Online payment'), $t('L’hébergement et le mail pro se paient en ligne par '.$pay.$where.', dans la monnaie du pays.', 'Hosting and business email are paid online by '.$pay.$where.', in the local currency.')),
                 ], 4, ['gap' => 20, 'gap_mobile' => 16]),
             ], ['background_color' => $sable, 'gap' => 48]),
 
@@ -235,8 +241,8 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
             K::section($theme, [K::box([
                 K::eyebrow($t('Nouveau', 'New'), ['align' => 'center', 'color' => 'global:accent', 'font_size' => 13, 'font_family' => 'global:body']),
                 K::h($t('GeniusPress est désormais hébergeur', 'GeniusPress is now a hosting provider'), 'h2', ['align' => 'center', 'font_size' => 44, 'font_size_mobile' => 30, 'font_weight' => '400', 'line_height' => '1.15', 'color' => '#ffffff']),
-                K::p('<p>'.$t('Votre site sur geniuspress.site, à essayer 14 jours sans payer, nom de domaine à votre nom, hébergement web, mail pro et stockage en ligne : tout se commande et se paie en ligne depuis votre espace client, où que vous soyez.',
-                    'Your website on geniuspress.site, free to try for 14 days, a domain name in your name, web hosting, business email and online storage: everything is ordered and paid online from your account, wherever you are.').'</p>',
+                K::p('<p>'.$t('Votre site sur geniuspress.site, à essayer 14 jours sans payer, '.($facts['domains'] ? 'nom de domaine à votre nom, ' : '').'hébergement web, mail pro et stockage en ligne : tout se commande depuis votre espace client et se paie en ligne par '.$pay.$where.'.',
+                    'Your website on geniuspress.site, free to try for 14 days, '.($facts['domains'] ? 'a domain name in your name, ' : '').'web hosting, business email and online storage: everything is ordered from your account and paid online by '.$pay.$where.'.').'</p>',
                     ['align' => 'center', 'font_size' => 18, 'line_height' => '1.7', 'color' => 'rgba(255,255,255,0.8)']),
                 K::buttons([K::btn($theme, $t('Voir les offres', 'See the offers'), $u('hosting'), 'accent'), K::btn($theme, $t('Essayer 14 jours', 'Try it for 14 days'), '/compte/inscription', 'outline-light')], 'center'),
             ], ['gap' => 18, 'content_width' => 'boxed', 'max_width' => 820, 'padding' => $zero])], ['background_color' => 'global:secondary', 'padding' => ['t' => 88, 'r' => 20, 'b' => 88, 'l' => 20], 'padding_mobile' => ['t' => 56, 'b' => 56]]),
@@ -245,13 +251,13 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
             B::faq($theme, [
                 'eyebrow' => 'FAQ',
                 'title' => $t('Questions fréquentes', 'Frequently asked questions'),
-                'intro' => $t('Une autre question ? La documentation et le code sont ouverts à tous.', 'Another question? The documentation and the code are open to everyone.'),
-                'buttons' => [[$t('Lire la documentation', 'Read the documentation'), $u('docs')]],
+                'intro' => $t('Une autre question ? La documentation est ouverte à tous, et vous pouvez nous écrire en français ou en anglais.', 'Another question? The documentation is open to everyone, and you can write to us in French or English.'),
+                'buttons' => [[$t('Lire la documentation', 'Read the documentation'), $u('docs')], [$t('Nous écrire', 'Write to us'), $u('contact')]],
                 'items' => [
-                    [$t('GeniusPress est-il vraiment gratuit ?', 'Is GeniusPress really free?'), $t('Oui. Il est publié sous licence AGPL-3.0 : vous pouvez l’installer, l’utiliser et le modifier librement. Deux choses sont payantes : l’assistant IA, qui s’appuie sur un service d’IA payé à l’usage, et une partie des modèles (un modèle de chaque secteur reste gratuit). Tout le reste fonctionne sans eux.', 'Yes. It is released under the AGPL-3.0 license: you can install, use and modify it freely. Only the AI assistant has a cost: it relies on a pay-as-you-go AI service, and everything else works without it.')],
+                    [$t('GeniusPress est-il vraiment gratuit ?', 'Is GeniusPress really free?'), $t('Oui. Il est publié sous licence AGPL-3.0 : vous pouvez l’installer, l’utiliser et le modifier librement. Deux choses sont payantes : l’assistant IA, qui s’appuie sur un service d’IA payé à l’usage, et une partie des modèles (chaque secteur a au moins un modèle gratuit). Tout le reste fonctionne sans eux.', 'Yes. It is released under the AGPL-3.0 license: you can install, use and modify it freely. Two things are paid: the AI assistant, which relies on a pay-as-you-go AI service, and some of the templates (every sector has at least one free template). Everything else works without them.')],
                     [$t('Faut-il savoir coder ?', 'Do I need to know how to code?'), $t('Non. Choisissez un modèle, laissez l’assistant rédiger, puis cliquez sur ce que vous voulez changer dans l’éditeur visuel.', 'No. Pick a template, let the assistant write, then click whatever you want to change in the visual editor.')],
                     [$t('Puis-je utiliser les modèles et leurs photos ?', 'Can I use the templates and their photos?'), $t('Oui. Les photos viennent de Pixabay, sous une licence qui autorise l’usage commercial. Remplacez-les par les vôtres quand vous voulez.', 'Yes. The photos come from Pixabay, under a license that allows commercial use. Replace them with your own whenever you like.')],
-                    [$t('Où mon site est-il hébergé ?', 'Where is my website hosted?'), $t('Où vous voulez : chez un hébergeur classique, sur votre propre serveur ou sur un ordinateur du bureau. Vous pouvez tout exporter et déménager à tout moment.', 'Wherever you want: with a regular web host, on your own server or on an office computer. You can export everything and move at any time.')],
+                    [$t('Où mon site est-il hébergé ?', 'Where is my website hosted?'), $t('Où vous voulez : chez nous, chez un autre hébergeur, sur votre propre serveur ou sur un ordinateur du bureau. Vous pouvez tout exporter et déménager à tout moment.', 'Wherever you want: with us, with another web host, on your own server or on an office computer. You can export everything and move at any time.')],
                     [$t('Mon site peut-il être en plusieurs langues ?', 'Can my site be in several languages?'), $t('Oui : chaque page a une version par langue, et l’assistant peut traduire une page en gardant sa mise en page.', 'Yes: each page has one version per language, and the assistant can translate a page while keeping its layout.')],
                 ],
             ]),
@@ -261,7 +267,7 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
                 K::eyebrow($t('Newsletter', 'Newsletter'), ['align' => 'center', 'font_size' => 13, 'color' => 'global:primary', 'font_family' => 'global:body']),
                 K::h($t('Suivez l’aventure GeniusPress', 'Follow the GeniusPress journey'), 'h2', [
                     'align' => 'center', 'font_size' => 40, 'font_size_tablet' => 36, 'font_size_mobile' => 30, 'font_weight' => '400', 'line_height' => '1.15', 'color' => $encre]),
-                K::p('<p>'.$t('Nouveaux modèles, nouvelles fonctions et conseils pour votre site, une ou deux fois par mois.', 'New templates, new features and tips for your website, once or twice a month.').'</p>',
+                K::p('<p>'.$t('Un e-mail quand il y a du nouveau : modèles, fonctions et conseils pour votre site.', 'An email when there is something new: templates, features and tips for your website.').'</p>',
                     ['align' => 'center', 'font_size' => 18, 'font_size_mobile' => 16, 'line_height' => '1.7', 'color' => $doux]),
                 K::w('newsletter', [
                     'layout' => 'inline',
@@ -339,7 +345,7 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
                     ])],
                     ['title' => $t('Boutique et caisse', 'Store and point of sale'), 'html' => $li([
                         $t('Boutique en ligne : rayons, variantes, panier, livraison et retrait, suivi des commandes.', 'Online store: departments, variants, cart, delivery and pickup, order tracking.'),
-                        $t('Paiement à la livraison, par carte ou Mobile Money, avec votre propre compte Stripe, Flutterwave ou Monerails, ou par CinetPay avec GeniusPress après acceptation de votre demande.', 'Cash on delivery, card or Mobile Money, with your own Stripe, Flutterwave or Monerails account, or CinetPay through GeniusPress once your request is accepted.'),
+                        $t('Paiement à la livraison, par carte ou Mobile Money, avec votre propre compte Stripe, Flutterwave ou Monerails'.($facts['cinetpay'] ? ', ou par CinetPay avec GeniusPress après acceptation de votre demande' : '').'.', 'Cash on delivery, card or Mobile Money, with your own Stripe, Flutterwave or Monerails account'.($facts['cinetpay'] ? ', or CinetPay through GeniusPress once your request is accepted' : '').'.'),
                         $t('Caisse, tickets, factures, devis et avoirs ; clients, acomptes et dettes.', 'Point of sale, receipts, invoices, quotes and credit notes; customers, deposits and balances.'),
                         $t('Un seul stock pour la boutique en ligne et les magasins ; fournisseurs et achats.', 'One stock for the online store and your shops; suppliers and purchases.'),
                         $t('Comptes, dépenses et rapports : ventes, marge, dettes, trésorerie et résultat, exportables en CSV.', 'Accounts, expenses and reports: sales, margin, debts, cash flow and profit, with CSV export.'),
@@ -495,7 +501,7 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
     // offres en direct depuis la console, parcours de commande, questions), comme les hébergeurs locaux ───
     $offers = \App\Platform\Website\OffersWidget::TYPE;
     $check = fn (array $items, string $color = 'global:primary', ?string $text = null) => K::w('icon-list', array_filter([
-        'items' => array_map(fn ($b) => ['icon' => 'lucide:check', 'text' => $b], $items), 'icon_color' => $color, 'icon_size' => 18, 'gap' => 12, 'text_color' => $text,
+        'items' => array_map(fn ($b) => ['icon' => 'lucide:check'] + (is_array($b) ? ['text' => $b[0], 'url' => $b[1]] : ['text' => $b]), $items), 'icon_color' => $color, 'icon_size' => 18, 'gap' => 12, 'text_color' => $text,
     ]));
     // Atout numéroté : « 01 », titre, texte.
     $point = fn (string $n, string $title, string $text) => K::box([
@@ -517,10 +523,11 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
 
     $pages['hosting'] = [
         'title' => $t('Hébergement', 'Hosting'),
-        'meta_title' => $t('Hébergement web, noms de domaine et mail pro · GeniusPress', 'Web hosting, domain names and business email · GeniusPress'),
+        'meta_title' => $facts['domains'] ? $t('Hébergement web, noms de domaine et mail pro · GeniusPress', 'Web hosting, domain names and business email · GeniusPress')
+            : $t('Hébergement web, site et mail pro · GeniusPress', 'Web hosting, website and business email · GeniusPress'),
         'meta_description' => $t(
-            'Hébergement web, site GeniusPress, nom de domaine à votre nom et adresses e-mail professionnelles : des offres claires, payées en ligne dans votre devise, Mobile Money compris.',
-            'Web hosting, GeniusPress website, a domain name in your name and professional email addresses: clear plans, paid online in your currency, Mobile Money included.'
+            'Hébergement web, site GeniusPress'.($facts['domains'] ? ', nom de domaine à votre nom' : '').' et adresses e-mail professionnelles : des offres claires, payées en ligne par '.$pay.$where.'.',
+            'Web hosting, GeniusPress website'.($facts['domains'] ? ', a domain name in your name' : '').' and professional email addresses: clear plans, paid online by '.$pay.$where.'.'
         ),
         'elements' => [
             // 1. Héros : promesse, deux boutons, trois assurances ; aperçu d'un site en ligne ; puis la recherche de domaine.
@@ -531,17 +538,17 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
                         K::h($t('Hébergement web pour votre organisation. Une maison solide pour votre site.', 'Web hosting for your organization. A solid home for your website.'), 'h1', [
                             'font_size' => 54, 'font_size_tablet' => 46, 'font_size_mobile' => 36, 'font_weight' => '400', 'line_height' => '1.08', 'letter_spacing' => '-0.02em', 'color' => $encre]),
                         K::p($t(
-                            '<p>Du premier site de votre association à la plateforme d’une grande organisation, choisissez l’hébergement qui vous ressemble. Comparez nos offres annuelles, trouvez votre nom de domaine et payez en ligne, dans votre devise.</p>',
-                            '<p>From your association’s first website to a large organization’s platform, choose the hosting that fits you. Compare our annual plans, find your domain name and pay online, in your currency.</p>'
+                            '<p>Du premier site de votre association à la plateforme d’une grande organisation, choisissez l’hébergement qui vous ressemble. Comparez nos offres, '.($facts['domains'] ? 'trouvez votre nom de domaine' : 'reliez votre nom de domaine').' et payez en ligne.</p>',
+                            '<p>From your association’s first website to a large organization’s platform, choose the hosting that fits you. Compare our plans, '.($facts['domains'] ? 'find your domain name' : 'connect your domain name').' and pay online.</p>'
                         ), ['font_size' => 19, 'font_size_mobile' => 17, 'line_height' => '1.7', 'color' => $doux]),
                         K::buttons([
                             K::btn($theme, $t('Comparer les offres →', 'Compare the plans →'), '#offres'),
                             K::btn($theme, $t('Découvrir les détails ↓', 'Explore the details ↓'), '#details', 'outline'),
                         ]),
                         K::w('icon-list', ['items' => array_map(fn ($b) => ['icon' => 'lucide:check', 'text' => $b], [
-                            $t('Mobile Money ou carte', 'Mobile Money or card'),
-                            $t('Activé dès le paiement', 'Active once paid'),
-                            $t('Assistance FR et EN', 'Support in FR and EN'),
+                            $pay.$where,
+                            $t('14 jours d’essai pour votre site', '14-day trial for your website'),
+                            $t('Une équipe qui vous répond en français et en anglais', 'A team that answers you in French and English'),
                         ]), 'layout' => 'horizontal', 'icon_color' => 'global:primary', 'icon_size' => 16, 'gap' => 14, 'text_color' => $doux]),
                     ], '58%', ['gap' => 22]),
                     K::col([S::screen('ong-horizon', $lang)], '42%', ['hide_mobile' => true]),
@@ -558,36 +565,36 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
                             'font_size' => 46, 'font_size_tablet' => 40, 'font_size_mobile' => 31, 'font_weight' => '400', 'line_height' => '1.14', 'letter_spacing' => '-0.015em', 'color' => $encre]),
                     ], '45%', ['gap' => 16]),
                     K::col([K::p($t(
-                        '<p>GeniusPress réunit au même endroit tout ce dont votre organisation a besoin pour exister en ligne : le site, le nom de domaine, les adresses e-mail et l’hébergement. Un seul espace client, un seul interlocuteur, des paiements que vous pouvez faire depuis votre téléphone.</p>',
-                        '<p>GeniusPress brings together everything your organization needs to exist online: the website, the domain name, the email addresses and the hosting. One account, one point of contact, payments you can make from your phone.</p>'
+                        '<p>GeniusPress réunit au même endroit ce dont votre organisation a besoin pour exister en ligne : le site, '.($facts['domains'] ? 'le nom de domaine, ' : '').'les adresses e-mail et l’hébergement. Un seul espace client, et des paiements que vous pouvez faire depuis votre téléphone.</p>',
+                        '<p>GeniusPress brings together what your organization needs to exist online: the website, '.($facts['domains'] ? 'the domain name, ' : '').'the email addresses and the hosting. One account, and payments you can make from your phone.</p>'
                     ), ['font_size' => 18, 'line_height' => '1.75', 'color' => $doux])], '55%'),
                 ], ['gap' => 56, 'gap_tablet' => 28, 'align' => 'end', 'content_width' => 'boxed', 'max_width' => 1180]),
                 K::grid([
                     $point('01', $t('Un hébergement fiable', 'Reliable hosting'), $t(
-                        'Certificat HTTPS gratuit, sauvegardes automatiques chaque jour, protection contre les intrusions et panneau cPanel pour gérer vos fichiers, bases de données et e-mails.',
-                        'Free HTTPS certificate, automatic daily backups, intrusion protection and a cPanel control panel to manage your files, databases and email.')),
-                    $point('02', $t('Payé comme vous le souhaitez', 'Paid the way you want'), $t(
-                        'Mobile Money ou carte bancaire, dans la devise de votre pays. Votre hébergement est activé dès que le paiement est confirmé, sans attendre une vérification à la main.',
-                        'Mobile Money or bank card, in your country’s currency. Your hosting is activated as soon as the payment is confirmed, with no manual check to wait for.')),
-                    $point('03', $t('Site, domaine et e-mails au même endroit', 'Website, domain and email in one place'), $t(
-                        'Créez votre site avec l’éditeur visuel, les modèles par secteur et l’assistant IA. Votre domaine et vos adresses e-mail sont reliés automatiquement, sans toucher aux réglages DNS.',
-                        'Build your website with the visual editor, sector templates and the AI assistant. Your domain and email addresses are connected automatically, without touching DNS settings.')),
+                        'Certificat HTTPS gratuit et sauvegarde automatique chaque jour, sur les sites GeniusPress comme sur l’hébergement web.',
+                        'Free HTTPS certificate and automatic daily backup, on GeniusPress websites and on web hosting alike.')),
+                    $point('02', $t('Payé depuis votre téléphone', 'Paid from your phone'), $t(
+                        $pay.$where.', dans la monnaie du pays. Votre site GeniusPress et l’hébergement Web Start sont activés automatiquement après le paiement ; le mail pro et le stockage sont préparés par notre équipe.',
+                        $pay.$where.', in the local currency. Your GeniusPress website and Web Start hosting are activated automatically after payment; business email and storage are set up by our team.')),
+                    $point('03', $t('Site et e-mails au même endroit', 'Website and email in one place'), $t(
+                        'Créez votre site avec l’éditeur visuel, les modèles par secteur et l’assistant IA. Pour relier votre nom de domaine, votre espace client vous donne les réglages exacts à recopier.',
+                        'Build your website with the visual editor, sector templates and the AI assistant. To connect your domain name, your account gives you the exact settings to copy.')),
                     $point('04', $t('Installation et déménagement sans histoires', 'Hassle-free setup and moves'), $t(
-                        'Votre site GeniusPress s’installe sur votre hébergement en un clic, et l’ancien contenu est mis de côté, jamais supprimé. Vous suivez chaque étape depuis votre espace.',
-                        'Your GeniusPress website installs on your hosting in one click, and the old content is set aside, never deleted. You follow every step from your account.')),
+                        'Avec Web Start, votre site GeniusPress s’installe sur votre hébergement depuis votre espace client, et l’ancien contenu est mis de côté, jamais supprimé. Vous suivez chaque étape à l’écran.',
+                        'With Web Start, your GeniusPress website installs on your hosting from your account, and the old content is set aside, never deleted. You follow every step on screen.')),
                 ], 2, ['gap' => 36, 'gap_tablet' => 28, 'content_width' => 'boxed', 'max_width' => 1180]),
                 K::row([
                     K::col([$check([
                         $t('Certificat HTTPS gratuit sur chaque site', 'Free HTTPS certificate on every website'),
                         $t('Sauvegardes automatiques chaque jour', 'Automatic daily backups'),
-                        $t('Panneau cPanel ouvert en un clic, sans mot de passe', 'cPanel opened in one click, no password'),
+                        $t('cPanel ouvert en un clic avec Web Start', 'cPanel opened in one click with Web Start'),
                         $t('Adresses e-mail à votre nom de domaine', 'Email addresses on your domain name'),
                     ])], '50%'),
                     K::col([$check([
                         $t('PHP, MySQL, WordPress et GeniusPress', 'PHP, MySQL, WordPress and GeniusPress'),
-                        $t('Paiement en ligne, Mobile Money compris', 'Online payment, Mobile Money included'),
+                        $t('Paiement en ligne par '.$pay, 'Online payment by '.$pay),
                         $t('Rappels avant chaque échéance', 'Reminders before each renewal'),
-                        $t('Assistance en français et en anglais', 'Support in French and English'),
+                        [$t('Une question ? Écrivez-nous en français ou en anglais', 'A question? Write to us in French or English'), $u('contact')],
                     ])], '50%'),
                 ], ['gap' => 32, 'content_width' => 'boxed', 'max_width' => 1180, 'padding' => ['t' => 8, 'r' => 0, 'b' => 0, 'l' => 0]]),
             ], ['css_id' => 'details', 'gap' => 48, 'gap_mobile' => 32, 'padding' => ['t' => 96, 'r' => 20, 'b' => 88, 'l' => 20], 'padding_mobile' => ['t' => 64, 'b' => 56]]),
@@ -595,11 +602,11 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
             // 3. Les offres, lues en direct depuis la console (prix, contenu), rangées par catégorie.
             K::section($theme, [
                 K::box([
-                    K::h($t('Des offres claires pour votre site, vos e-mails et votre domaine.', 'Clear plans for your website, your email and your domain.'), 'h2', [
+                    K::h($t('Des offres claires pour votre site et vos e-mails.', 'Clear plans for your website and your email.'), 'h2', [
                         'font_size' => 44, 'font_size_tablet' => 38, 'font_size_mobile' => 30, 'font_weight' => '400', 'line_height' => '1.15', 'letter_spacing' => '-0.015em', 'color' => $encre]),
                     K::p($t(
-                        '<p>Comparez les offres publiées. Le nom de domaine se commande à part ; le total de la première année s’affiche avant le paiement, dans votre devise.</p>',
-                        '<p>Compare the published plans. The domain name is ordered separately; the first-year total is shown before payment, in your currency.</p>'
+                        '<p>'.($facts['domains'] ? 'Le nom de domaine se commande à part' : 'Le nom de domaine n’est pas compris : utilisez celui que vous avez déjà').' ; le total s’affiche avant le paiement.</p>',
+                        '<p>'.($facts['domains'] ? 'The domain name is ordered separately' : 'The domain name is not included: use the one you already own').'; the total is shown before payment.</p>'
                     ), ['font_size' => 17, 'line_height' => '1.7', 'color' => $doux]),
                 ], ['gap' => 14, 'content_width' => 'boxed', 'max_width' => 1180, 'padding' => $zero]),
                 K::box([K::w($offers, [
@@ -612,17 +619,19 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
             // 4. Trouver l'hébergement adapté : quatre catégories.
             K::section($theme, [
                 $intro($t('Trouvez ce qu’il vous faut', 'Find what you need'), $t('Votre projet, bien hébergé.', 'Your project, properly hosted.'),
-                    $t('Partez de ce que vous voulez mettre en ligne. Nous vous aidons à choisir si vous hésitez.', 'Start from what you want to put online. We help you choose if you are unsure.')),
-                K::grid([
+                    $t('Partez de ce que vous voulez mettre en ligne. Vous hésitez ? <a href="'.$u('contact').'">Écrivez-nous</a>.', 'Start from what you want to put online. Not sure? <a href="'.$u('contact').'">Write to us</a>.')),
+                K::grid(array_values(array_filter([
                     $kind('01', $t('Site GeniusPress', 'GeniusPress website'), $t('Le site de votre organisation avec l’éditeur visuel, les modèles et l’assistant IA, sans rien installer.', 'Your organization’s website with the visual editor, templates and AI assistant, nothing to install.'),
                         [[$t('Voir les offres de site', 'See website plans'), '#offres-hosting'], [$t('Voir les modèles', 'See the templates'), $u('templates')]]),
-                    $kind('02', $t('Hébergement cPanel', 'cPanel hosting'), $t('Un espace complet sur votre nom de domaine : fichiers, bases de données, e-mails, WordPress ou GeniusPress.', 'A complete space on your domain name: files, databases, email, WordPress or GeniusPress.'),
+                    $kind('02', $t('Hébergement web', 'Web hosting'), $t('Un espace complet sur votre nom de domaine : fichiers, bases de données, e-mails, WordPress ou GeniusPress.', 'A complete space on your domain name: files, databases, email, WordPress or GeniusPress.'),
                         [[$t('Voir l’hébergement web', 'See web hosting'), '#offres-web_hosting']]),
                     $kind('03', $t('Mail pro', 'Business email'), $t('Des adresses à votre nom (contact@votre-organisation.org) sur ordinateur et téléphone, pour inspirer confiance.', 'Addresses in your name (contact@your-organization.org) on computer and phone, to inspire trust.'),
                         [[$t('Voir le mail pro', 'See business email'), '#offres-mail']]),
-                    $kind('04', $t('Nom de domaine', 'Domain name'), $t('Votre adresse sur internet, enregistrée à votre nom et reliée à votre site en un clic.', 'Your address on the internet, registered in your name and connected to your website in one click.'),
-                        [[$t('Chercher mon domaine', 'Search my domain'), '#domaine']]),
-                ], 4, ['gap' => 22, 'content_width' => 'boxed', 'max_width' => 1180]),
+                    $kind('04', $t('Stockage en ligne', 'Online storage'), $t('Un espace partagé pour les documents de votre équipe, synchronisé sur ordinateur et téléphone.', 'A shared space for your team’s documents, synced on computer and phone.'),
+                        [[$t('Voir le stockage', 'See storage'), '#offres-storage']]),
+                    $facts['domains'] ? $kind('05', $t('Nom de domaine', 'Domain name'), $t('Votre adresse sur internet, enregistrée à votre nom et reliée à votre site en un clic.', 'Your address on the internet, registered in your name and connected to your website in one click.'),
+                        [[$t('Chercher mon domaine', 'Search my domain'), '#domaine']]) : null,
+                ])), $facts['domains'] ? 3 : 4, ['gap' => 22, 'content_width' => 'boxed', 'max_width' => 1180]),
             ], ['gap' => 48, 'padding' => ['t' => 96, 'r' => 20, 'b' => 88, 'l' => 20], 'padding_mobile' => ['t' => 64, 'b' => 56]]),
 
             // 4 bis. GeniusPress ou Wix : seulement des faits vérifiables, sources datées sous le tableau.
@@ -654,10 +663,10 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
                 'title' => $t('De la commande à votre site en ligne', 'From order to your website online'),
                 'bg' => 'light',
                 'items' => [
-                    [$t('Choisissez', 'Choose'), $t('Une offre et votre nom de domaine, nouveau ou déjà à vous.', 'A plan and your domain name, new or already yours.')],
-                    [$t('Payez', 'Pay'), $t('En ligne, par Mobile Money ou carte, dans votre devise.', 'Online, by Mobile Money or card, in your currency.')],
-                    [$t('C’est prêt', 'It’s ready'), $t('Votre espace est créé automatiquement et vous êtes prévenu par e-mail.', 'Your space is created automatically and you are notified by email.')],
-                    [$t('Publiez', 'Publish'), $t('Installez votre site en un clic et reliez votre domaine depuis votre espace.', 'Install your website in one click and connect your domain from your account.')],
+                    [$t('Choisissez', 'Choose'), $facts['domains'] ? $t('Une offre et votre nom de domaine, nouveau ou déjà à vous.', 'A plan and your domain name, new or already yours.') : $t('Une offre, et le nom de domaine que vous avez déjà.', 'A plan, and the domain name you already own.')],
+                    [$t('Payez', 'Pay'), $t('En ligne, par '.$pay.', dans la monnaie de votre pays.', 'Online, by '.$pay.', in your country’s currency.')],
+                    [$t('C’est prêt', 'It’s ready'), $t('Vous êtes prévenu par e-mail dès que votre service est en place.', 'You are notified by email as soon as your service is in place.')],
+                    [$t('Publiez', 'Publish'), $t('Choisissez un modèle, mettez vos textes et reliez votre domaine depuis votre espace.', 'Pick a template, add your text and connect your domain from your account.')],
                 ],
             ]),
 
@@ -666,11 +675,13 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
                 'eyebrow' => $t('Questions fréquentes', 'Frequently asked questions'),
                 'title' => $t('Héberger son site chez GeniusPress', 'Hosting your website with GeniusPress'),
                 'items' => [
-                    [$t('Puis-je essayer avant de payer ?', 'Can I try before paying?'), $t('Oui : pendant 14 jours, créez et publiez votre site sur votre-site.geniuspress.site, sans moyen de paiement. Choisissez ensuite une offre pour le garder en ligne. L’assistant IA est inclus dans les offres payantes.', 'Yes: for 14 days, build and publish your website on your-site.geniuspress.site, with no payment details. Then choose a plan to keep it online. The AI assistant is included in the paid plans.')],
-                    [$t('Comment payer ?', 'How do I pay?'), $t('En ligne, depuis votre espace client et dans votre devise, par Mobile Money ou carte bancaire selon votre pays. La commande est activée dès que le paiement est confirmé.', 'Online, from your account and in your currency, by Mobile Money or bank card depending on your country. The order is activated as soon as the payment is confirmed.')],
-                    [$t('Puis-je utiliser mon propre nom de domaine ?', 'Can I use my own domain name?'), $t('Oui. Achetez-le dans votre espace client ou utilisez celui que vous avez déjà, puis reliez-le à votre site ou à votre hébergement.', 'Yes. Buy it from your account or use the one you already have, then connect it to your website or your hosting.')],
-                    [$t('Mon site GeniusPress peut-il aller sur mon hébergement ?', 'Can my GeniusPress website go on my hosting?'), $t('Oui. Depuis votre espace, « Installer sur mon hébergement » copie votre site, ses pages, médias et réglages, sur votre hébergement cPanel, étape par étape. Ce qui s’y trouvait est mis de côté, jamais supprimé.', 'Yes. From your account, “Install on my hosting” copies your website, its pages, media and settings, to your cPanel hosting, step by step. Whatever was there is set aside, never deleted.')],
-                    [$t('Combien de temps pour avoir mes adresses e-mail ?', 'How long until I get my email addresses?'), $t('Avec un hébergement cPanel, vous créez vos adresses vous-même tout de suite. Le mail pro est préparé par notre équipe après le paiement, généralement dans la journée ouvrée.', 'With cPanel hosting, you create your addresses yourself right away. Business email is set up by our team after payment, usually within the business day.')],
+                    [$t('Puis-je essayer avant de payer ?', 'Can I try before paying?'), $t('Oui : pendant 14 jours, créez et publiez votre site sur votre-site.geniuspress.site, sans moyen de paiement. Choisissez ensuite une offre pour le garder en ligne. L’assistant IA n’est pas compris dans l’essai : les offres payantes ont des crédits IA.', 'Yes: for 14 days, build and publish your website on your-site.geniuspress.site, with no payment details. Then choose a plan to keep it online. The AI assistant is not part of the trial: paid plans come with AI credits.')],
+                    [$t('Comment payer ?', 'How do I pay?'), $t('En ligne, depuis votre espace client, par '.$pay.$where.'.'.($facts['cards'] ? '' : ' La carte bancaire n’est pas encore acceptée.').' Le montant dans la monnaie du pays s’affiche avant de payer.', 'Online, from your account, by '.$pay.$where.'.'.($facts['cards'] ? '' : ' Bank cards are not accepted yet.').' The amount in the local currency is shown before you pay.')],
+                    [$t('Puis-je utiliser mon propre nom de domaine ?', 'Can I use my own domain name?'), $facts['domains'] ? $t('Oui. Achetez-le dans votre espace client ou utilisez celui que vous avez déjà, puis reliez-le à votre site ou à votre hébergement.', 'Yes. Buy it from your account or use the one you already have, then connect it to your website or your hosting.')
+                        : $t('Oui, celui que vous avez déjà : votre espace client vous guide pour le relier à votre site. Nous ne vendons pas encore de noms de domaine.', 'Yes, the one you already own: your account guides you to connect it to your website. We do not sell domain names yet.')],
+                    [$t('Mon site GeniusPress peut-il aller sur mon hébergement ?', 'Can my GeniusPress website go on my hosting?'), $t('Oui, avec un hébergement Web Start : depuis votre espace, « Installer sur mon hébergement » copie votre site, ses pages, médias et réglages, étape par étape. Ce qui s’y trouvait est mis de côté, jamais supprimé.', 'Yes, with Web Start hosting: from your account, “Install on my hosting” copies your website, its pages, media and settings, step by step. Whatever was there is set aside, never deleted.')],
+                    ...($facts['hosted_shop'] ? [] : [[$t('Puis-je ouvrir une boutique en ligne ?', 'Can I open an online store?'), $t('Oui, en installant GeniusPress sur votre propre hébergement. La boutique et la caisse ne sont pas comprises dans les offres « Site GeniusPress ».', 'Yes, by installing GeniusPress on your own hosting. The store and the point of sale are not part of the “GeniusPress website” plans.')]]),
+                    [$t('Combien de temps pour avoir mes adresses e-mail ?', 'How long until I get my email addresses?'), $t('Avec Web Start, vous créez vos adresses vous-même dans cPanel dès que l’hébergement est en place. Le mail pro est préparé à la main par notre équipe après le paiement ; un e-mail vous prévient quand il est prêt.', 'With Web Start, you create your addresses yourself in cPanel as soon as the hosting is in place. Business email is set up by hand by our team after payment; an email tells you when it is ready.')],
                 ],
             ]),
 
@@ -678,8 +689,9 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
             K::section($theme, [K::box([
                 K::eyebrow($t('votre-organisation.org', 'your-organization.org'), ['align' => 'center', 'font_size' => 14, 'color' => 'global:accent', 'font_family' => 'global:body', 'text_transform' => 'none', 'letter_spacing' => '0.02em']),
                 K::h($t('Votre nom. Votre adresse sur internet.', 'Your name. Your own address online.'), 'h2', ['align' => 'center', 'font_size' => 46, 'font_size_mobile' => 31, 'font_weight' => '400', 'line_height' => '1.15', 'color' => '#ffffff']),
-                K::p($t('<p>Cherchez un nouveau nom de domaine ou reliez celui que vous avez déjà.</p>', '<p>Search for a new domain name or connect one you already own.</p>'), ['align' => 'center', 'font_size' => 18, 'color' => 'rgba(255,255,255,0.78)']),
-                K::buttons([K::btn($theme, $t('Trouver mon domaine ↑', 'Find my domain ↑'), '#domaine', 'accent'), K::btn($theme, $t('Essayer 14 jours', 'Try it for 14 days'), '/compte/inscription', 'outline-light')], 'center'),
+                K::p($facts['domains'] ? $t('<p>Cherchez un nouveau nom de domaine ou reliez celui que vous avez déjà.</p>', '<p>Search for a new domain name or connect one you already own.</p>')
+                    : $t('<p>Commencez sur votre-site.geniuspress.site, puis reliez le nom de domaine que vous avez déjà.</p>', '<p>Start on your-site.geniuspress.site, then connect the domain name you already own.</p>'), ['align' => 'center', 'font_size' => 18, 'color' => 'rgba(255,255,255,0.78)']),
+                K::buttons([$facts['domains'] ? K::btn($theme, $t('Trouver mon domaine ↑', 'Find my domain ↑'), '#domaine', 'accent') : K::btn($theme, $t('Voir les offres ↑', 'See the plans ↑'), '#offres', 'accent'), K::btn($theme, $t('Essayer 14 jours', 'Try it for 14 days'), '/compte/inscription', 'outline-light')], 'center'),
             ], ['gap' => 18, 'content_width' => 'boxed', 'max_width' => 760, 'padding' => $zero])], ['background_color' => 'global:secondary', 'padding' => ['t' => 96, 'r' => 20, 'b' => 96, 'l' => 20], 'padding_mobile' => ['t' => 64, 'b' => 64]]),
         ],
     ];

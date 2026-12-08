@@ -160,6 +160,22 @@ class WhmAccounts
         });
     }
 
+    /**
+     * Comptes créés par le revendeur et nombre permis par son contrat (null : sans limite).
+     *
+     * @return array{used: int, limit: ?int}
+     */
+    public function capacity(): array
+    {
+        $counts = (array) ($this->client->call('acctcounts')['reseller'] ?? []);
+        if (! isset($counts['active'])) {
+            throw new WhmException(__('Le serveur cPanel n’a pas renvoyé le nombre de comptes.'));
+        }
+        $limit = $counts['limit'] ?? null;
+
+        return ['used' => (int) $counts['active'] + (int) ($counts['suspended'] ?? 0), 'limit' => is_numeric($limit) && $limit > 0 ? (int) $limit : null];
+    }
+
     /** Change la formule (package) d'un compte : espace, boîtes e-mail, bases… */
     public function changePackage(string $user, string $package): void
     {

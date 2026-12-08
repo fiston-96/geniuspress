@@ -73,6 +73,19 @@ final class PlanLimits
         return $out;
     }
 
+    /** Contenu permis dans chaque site : « 15 pages · 50 articles · 500 Mo de médias ». */
+    public static function content(Plan $plan): string
+    {
+        $l = self::of($plan);
+        $count = fn (int $v, string $key) => trans_choice($key, $v, ['count' => number_format($v, 0, ',', ' ')]);
+
+        return implode(' · ', [
+            $l['pages'] === null ? __('pages illimitées') : $count($l['pages'], ':count page|:count pages'),
+            $l['posts'] === null ? __('articles illimités') : $count($l['posts'], ':count article|:count articles'),
+            $l['media_mb'] === null ? __('médias illimités') : __(':count Mo de médias', ['count' => number_format($l['media_mb'], 0, ',', ' ')]),
+        ]);
+    }
+
     /** Résumé lisible : « 3 sites · 200 pages · 1 000 Mo · domaine personnalisé ». */
     public static function summary(Plan $plan): string
     {
@@ -81,9 +94,7 @@ final class PlanLimits
 
         return implode(' · ', array_filter([
             $l['sites'] === null ? __('sites illimités') : $count($l['sites'], ':count site|:count sites'),
-            $l['pages'] === null ? __('pages illimitées') : $count($l['pages'], ':count page|:count pages'),
-            $l['posts'] === null ? __('articles illimités') : $count($l['posts'], ':count article|:count articles'),
-            $l['media_mb'] === null ? __('médias illimités') : __(':count Mo de médias', ['count' => number_format($l['media_mb'], 0, ',', ' ')]),
+            self::content($plan),
             $l['ai_requests'] === null ? null : __(':count demandes IA', ['count' => number_format($l['ai_requests'], 0, ',', ' ')]),
             $l['custom_domain'] ? __('domaine personnalisé') : null,
             $l['commerce'] ? __('boutique') : null,

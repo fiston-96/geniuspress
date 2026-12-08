@@ -10,7 +10,7 @@ Vos données vous appartiennent. GeniusPress propose deux outils, dans **Systèm
 ## Sauvegardes complètes
 
 - **Sauvegarder maintenant** crée une sauvegarde, gardée sur le serveur et jamais publique. Téléchargez-en une de temps en temps : une copie sur le même serveur ne protège pas d'une panne de ce serveur.
-- **Sauvegarde automatique** : chaque jour ou chaque semaine, en gardant les dernières de votre choix. Elle fonctionne sans cron, grâce aux visites du site ; un site très peu visité a intérêt à utiliser l'adresse secrète indiquée sous *Tâches planifiées*.
+- **Sauvegarde automatique** : chaque jour ou chaque semaine, en gardant les dernières de votre choix. Sur un site hébergé par GeniusPress, elle est quotidienne sans aucun réglage. Elle fonctionne sans cron, grâce aux visites du site ; un site très peu visité a intérêt à utiliser l'adresse secrète indiquée sous *Tâches planifiées*.
 - **Restaurer** remet tout le site dans l'état choisi. L'état actuel est d'abord sauvegardé, puis vous devez vous reconnecter.
 
 Une sauvegarde complète contient des données personnelles et des réglages privés : rangez le fichier en lieu sûr. Les clés des prestataires y sont chiffrées avec la clé `APP_KEY` du fichier `.env` ; sur un autre serveur, reprenez cette clé ou saisissez-les de nouveau.

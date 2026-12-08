@@ -33,6 +33,7 @@ $slugs = [
     'features' => ['fr' => 'fonctionnalites', 'en' => 'features'],
     'templates' => ['fr' => 'modeles', 'en' => 'templates'],
     'hosting' => ['fr' => 'hebergement', 'en' => 'hosting'],
+    'contact' => ['fr' => 'contact', 'en' => 'contact'],
     'privacy' => ['fr' => 'confidentialite', 'en' => 'privacy'],
     'download' => ['fr' => 'telecharger', 'en' => 'download'],
     'docs' => ['fr' => 'documentation', 'en' => 'documentation'],
@@ -75,6 +76,13 @@ $docFiles = [
     ],
 ];
 
+// Mises à jour en un clic : une installation ne peut les recevoir que si la clé publique de publication est
+// livrée avec elle (docs/developpeurs/mises-a-jour.md). Sans clé, la vitrine ne les annonce pas.
+$updates = is_file((string) config('geniuspress.updates.public_key'));
+if (! $updates) {
+    unset($docFiles['fr']['doc-updates'], $docFiles['en']['doc-updates']);
+}
+
 // Thème des pages vitrines (format 2), aux couleurs de la marque : mêmes blocs que les modèles de sites.
 $theme = new Theme(
     colors: ['primary' => $primaire, 'secondary' => $nuit, 'accent' => $or, 'light' => $creme, 'text' => '#1c1917', 'muted' => '#57534e'],
@@ -83,7 +91,7 @@ $theme = new Theme(
 // Accueil, fonctionnalités et modèles : website/showcase.php.
 $showcase = require __DIR__.'/showcase.php';
 
-$build = function (string $lang) use ($repo, $base, $slugs, $docFiles, $primaire, $or, $nuit, $creme, $sable, $theme, $showcase) {
+$build = function (string $lang) use ($repo, $base, $slugs, $docFiles, $primaire, $or, $nuit, $creme, $sable, $theme, $showcase, $updates) {
     $t = fn (string $fr, string $en) => $lang === 'fr' ? $fr : $en;
     // Adresse d'une page du site (par clé de groupe), avec le préfixe /en en anglais.
     $u = function (string $key, string $anchor = '') use ($lang, $slugs) {
@@ -115,6 +123,9 @@ $build = function (string $lang) use ($repo, $base, $slugs, $docFiles, $primaire
         'doc-plugins' => $t('Créer un plugin', 'Creating a plugin'),
         'doc-brand' => $t('Marque et logo', 'Brand and logo'),
     ];
+    if (! $updates) {
+        unset($docTitles['doc-updates']);
+    }
     $docNavItems = [];
     foreach ($docTitles as $key => $label) {
         $docNavItems[$label] = $u($key);
@@ -196,7 +207,12 @@ $build = function (string $lang) use ($repo, $base, $slugs, $docFiles, $primaire
 
     $docPages = [];
     foreach ($docFiles[$lang] as $key => $file) {
-        $md = K::markdown((string) file_get_contents($base.'/'.$file), $linkFor($file));
+        $text = (string) file_get_contents($base.'/'.$file);
+        if (! $updates) {
+            // Phrases qui renvoient au guide des mises à jour en un clic.
+            $text = preg_replace('/^.*\((?:guide\/)?(?:mises-a-jour|updates)\.md[^)]*\).*$/mu', '', $text);
+        }
+        $md = K::markdown($text, $linkFor($file));
         $docPages[] = $docPage($key, $md['html'], $descriptions[$key]);
     }
 
@@ -250,12 +266,12 @@ $build = function (string $lang) use ($repo, $base, $slugs, $docFiles, $primaire
             ], ['padding_top' => 64, 'padding_bottom' => 24, 'gap' => 24]),
             K::section([
                 $card('Docker', $t(
-                    'GeniusPress et MariaDB en une commande : <code>docker compose up -d</code>, puis ouvrez <code>http://localhost:8080</code>.',
-                    'GeniusPress and MariaDB in one command: <code>docker compose up -d</code>, then open <code>http://localhost:8080</code>.'
+                    'Dans le dossier décompressé, <code>docker compose up -d</code> lance GeniusPress et MariaDB. Ouvrez ensuite <code>http://localhost:8080</code>.',
+                    'In the unzipped folder, <code>docker compose up -d</code> starts GeniusPress and MariaDB. Then open <code>http://localhost:8080</code>.'
                 ), $sable),
                 $card($t('Hébergé par GeniusPress', 'Hosted by GeniusPress'), $t(
-                    'Rien à installer : créez votre site en ligne sur <a href="/compte/inscription">geniuspress.site</a>, avec son adresse .geniuspress.site, puis votre propre nom de domaine.',
-                    'Nothing to install: create your site online at <a href="/compte/inscription">geniuspress.site</a>, with its .geniuspress.site address, then your own domain name.'
+                    'Rien à installer : <a href="/compte/inscription">créez votre site en ligne</a> et essayez-le 14 jours à son adresse .geniuspress.site. Une <a href="'.$u('hosting').'">offre payante</a> le garde ensuite en ligne.',
+                    'Nothing to install: <a href="/compte/inscription">create your site online</a> and try it for 14 days at its .geniuspress.site address. A <a href="'.$u('hosting').'">paid plan</a> then keeps it online.'
                 ), $sable),
             ], ['padding_top' => 0, 'padding_bottom' => 24, 'gap' => 24]),
             K::section([
@@ -282,18 +298,20 @@ $build = function (string $lang) use ($repo, $base, $slugs, $docFiles, $primaire
     // ─── Documentation ───────────────────────────────────────────────────
     $pages[] = $docPage('docs', $t(
         '<p>Bienvenue dans la documentation de GeniusPress. Elle est écrite en français, puis traduite, et vit dans le dépôt à côté du code : chaque amélioration est relue comme du code.</p>'
-        .'<h2>Utiliser GeniusPress</h2><ul><li><a href="'.$u('doc-installation').'">Installer GeniusPress</a> : hébergement mutualisé, VPS, Docker, local hors ligne.</li><li><a href="'.$u('doc-start').'">Premiers pas</a> : de l’installation à la mise en ligne.</li><li><a href="'.$u('doc-pages').'">Créer ses pages</a> : builder, langues, formulaires, assistant IA.</li><li><a href="'.$u('doc-shop').'">Gérer sa boutique</a> : caisse, factures, stock, comptes.</li><li><a href="'.$u('doc-online').'">Vendre en ligne</a> : paiement, livraison, codes promo.</li><li><a href="'.$u('doc-backup').'">Sauvegarde, export et import</a> : vos données vous appartiennent.</li><li><a href="'.$u('doc-updates').'">Mettre à jour</a> : en un clic, sans rien perdre.</li></ul>'
+        .'<h2>Utiliser GeniusPress</h2><ul><li><a href="'.$u('doc-installation').'">Installer GeniusPress</a> : hébergement mutualisé, VPS, Docker, local hors ligne.</li><li><a href="'.$u('doc-start').'">Premiers pas</a> : de l’installation à la mise en ligne.</li><li><a href="'.$u('doc-pages').'">Créer ses pages</a> : builder, langues, formulaires, assistant IA.</li><li><a href="'.$u('doc-shop').'">Gérer sa boutique</a> : caisse, factures, stock, comptes.</li><li><a href="'.$u('doc-online').'">Vendre en ligne</a> : paiement, livraison, codes promo.</li><li><a href="'.$u('doc-backup').'">Sauvegarde, export et import</a> : vos données vous appartiennent.</li>'.($updates ? '<li><a href="'.$u('doc-updates').'">Mettre à jour</a> : en un clic, sans rien perdre.</li>' : '').'</ul>'
         .'<h2>Développer</h2><ul><li><a href="'.$u('doc-plugins').'">Créer un plugin</a> : widgets, hooks, routes, traductions.</li><li><a href="'.$repo.'">Code source et tickets sur GitHub</a>.</li></ul>'
         .'<h2>Le projet</h2><ul><li><a href="'.$u('doc-brand').'">Marque et logo</a>.</li><li><a href="'.$u('roadmap').'">Feuille de route</a>.</li><li><a href="'.$u('contribute').'">Contribuer</a>.</li></ul>',
         '<p>Welcome to the GeniusPress documentation. It is written in French, then translated, and lives in the repository next to the code: every improvement is reviewed like code.</p>'
-        .'<h2>Using GeniusPress</h2><ul><li><a href="'.$u('doc-installation').'">Installing GeniusPress</a>: shared hosting, VPS, Docker, offline on your own computer.</li><li><a href="'.$u('doc-start').'">Getting started</a>: from installation to going live.</li><li><a href="'.$u('doc-pages').'">Building your pages</a>: builder, languages, forms, AI assistant.</li><li><a href="'.$u('doc-shop').'">Running your shop</a>: till, invoices, stock, accounts.</li><li><a href="'.$u('doc-online').'">Selling online</a>: payment, delivery, promo codes.</li><li><a href="'.$u('doc-backup').'">Backup, export and import</a>: your data belongs to you.</li><li><a href="'.$u('doc-updates').'">Updating</a>: in one click, without losing anything.</li></ul>'
+        .'<h2>Using GeniusPress</h2><ul><li><a href="'.$u('doc-installation').'">Installing GeniusPress</a>: shared hosting, VPS, Docker, offline on your own computer.</li><li><a href="'.$u('doc-start').'">Getting started</a>: from installation to going live.</li><li><a href="'.$u('doc-pages').'">Building your pages</a>: builder, languages, forms, AI assistant.</li><li><a href="'.$u('doc-shop').'">Running your shop</a>: till, invoices, stock, accounts.</li><li><a href="'.$u('doc-online').'">Selling online</a>: payment, delivery, promo codes.</li><li><a href="'.$u('doc-backup').'">Backup, export and import</a>: your data belongs to you.</li>'.($updates ? '<li><a href="'.$u('doc-updates').'">Updating</a>: in one click, without losing anything.</li>' : '').'</ul>'
         .'<h2>Developing</h2><ul><li><a href="'.$u('doc-plugins').'">Creating a plugin</a>: widgets, hooks, routes, translations.</li><li><a href="'.$repo.'">Source code and issues on GitHub</a>.</li></ul>'
         .'<h2>The project</h2><ul><li><a href="'.$u('doc-brand').'">Brand and logo</a>.</li><li><a href="'.$u('roadmap').'">Roadmap</a>.</li><li><a href="'.$u('contribute').'">Contribute</a>.</li></ul>'
-    ), $t('Documentation de GeniusPress : installation, pages, boutique, sauvegarde, mises à jour, plugins.', 'GeniusPress documentation: installation, pages, shop, backup, updates, plugins.'));
+    ), $t('Documentation de GeniusPress : installation, pages, boutique, sauvegarde, plugins.', 'GeniusPress documentation: installation, pages, shop, backup, plugins.'));
 
     array_push($pages, ...$docPages);
 
     // ─── Feuille de route ────────────────────────────────────────────────
+    $facts = \App\Platform\Availability::facts();
+    $open = $facts['domains'] || $facts['cards'];
     $pages[] = $page('roadmap', $t('Feuille de route', 'Roadmap'),
         $t('Feuille de route · GeniusPress', 'Roadmap · GeniusPress'),
         $t(
@@ -313,7 +331,7 @@ $build = function (string $lang) use ($repo, $base, $slugs, $docFiles, $primaire
                     .'<h2>Phase 4 · boutique et gestion commerciale · terminée</h2><ul><li>Boutique en ligne : produits à variantes, panier, livraison et retrait, commandes (fait).</li><li>Paiements par carte, Mobile Money et à la livraison (fait).</li><li>Caisse, factures, devis, clients, fournisseurs et stock de plusieurs magasins (fait).</li><li>Comptes (caisse, banque, Mobile Money), dépenses, résultat et rapports, commissions des vendeurs (fait).</li><li>'.count(array_filter(require __DIR__.'/../templates/catalog.php', fn ($m) => $m['sector'] === 'boutique')).' modèles de boutiques, avec leurs produits (fait).</li><li>Fidélité avec carte à QR code, caisse hors ligne, favoris, comparaison de produits et codes promo (fait).</li></ul>'
                     .'<h2>Phase 5 · éditeur enrichi · terminée</h2><ul><li>Animations d’apparition, effets au survol et au défilement, parallaxe, transitions entre les pages.</li><li>Fenêtres surgissantes, CSS personnalisé et blocs réutilisables.</li></ul>'
                     .'<h2>Phase 6 · modèles nouvelle génération · terminée</h2><ul><li>Blog et gabarits du thème dans chaque modèle.</li><li>'.count(require __DIR__.'/../templates/catalog.php').' modèles, dont des boutiques en ligne.</li></ul>'
-                    .'<h2>Phase 7 · hébergement et plateforme · en cours</h2><ul><li>Site et démonstrations en ligne sur un serveur, en HTTPS (fait).</li><li>Essai hébergé, offres, noms de domaine et crédits IA : en cours.</li><li>Sauvegardes automatiques et mises à jour en un clic (fait).</li></ul>'
+                    .'<h2>Phase 7 · hébergement et plateforme · en cours</h2><ul><li>Site et démonstrations en ligne sur un serveur, en HTTPS (fait).</li><li>Essai hébergé, offres, crédits IA et branchement de votre propre domaine (fait).</li><li>Sauvegardes automatiques (fait).</li><li>Mises à jour en un clic : '.($updates ? 'fait' : 'en préparation').'.</li><li>Vente de noms de domaine et paiement par carte : '.($open ? 'en cours' : 'à venir').'.</li></ul>'
                     .'<h2>Phase 8 · lancement de la version 1.0 · juin 2027</h2><p>Documentation complète en français et en anglais, lancement public.</p>',
                     '<h2>First version · done</h2><p>Visual editor, AI assistant, admin, media library, multilingual site.</p>'
                     .'<h2>Phase 1 · open source foundations · almost done</h2><ul><li>Plugin system and widget registry.</li><li>Translated interface (French, English).</li><li>Installer from scratch, zip package, Docker.</li><li>Site export and import.</li><li>Automated tests on every GitHub contribution: coming.</li></ul>'
@@ -322,7 +340,7 @@ $build = function (string $lang) use ($repo, $base, $slugs, $docFiles, $primaire
                     .'<h2>Phase 4 · store and business management · done</h2><ul><li>Online store: products with variants, cart, delivery and pickup, orders (done).</li><li>Payments by card, Mobile Money and cash on delivery (done).</li><li>Point of sale, invoices, quotes, customers, suppliers and stock across several shops (done).</li><li>Accounts (cash, bank, Mobile Money), expenses, profit and reports, sales commissions (done).</li><li>'.count(array_filter(require __DIR__.'/../templates/catalog.php', fn ($m) => $m['sector'] === 'boutique')).' store templates, complete with products (done).</li><li>Loyalty with a QR code card, offline point of sale, favorites, product comparison and promo codes (done).</li></ul>'
                     .'<h2>Phase 5 · richer editor · done</h2><ul><li>Entrance animations, hover and scroll effects, parallax, page transitions.</li><li>Popups, custom CSS and reusable blocks.</li></ul>'
                     .'<h2>Phase 6 · next-generation templates · done</h2><ul><li>Blog and theme templates in every template.</li><li>'.count(require __DIR__.'/../templates/catalog.php').' templates, including online stores.</li></ul>'
-                    .'<h2>Phase 7 · hosting and platform · in progress</h2><ul><li>Website and demos online on a server, over HTTPS (done).</li><li>Hosted trial, plans, domain names and AI credits: in progress.</li><li>Automatic backups and one-click updates (done).</li></ul>'
+                    .'<h2>Phase 7 · hosting and platform · in progress</h2><ul><li>Website and demos online on a server, over HTTPS (done).</li><li>Hosted trial, plans, AI credits and connecting your own domain (done).</li><li>Automatic backups (done).</li><li>One-click updates: '.($updates ? 'done' : 'in preparation').'.</li><li>Domain name sales and card payment: '.($open ? 'in progress' : 'coming').'.</li></ul>'
                     .'<h2>Phase 8 · version 1.0 launch · June 2027</h2><p>Full documentation in French and English, public launch.</p>'
                 ), ['font_size' => 17]),
             ], ['padding_top' => 64, 'padding_bottom' => 88, 'max_width' => 860]),
@@ -359,14 +377,34 @@ $build = function (string $lang) use ($repo, $base, $slugs, $docFiles, $primaire
                     'The documentation lives in the <code>docs/</code> folder of the repository. A clearer explanation saves every user time.'
                 ), $sable),
                 $card($t('Signaler une faille', 'Report a vulnerability'), $t(
-                    'Vous avez trouvé une faille de sécurité ? Ne la publiez pas : écrivez-nous en privé pour qu’elle soit corrigée avant d’être rendue publique.',
-                    'Found a security vulnerability? Please don’t publish it: contact us privately so it can be fixed before it is made public.'
+                    'Vous avez trouvé une faille de sécurité ? Ne la publiez pas : <a href="'.$u('contact').'">écrivez-nous en privé</a> pour qu’elle soit corrigée avant d’être rendue publique.',
+                    'Found a security vulnerability? Please don’t publish it: <a href="'.$u('contact').'">contact us privately</a> so it can be fixed before it is made public.'
                 ), $sable),
                 $card($t('En parler', 'Spread the word'), $t(
                     'Présentez GeniusPress à une ONG, une école ou une entreprise qui a besoin d’un site. C’est la meilleure façon de faire grandir le projet.',
                     'Introduce GeniusPress to an NGO, a school or a business that needs a website. It is the best way to help the project grow.'
                 ), $sable),
             ], ['padding_top' => 0, 'padding_bottom' => 88, 'gap' => 24]),
+        ]);
+
+    // ─── Contact : formulaire du cœur, messages dans l'administration et par e-mail ───
+    $pages[] = $page('contact', 'Contact', 'Contact · GeniusPress',
+        $t('Une question sur GeniusPress, une offre ou votre compte ? Écrivez à l’équipe, en français ou en anglais.',
+            'A question about GeniusPress, a plan or your account? Write to the team, in French or English.'), [
+            $hero($t('Écrivez-nous', 'Write to us'), $t(
+                'Une question sur une offre, votre compte ou le logiciel ? Écrivez en français ou en anglais : nous répondons par e-mail.',
+                'A question about a plan, your account or the software? Write in French or English: we answer by email.'
+            )),
+            K::section([K::col([K::widget('contact-form', [
+                'show_subject' => true,
+                'name_label' => $t('Votre nom', 'Your name'),
+                'email_label' => $t('Votre adresse e-mail', 'Your email address'),
+                'subject_label' => $t('Sujet', 'Subject'),
+                'message_label' => $t('Votre message', 'Your message'),
+                'button_text' => $t('Envoyer', 'Send'),
+                'success_message' => $t('Merci ! Votre message est bien arrivé. Nous vous répondrons par e-mail.', 'Thank you! Your message has arrived. We will answer you by email.'),
+                'field_radius' => 8,
+            ])])], ['padding_top' => 56, 'padding_bottom' => 88, 'max_width' => 680]),
         ]);
 
     // ─── Confidentialité (données des comptes et des commandes, prestataires) ───
@@ -379,14 +417,14 @@ $build = function (string $lang) use ($repo, $base, $slugs, $docFiles, $primaire
                 'What we keep on geniuspress.site, why, and who it is shared with.'
             )),
             K::section([K::col([K::p($t(
-                '<h2>Données gardées</h2><ul><li><strong>Votre compte</strong> : nom, adresse e-mail, mot de passe chiffré (ou identifiant Google), langue, téléphone, pays et organisation si vous les indiquez.</li><li><strong>Vos commandes</strong> : offres achetées, montants, état des paiements. Nous ne voyons jamais votre numéro de carte ni le code secret de votre compte de paiement.</li><li><strong>Titulaire des noms de domaine</strong> : adresse, ville, pays et téléphone, exigés par les registres pour enregistrer un domaine à votre nom.</li><li><strong>Vos sites hébergés</strong> : leur contenu vous appartient ; nous n’y accédons que pour les faire fonctionner ou à votre demande.</li><li><strong>Newsletter</strong> : votre adresse e-mail, seulement après votre confirmation ; un lien de désinscription figure dans chaque envoi.</li></ul>'
+                '<h2>Données gardées</h2><ul><li><strong>Votre compte</strong> : nom, adresse e-mail, mot de passe chiffré (ou identifiant Google), langue, téléphone, pays et organisation si vous les indiquez.</li><li><strong>Vos commandes</strong> : offres achetées, montants, état des paiements. Nous ne voyons jamais votre numéro de carte ni le code secret de votre compte de paiement.</li><li><strong>Titulaire des noms de domaine</strong> : adresse, ville, pays et téléphone, exigés par les registres pour enregistrer un domaine à votre nom.</li><li><strong>Vos sites hébergés</strong> : leur contenu vous appartient ; nous n’y accédons que pour les faire fonctionner ou à votre demande.</li><li><strong>Newsletter</strong> : votre adresse e-mail, seulement après votre confirmation ; un lien de désinscription figure dans chaque envoi.</li><li><strong>Vos messages</strong> : nom, adresse e-mail et texte envoyés par la page Contact, pour vous répondre.</li></ul>'
                 .'<h2>Prestataires techniques</h2><p>Pour livrer certains services, des données strictement nécessaires sont transmises à nos prestataires :</p><ul><li><strong>LWS (Ligne Web Services, France)</strong> : enregistrement des noms de domaine, hébergement web, mail pro et stockage en ligne. Les coordonnées du titulaire d’un domaine lui sont transmises, comme l’exigent les registres.</li><li><strong>Le prestataire de paiement</strong> : montant, référence de commande et coordonnées de paiement, pour encaisser le paiement.</li><li><strong>Google</strong>, si vous choisissez « Continuer avec Google » : il nous confirme votre nom et votre adresse e-mail.</li><li><strong>Anthropic</strong>, quand vous utilisez l’assistant IA : le texte de vos demandes, pour produire la réponse.</li></ul><p>Nous ne vendons jamais vos données et ne les utilisons pas pour de la publicité.</p>'
                 .'<h2>Durée de conservation</h2><p>Les données du compte sont gardées tant que le compte existe. Les commandes et paiements sont gardés le temps exigé par les obligations comptables.</p>'
-                .'<h2>Vos droits</h2><p>Vous pouvez demander à consulter, corriger ou supprimer vos données, et récupérer le contenu de vos sites (export depuis leur administration). Un nom de domaine vous appartient : vous pouvez demander son code de transfert depuis votre espace client à tout moment.</p><p>Pour toute demande, écrivez-nous depuis l’adresse de votre compte.</p>',
-                '<h2>Data we keep</h2><ul><li><strong>Your account</strong>: name, email address, encrypted password (or Google identifier), language, and phone, country and organization if you provide them.</li><li><strong>Your orders</strong>: offers purchased, amounts, payment status. We never see your card number or the PIN of your payment account.</li><li><strong>Domain name holder</strong>: address, city, country and phone, required by registries to register a domain in your name.</li><li><strong>Your hosted websites</strong>: their content belongs to you; we only access it to keep them running or at your request.</li><li><strong>Newsletter</strong>: your email address, only after you confirm it; every mailing includes an unsubscribe link.</li></ul>'
+                .'<h2>Vos droits</h2><p>Vous pouvez demander à consulter, corriger ou supprimer vos données, et récupérer le contenu de vos sites (export depuis leur administration). Un nom de domaine vous appartient : vous pouvez demander son code de transfert depuis votre espace client à tout moment.</p><p>Pour toute demande, <a href="'.$u('contact').'">écrivez-nous</a> en indiquant l’adresse e-mail de votre compte.</p>',
+                '<h2>Data we keep</h2><ul><li><strong>Your account</strong>: name, email address, encrypted password (or Google identifier), language, and phone, country and organization if you provide them.</li><li><strong>Your orders</strong>: offers purchased, amounts, payment status. We never see your card number or the PIN of your payment account.</li><li><strong>Domain name holder</strong>: address, city, country and phone, required by registries to register a domain in your name.</li><li><strong>Your hosted websites</strong>: their content belongs to you; we only access it to keep them running or at your request.</li><li><strong>Newsletter</strong>: your email address, only after you confirm it; every mailing includes an unsubscribe link.</li><li><strong>Your messages</strong>: name, email address and text sent from the Contact page, so we can answer you.</li></ul>'
                 .'<h2>Technical providers</h2><p>To deliver some services, strictly necessary data is shared with our providers:</p><ul><li><strong>LWS (Ligne Web Services, France)</strong>: domain name registration, web hosting, business email and online storage. The domain holder’s details are passed on to it, as registries require.</li><li><strong>The payment provider</strong>: amount, order reference and payment details, to collect the payment.</li><li><strong>Google</strong>, if you choose “Continue with Google”: it confirms your name and email address.</li><li><strong>Anthropic</strong>, when you use the AI assistant: the text of your requests, to produce the answer.</li></ul><p>We never sell your data and do not use it for advertising.</p>'
                 .'<h2>Retention</h2><p>Account data is kept as long as the account exists. Orders and payments are kept for as long as accounting obligations require.</p>'
-                .'<h2>Your rights</h2><p>You can ask to access, correct or delete your data, and retrieve the content of your websites (export from their admin). A domain name belongs to you: you can request its transfer code from your account at any time.</p><p>For any request, write to us from your account’s email address.</p>'
+                .'<h2>Your rights</h2><p>You can ask to access, correct or delete your data, and retrieve the content of your websites (export from their admin). A domain name belongs to you: you can request its transfer code from your account at any time.</p><p>For any request, <a href="'.$u('contact').'">write to us</a> and give your account’s email address.</p>'
             ), ['font_size' => 16])])], ['padding_top' => 56, 'padding_bottom' => 88, 'max_width' => 820]),
         ]);
 
@@ -412,6 +450,7 @@ $build = function (string $lang) use ($repo, $base, $slugs, $docFiles, $primaire
             ['label' => $t('Télécharger', 'Download'), 'url' => $u('download')],
             ['label' => 'Documentation', 'url' => $u('docs')],
             ['label' => $t('Espace client', 'My account'), 'url' => '/compte'],
+            ['label' => 'Contact', 'url' => $u('contact')],
             ['label' => $t('Contribuer', 'Contribute'), 'url' => $u('contribute')],
             ['label' => $t('Feuille de route', 'Roadmap'), 'url' => $u('roadmap')],
             ['label' => $t('Créer un plugin', 'Creating a plugin'), 'url' => $u('doc-plugins')],

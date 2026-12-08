@@ -100,6 +100,7 @@ php artisan geniuspress:trial suspend cooperative --reason="Contenu frauduleux"
 php artisan geniuspress:trial resume cooperative
 php artisan geniuspress:trial delete cooperative --force
 php artisan geniuspress:trial expire     # planifié toutes les heures
+php artisan geniuspress:trial backup     # planifié toutes les heures : sauvegarde automatique de chaque site, quotidienne par défaut
 php artisan geniuspress:trial migrate    # après chaque mise à jour du code
 GP_SITE=cooperative php artisan …        # n'importe quelle commande dans le contexte d'un essai
 ```
@@ -196,6 +197,11 @@ Un client branche son domaine sur un de ses sites depuis l'espace client (Domain
 plateforme fait pointer `@` et `www` vers `GP_SERVER_IP` (registraire qui gère la zone DNS, comme LWS)
 et écrit les deux adresses dans `storage/hosting/hosts/` ; `HostedBootstrap` sert alors le site à ces
 adresses. Une adresse qui sert déjà un autre site est refusée.
+
+**Domaine acheté ailleurs** (`ExternalDomain`, table `platform_external_domains`) : le client l'ajoute, copie chez son
+gestionnaire deux enregistrements A (`@` et `www` vers `GP_SERVER_IP`) et un enregistrement TXT `_geniuspress.{domaine}` qui
+prouve qu'il en est maître, puis le branche. La plateforme relit le DNS (`Domains\DnsLookup`) avant d'accepter et ne modifie
+jamais la zone.
 
 Côté serveur, `scripts/hosting/certificats-essais.sh` s'en occupe quand `GP_DOMAINS_CONF` et
 `GP_SERVER_IP` sont réglés dans la crontab :

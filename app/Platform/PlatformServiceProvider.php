@@ -105,13 +105,15 @@ class PlatformServiceProvider extends ServiceProvider
 
         // Rappels de fin d'essai, chaque jour à 9 h.
         if ($this->app->runningInConsole()) {
-            $this->commands([Console\TrialRemindersCommand::class, Console\OperatorCommand::class, Console\ReferralsReleaseCommand::class, Console\SuppliersCommand::class, Console\RenewalRemindersCommand::class, Console\MerchantsCommand::class]);
+            $this->commands([Console\TrialRemindersCommand::class, Console\OperatorCommand::class, Console\ReferralsReleaseCommand::class, Console\SuppliersCommand::class, Console\RenewalRemindersCommand::class, Console\MerchantsCommand::class, Console\AvailabilityCommand::class]);
         }
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
             if (config('geniuspress.platform.enabled')) {
                 $schedule->command('geniuspress:referrals-release')->hourly()->withoutOverlapping();
                 // Marchands : paiements dont la notification s'est perdue, envois en cours.
                 $schedule->command('geniuspress:merchants')->everyTenMinutes()->withoutOverlapping();
+                // Offres que les fournisseurs peuvent vraiment livrer : les autres sont masquées.
+                $schedule->command('geniuspress:availability')->hourly()->withoutOverlapping();
                 // Fournisseurs (sans effet tant que LWS n'est pas configuré) : solde chaque heure, coûts chaque nuit.
                 $schedule->command('geniuspress:suppliers balance')->hourly()->withoutOverlapping();
                 $schedule->command('geniuspress:suppliers sync')->dailyAt('04:00')->withoutOverlapping();
