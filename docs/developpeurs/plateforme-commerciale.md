@@ -398,6 +398,10 @@ simulé fermé).
 - **Textes de la vitrine** : `Availability::facts()` donne les faits (carte, pays, domaines, CinetPay, boutique hébergée, modèles
   payants) à `website/showcase.php` et `website/site.php`. Ils sont lus quand le site est construit : lancer
   `geniuspress:website --import` **sur le serveur** et le refaire quand un moyen de paiement ou la vente de domaines ouvre ou ferme.
+- **Ventes en pause** (`sales` : aucun pays où payer chez un prestataire réel) : l'accueil et la page Hébergement annoncent que les
+  offres payantes ouvrent bientôt et ne présentent que l'essai gratuit. Ventes ouvertes, seuls les types d'offres en vente (`kinds`,
+  `web_start`) sont décrits. Republier la vitrine après avoir fermé ou rouvert les ventes ; seul le bouton de la carte d'offre
+  (« Essayer gratuitement » pendant la pause) change tout de suite.
 
 ## 16. Paiements perdus, doublons, annulations et remboursements
 

@@ -225,17 +225,30 @@ class Availability
         return array_values(array_unique($countries));
     }
 
+    /** Un client peut vraiment payer : au moins un pays ouvert chez un prestataire réel. */
+    public static function salesOpen(): bool
+    {
+        return self::countries() !== [];
+    }
+
     /**
      * Faits annoncés par la vitrine, relus à chaque construction (website/showcase.php).
      * Les prestataires simulés ne comptent pas : rien n'est annoncé qui ne marche vraiment.
      *
-     * @return array{cards: bool, countries: int, domains: bool, cinetpay: bool, hosted_shop: bool, paid_templates: int}
+     * @return array{cards: bool, countries: int, domains: bool, cinetpay: bool, hosted_shop: bool, paid_templates: int, sales: bool, kinds: list<string>, web_start: bool}
      */
     public static function facts(): array
     {
         $fact = fn (callable $read, mixed $default) => rescue($read, $default, false);
+        // Ventes en pause : aucune offre n'est présentée, seul l'essai gratuit reste annoncé.
+        $sales = $fact(fn () => self::salesOpen(), false);
+        $plans = $sales ? $fact(fn () => app(self::class)->sellable(Plan::query()->active()->get()), collect()) : collect();
 
         return [
+            'sales' => $sales,
+            'kinds' => $plans->pluck('kind')->unique()->values()->all(),
+            // « Web Start » : hébergement cPanel ouvert en un clic, avec installation du site GeniusPress.
+            'web_start' => $plans->contains(fn (Plan $p) => $p->kind === 'web_hosting' && $p->provider === 'whm'),
             'cards' => $fact(fn () => ($g = app(PaymentManager::class)->gateway())->name() !== 'sandbox' && in_array('card', $g->methods(), true), false),
             'countries' => $fact(fn () => count(self::countries()), 0),
             'domains' => $fact(fn () => DomainService::active() !== 'sandbox' && self::domains(), false),

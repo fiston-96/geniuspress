@@ -5439,5 +5439,6 @@
     "Client : :name. Corrigez la cause affichée dans la commande, puis relancez la livraison.": "Customer: :name. Fix the cause shown in the order, then retry the delivery.",
     "Client : :name. Ouvrez la commande pour accepter ce paiement ou enregistrer son remboursement.": "Customer: :name. Open the order to accept this payment or record its refund.",
     "Merci ! Montant : :amount. Nous finalisons votre commande et vous prévenons dès qu’elle est prête.": "Thank you! Amount: :amount. We are finalizing your order and will let you know as soon as it is ready.",
-    "Merci ! Montant : :amount. Notre équipe prépare votre service et vous prévient dès qu’il est prêt.": "Thank you! Amount: :amount. Our team is preparing your service and will let you know as soon as it is ready."
+    "Merci ! Montant : :amount. Notre équipe prépare votre service et vous prévient dès qu’il est prêt.": "Thank you! Amount: :amount. Our team is preparing your service and will let you know as soon as it is ready.",
+    "Essayer gratuitement": "Try it for free"
 }

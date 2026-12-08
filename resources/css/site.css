@@ -594,7 +594,8 @@ form.gp-search-form button { padding: 12px 20px; border: 0; border-radius: 10px;
 .gp-stars { --gp-star: #f59e0b; --gp-star-off: var(--gp-line, #e2e8f0); --gp-rating: 100%; font-size: 22px; line-height: 1; letter-spacing: .1em; background: linear-gradient(90deg, var(--gp-star) var(--gp-rating), var(--gp-star-off) var(--gp-rating)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .gp-rating__text { color: var(--gp-color-doux, #475569); font-weight: 600; }
 /* Encadré d'information */
-.gp-alert { display: flex; gap: 14px; align-items: flex-start; padding: 18px 20px; border-radius: 12px; border-left: 4px solid; }
+/* Sans le conteneur du widget, qui porte aussi la classe gp-alert (sinon double cadre). */
+.gp-alert:where(:not(.gp-widget)) { display: flex; gap: 14px; align-items: flex-start; padding: 18px 20px; border-radius: 12px; border-left: 4px solid; }
 .gp-alert .gp-ico { width: 22px; height: 22px; flex: 0 0 auto; margin-top: 1px; }
 .gp-alert__title { margin: 0 0 4px; font-weight: 700; }
 .gp-alert__text > :first-child { margin-top: 0; }

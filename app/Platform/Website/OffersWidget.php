@@ -111,7 +111,7 @@ class OffersWidget extends Widget
             return '<p class="gp-offers__empty">'.e((string) ($s['empty_text'] ?? __('Les offres arrivent très bientôt.'))).'</p>';
         }
         if (count($groups) === 1) {
-            return (isset($groups['domains']) ? $this->searchForm() : '').'<div class="gp-offers">'.implode('', reset($groups)).'</div>';
+            return (isset($groups['domains']) ? $this->searchForm() : '').'<div class="gp-offers" id="offres-'.e((string) key($groups)).'">'.implode('', reset($groups)).'</div>';
         }
 
         $html = '<div class="gp-offers-groups">';
@@ -171,8 +171,11 @@ class OffersWidget extends Widget
         $note = $plan->period === 'year' && ! $plan->perUnit() && $plan->price > 0
             ? __('soit :amount par mois', ['amount' => Money::short((int) round($plan->price / 12), $plan->currency)]) : null;
 
+        // Ventes en pause : une offre avec essai mène à l'essai gratuit, pas à un paiement impossible.
+        $trial = $plan->kind === 'hosting' && $plan->trial_days > 0 && Availability::enforced() && ! Availability::salesOpen();
+
         return $this->card(Labels::kind($plan->kind), $plan->label(), $this->amount($plan->price, $plan->currency), $plan->periodLabel(),
-            $plan->summary(), $features, $button, '/compte/offres#'.$plan->kind, null, $note, true, $featured);
+            $plan->summary(), $features, $trial ? __('Essayer gratuitement') : $button, $trial ? '/compte/inscription' : '/compte/offres#'.$plan->kind, null, $note, true, $featured);
     }
 
     private function domainsCard(string $button): ?string

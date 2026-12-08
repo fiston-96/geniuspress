@@ -47,6 +47,9 @@ class AvailabilityTest extends PlatformTestCase
         ]);
         Http::fake(function (Request $request) {
             $path = (string) parse_url($request->url(), PHP_URL_PATH);
+            if (str_contains($request->url(), 'monerails.test')) {
+                return Http::response('', 500); // liste d'opérateurs muette : liste de repli
+            }
             if (! str_contains($request->url(), 'serveur.exemple.test')) {
                 return Http::response(['code' => 200, 'info' => '', 'data' => str_ends_with($path, '/credit') ? $this->balance : []]);
             }
@@ -268,6 +271,7 @@ class AvailabilityTest extends PlatformTestCase
         config(['geniuspress.updates.public_key' => $this->sandbox.'/absente.txt']);
         $pages = fn () => collect((require base_path('website/site.php'))['pages']);
         $text = fn ($page) => strip_tags(json_encode($page, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        $this->openSales();
         $closed = $pages();
         $hosting = $text($closed->firstWhere('slug', 'hebergement'));
         $this->assertStringContainsString('La carte bancaire n’est pas encore acceptée', $hosting);
@@ -280,5 +284,46 @@ class AvailabilityTest extends PlatformTestCase
         TldPrice::create(['tld' => 'org', 'register_price' => 1500, 'renew_price' => 1500, 'currency' => 'USD', 'active' => true]);
         Setting::write(['platform_domain_registrar' => 'lws']);
         $this->assertStringContainsString('#domaine', $text($pages()->firstWhere('slug', 'hebergement')));
+    }
+
+    /** Paiement réel possible (clé et adresse inventées, réponses simulées). */
+    private function openSales(): void
+    {
+        config(['geniuspress.platform.payment_gateway' => 'monerails', 'geniuspress.platform.monerails.base_url' => 'https://monerails.test/v1', 'geniuspress.platform.monerails.key' => 'cle-inventee']);
+        $this->mock(\App\Platform\Suppliers\SupplierPricing::class, fn ($m) => $m->shouldReceive('convert')->andReturn(1000));
+    }
+
+    /** Ventes en pause : la vitrine le dit, ne décrit aucune offre fermée et mène à l'essai gratuit. */
+    public function test_showcase_says_when_sales_are_paused(): void
+    {
+        $pages = fn () => collect((require base_path('website/site.php'))['pages']);
+        $text = fn (string $slug) => html_entity_decode(strip_tags(json_encode($pages()->firstWhere('slug', $slug), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
+        $site = Plan::create(['slug' => 'site-essentiel', 'kind' => 'hosting', 'name' => ['fr' => 'Site Essentiel'], 'price' => 2400, 'currency' => 'USD', 'period' => 'year', 'trial_days' => 14, 'active' => true]);
+        $mail = Plan::create(['slug' => 'mail-10', 'kind' => 'mail', 'name' => ['fr' => 'Mail 10'], 'price' => 200, 'currency' => 'USD', 'period' => 'month', 'active' => true, 'provider' => 'manual']);
+        $card = fn () => app(WidgetRegistry::class)->get(OffersWidget::TYPE)->render(['kinds' => 'hosting', 'button_text' => 'Choisir'], 'w1', new RenderContext);
+
+        $this->assertFalse(Availability::facts()['sales']);
+        $this->assertSame([], Availability::facts()['kinds']);
+        foreach (['accueil' => 'Les offres payantes ouvrent bientôt', 'hebergement' => 'Les offres payantes ouvrent bientôt', 'home' => 'Paid plans are opening soon', 'hosting' => 'Paid plans are opening soon'] as $slug => $notice) {
+            $this->assertStringContainsString($notice, $text($slug), $slug);
+        }
+        foreach (['hebergement', 'hosting'] as $slug) {
+            foreach (['Web Start', 'Mail pro', 'mail pro', 'usiness email', 'Mobile Money', 'cPanel', '#offres-', 'tockage en ligne', 'nline storage'] as $word) {
+                $this->assertStringNotContainsString($word, $text($slug), $slug);
+            }
+        }
+        $this->assertStringContainsString('/compte/inscription', $card());
+        $this->assertStringNotContainsString('/compte/offres', $card());
+
+        // Ventes ouvertes : seules les offres en vente sont décrites (ici, pas d'hébergement web).
+        $this->openSales();
+        $this->assertSame(['hosting', 'mail'], Availability::facts()['kinds']);
+        $open = $text('hebergement');
+        $this->assertStringNotContainsString('ouvrent bientôt', $open);
+        $this->assertStringContainsString('#offres-mail', $open);
+        $this->assertStringContainsString('Mobile Money', $open);
+        $this->assertStringNotContainsString('Web Start', $open);
+        $this->assertStringNotContainsString('#offres-web_hosting', $open);
+        $this->assertStringContainsString('/compte/offres#hosting', $card());
     }
 }
