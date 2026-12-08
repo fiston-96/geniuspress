@@ -95,6 +95,18 @@ class Plan extends Model
         };
     }
 
+    /** Début de la période qui finit à $end (remboursement). */
+    public function periodStart(\DateTimeInterface $end): \Illuminate\Support\Carbon
+    {
+        $end = \Illuminate\Support\Carbon::instance($end);
+
+        return match ($this->period) {
+            'month' => $end->copy()->subMonthNoOverflow(),
+            'year' => $end->copy()->subYearNoOverflow(),
+            default => $end->copy(),
+        };
+    }
+
     public function subscriptions(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(Subscription::class);

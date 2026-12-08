@@ -136,9 +136,11 @@ final class PlanLimits
         if (! $limits) {
             return null;
         }
-        $end = $subscriptions->map(fn (Subscription $s) => $s->current_period_end)->filter()->max();
+        $last = $subscriptions->filter->current_period_end->sortByDesc->current_period_end->first();
+        $end = $last?->current_period_end;
         $days = $end ? (int) ceil(now()->diffInSeconds($end) / 86400) + self::GRACE_DAYS : null;
-        return new HostingPlan('paid:'.$subscriptions->first()->plan->slug, 'paid', $days, [
+
+        return new HostingPlan('paid:'.$subscriptions->first()->plan->slug, 'paid', $days, self::withCredits($customer, [
             'pages' => $limits['pages'],
             'posts' => $limits['posts'],
             'media_mb' => $limits['media_mb'],
@@ -146,7 +148,31 @@ final class PlanLimits
             // Jetons : pas de plafond propre aux offres payantes (l'IA consomme les crédits du compte).
             'ai_tokens' => null,
             'commerce' => $limits['commerce'] ? null : 0,
-        ]);
+            'ai_end' => $end?->getTimestamp(),
+            'ai_months' => $last ? ($last->plan->period === 'year' ? 12 : 1) : null,
+        ]));
+    }
+
+    /**
+     * Un client qui a acheté un pack de crédits IA n'a plus de quota de demandes : le relais compte
+     * chaque appel et s'arrête quand son solde est épuisé.
+     */
+    public static function withCredits(Customer $customer, array $limits): array
+    {
+        $bought = $customer->creditTransactions()->where('kind', 'purchase')->exists();
+
+        return $bought ? ['ai_requests' => null, 'ai_tokens' => null] + $limits : $limits;
+    }
+
+    /** Pack de crédits IA acheté : quota levé sur les sites que le client a déjà. */
+    public static function liftAi(Customer $customer): void
+    {
+        if (! config('hosting.enabled')) {
+            return;
+        }
+        Site::query()->where('account_id', PlatformHostingAccounts::PREFIX.$customer->id)
+            ->whereIn('status', [Site::STATUS_PROVISIONING, ...Site::LIVE])->get()
+            ->each(fn (Site $site) => rescue(fn () => app(SiteProvisioner::class)->setLimits($site, self::withCredits($customer, []))));
     }
 
     /**

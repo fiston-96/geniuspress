@@ -35,6 +35,22 @@ class Trials
             ->latest('id')->get();
     }
 
+    /**
+     * Plusieurs sites possibles pour ce compte (sites gratuits sans limite, offre payée, ou sites payés
+     * arrivés à échéance) : page « Mes sites » au lieu de celle de l'essai.
+     */
+    public function hasSeveral(Authenticatable $user): bool
+    {
+        return config('hosting.unlimited') || $this->accounts->paidSites($user) !== null
+            || $this->currentSites($user)->contains(fn (Site $site) => ! $site->isTrial());
+    }
+
+    /** Sites de ce compte qui existent encore. */
+    public function currentSites(Authenticatable $user): \Illuminate\Support\Collection
+    {
+        return $this->sitesFor($user)->where('status', '!=', Site::STATUS_DELETED)->values();
+    }
+
     /** Un site de ce compte, d'après son identifiant (adresse) ; jamais celui d'un autre compte. */
     public function siteOf(Authenticatable $user, ?string $slug): ?Site
     {

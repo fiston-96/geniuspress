@@ -3,6 +3,7 @@
 namespace App\Platform\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
+use App\Platform\Legal;
 use App\Platform\PlatformAccounts;
 use App\Platform\PlatformException;
 use Illuminate\Http\Request;
@@ -26,12 +27,16 @@ class AuthController extends Controller
             'phone' => ['nullable', 'string', 'max:30', 'regex:/^\+?[0-9 .-]{6,20}$/'],
             'country' => ['nullable', 'string', 'size:2', fn ($attribute, $value, $fail) => \App\Platform\Countries::valid($value) ? null : $fail(__('Choisissez votre pays dans la liste.'))],
             'password' => ['required', 'confirmed', Password::min(10)->letters()->numbers()],
-        ]);
+            'terms' => Legal::required() ? ['accepted'] : ['nullable'],
+        ], ['terms.accepted' => __('Acceptez les conditions générales pour continuer.')]);
 
         try {
             $customer = $accounts->register($data['name'], $data['email'], $data['password'], $data['phone'] ?? null, $data['country'] ?? null, app()->getLocale());
         } catch (PlatformException $e) {
             return back()->withErrors(['email' => $e->getMessage()])->withInput();
+        }
+        if ($request->boolean('terms')) {
+            $customer->forceFill(['terms_accepted_at' => now()])->save();
         }
         Auth::guard('customer')->login($customer);
         $request->session()->regenerate();

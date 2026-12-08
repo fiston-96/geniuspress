@@ -1,4 +1,4 @@
-{{-- Sites gratuits sans limite (config hosting.unlimited) : tous les sites du compte, et la création d'un nouveau. --}}
+{{-- Offre payée, ou sites gratuits sans limite (config hosting.unlimited) : tous les sites du compte, et la création d'un nouveau. --}}
 @extends(config('geniuspress.platform.enabled') ? 'platform.layouts.customer' : 'hosting.layout')
 @section('title', __('Mes sites GeniusPress'))
 @php($pending = $sites->first(fn ($s) => in_array($s['status'], ['provisioning', 'securing'], true)))
@@ -21,7 +21,7 @@
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div class="max-w-2xl">
             <h1 class="text-2xl font-bold tracking-tight text-night">{{ __('Mes sites GeniusPress') }}</h1>
-            <p class="mt-1 text-sm text-slate-600">{{ __('Construisez vos sites avec le builder, les modèles et l’assistant IA, prévisualisez-les et publiez-les sur leur adresse :domain. Gratuit, sans limite de durée.', ['domain' => '.'.$domain]) }}</p>
+            <p class="mt-1 text-sm text-slate-600">{{ __('Construisez vos sites avec le builder, les modèles et l’assistant IA, prévisualisez-les et publiez-les sur leur adresse :domain.', ['domain' => '.'.$domain]) }}@if (config('hosting.unlimited')) {{ __('Gratuit, sans limite de durée.') }}@endif</p>
         </div>
         @if ($sites->isNotEmpty())
             <a href="#nouveau" class="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700"><x-icon name="plus" class="h-4 w-4" stroke="2.4" />{{ __('Créer un nouveau site') }}</a>

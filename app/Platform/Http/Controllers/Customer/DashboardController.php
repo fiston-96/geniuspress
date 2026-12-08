@@ -14,13 +14,13 @@ class DashboardController extends CustomerController
 
         return view('platform.customer.dashboard', [
             'customer' => $customer,
-            'subscriptions' => $customer->subscriptions()->with('plan')->latest('id')->get()->filter->isActive(),
+            'subscriptions' => $customer->subscriptions()->with('plan')->latest('id')->get()->unique('plan_id')->filter(fn ($s) => $s->plan && ($s->isActive() || $s->renewalDue())),
             'canTrial' => $accounts->canStartTrial($customer),
             // Site GeniusPress hébergé du client (essai ou offre payante), au cœur de son espace.
             'hosting' => (bool) config('hosting.enabled'),
             'site' => config('hosting.enabled') ? app(Trials::class)->siteFor($customer) : null,
-            // Sites gratuits sans limite : tous les sites du client.
-            'sites' => config('hosting.enabled') && config('hosting.unlimited') ? app(Trials::class)->sitesFor($customer) : null,
+            // Offre payée, ou sites gratuits sans limite : tous les sites du client.
+            'sites' => config('hosting.enabled') && app(Trials::class)->hasSeveral($customer) ? app(Trials::class)->currentSites($customer) : null,
             'licenses' => $customer->licenses()->latest('id')->get(),
             'orders' => $customer->orders()->with('items')->latest('id')->limit(10)->get(),
             'domains' => $customer->domains()->orderBy('name')->get(),

@@ -28,6 +28,9 @@ interface SiteProvisioner
     /** Passe le site à une offre (payante) : mêmes données, durée et quotas de l'offre. */
     public function convert(Site $site, Plan $plan): void;
 
+    /** Change des quotas du site sans toucher à sa durée ni à son offre (pack de crédits IA acheté). */
+    public function setLimits(Site $site, array $limits): void;
+
     /** Réécrit le serveur d'envoi des e-mails du site (réglages actuels de la plateforme). */
     public function refreshMail(Site $site): void;
 

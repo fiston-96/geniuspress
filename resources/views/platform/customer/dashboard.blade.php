@@ -151,6 +151,11 @@
                                 <p class="text-xs text-slate-500">{{ Labels::status($subscription->status) }}@if ($subscription->endsAt()) · {{ __('jusqu’au :date', ['date' => $subscription->endsAt()->isoFormat('LL')]) }}@endif</p>
                             </div>
                         </div>
+                        @if ($subscription->renewalDue())
+                            <form method="POST" action="{{ route('platform.customer.subscriptions.renew', $subscription) }}" class="ml-auto">@csrf
+                                <button class="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Renouveler') }}</button>
+                            </form>
+                        @endif
                         @if (in_array($subscription->status, ['active', 'trialing'], true))
                             <form method="POST" action="{{ route('platform.customer.subscriptions.cancel', $subscription) }}" onsubmit="return confirm(@js(__('Résilier cet abonnement ?')))">@csrf
                                 <button class="text-xs text-slate-500 hover:text-red-600">{{ __('Résilier') }}</button>

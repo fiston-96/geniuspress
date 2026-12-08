@@ -52,7 +52,7 @@ Le multiplicateur de prix de l'IA est le réglage privé `platform_ai_multiplier
    - offre → abonnement créé ou prolongé d'une période, crédits IA inclus ajoutés ;
    - pack de crédits → crédit dans le grand livre ;
    - modèle payant → accès (`platform_entitlements`) ;
-   - domaine → enregistrement ou renouvellement chez le registraire. En cas d'échec du registraire, la ligne reste non livrée et apparaît dans l'administration (remboursement ou nouvel essai manuel).
+   - domaine → enregistrement ou renouvellement chez le registraire. En cas d'échec du registraire, la ligne reste non livrée et apparaît dans l'administration (remboursement ou nouvel essai manuel). Voir § 16 pour tout ce qui peut mal se passer.
 
 Interfaces :
 
@@ -191,8 +191,12 @@ GeniusPress revend des services LWS avec sa marge, sans que LWS apparaisse dans 
 - **Vitrine** : le widget `platform-offers` regroupe les offres par catégorie (site GeniusPress gratuit,
   noms de domaine, hébergement web, mail pro, stockage), avec un titre et une introduction chacune.
 - **Rappels d'échéance** (`geniuspress:renewal-reminders`, chaque matin) : domaines à 30, 7 et 1 jour(s),
-  services à 15 et 3 jours, par la cloche, l'e-mail et le SMS ; un rappel par palier, remis à zéro au
-  renouvellement. Ce qui dépasse son échéance passe à l'état « expiré ».
+  services et abonnements à 15 et 3 jours (7 et 1 pour une offre au mois), par la cloche, l'e-mail et le SMS ;
+  un rappel par palier, remis à zéro au renouvellement. Ce qui dépasse son échéance passe à l'état « expiré » et
+  le client en est prévenu une fois (`Ended`).
+- **Renouvellement** : bouton « Renouveler » dès 30 jours avant l'échéance et après elle, même si l'offre n'est plus
+  en vente (`Checkout::forService`, `forSubscription`). La commande désigne le service (`meta.service_id`) et garde
+  son nombre de boîtes ; des boîtes mail achetées en plus font un service à part.
 - **Vitrine** : widget `platform-offers` (déclaré seulement avec `GP_PLATFORM=true`), page Hébergement de
   `website/showcase.php`. La politique de confidentialité (`website/site.php`) nomme LWS comme prestataire.
 - Tests : `tests/Feature/Platform/SuppliersTest.php`, API simulée par `Http::fake`, jamais d'appel réel.
@@ -395,7 +399,36 @@ simulé fermé).
   payants) à `website/showcase.php` et `website/site.php`. Ils sont lus quand le site est construit : lancer
   `geniuspress:website --import` **sur le serveur** et le refaire quand un moyen de paiement ou la vente de domaines ouvre ou ferme.
 
-## 16. Reste à faire
+## 16. Paiements perdus, doublons, annulations et remboursements
+
+Règle : le paiement et la commande changent d'état ensemble (`OrderFulfiller::settle`), et de l'argent reçu n'est jamais ignoré.
+
+- **Réponse perdue** au démarrage (`PaymentUncertain`) : le paiement reste en attente, et une nouvelle demande au même numéro est
+  refusée pendant 3 minutes. Un paiement classé « échoué » est encore accepté s'il aboutit plus tard.
+- **`geniuspress:payments`** (toutes les 10 minutes) : redemande l'état des paiements en attente, reprend les commandes payées dont
+  la suite a été interrompue (`processed_at` vide), annule les commandes jamais payées après 14 jours. Un achat déjà commencé chez
+  un fournisseur n'est jamais refait seul : l'exploitant vérifie, puis relance la livraison.
+- **À examiner** (`platform_payments.review`) : `duplicate` (commande déjà payée), `canceled` (commande annulée), `mismatch` (autre
+  montant). Les exploitants sont prévenus ; dans la commande, ils acceptent le paiement ou notent qu'ils l'ont rendu (`settled`).
+- **Console → Commandes** : vérifier un paiement, marquer payée (règlement reçu hors du site, avec sa référence), annuler,
+  rembourser. Filtre « À traiter ».
+- **Remboursements** (`App\Platform\Refunds`, table `platform_refunds`, jamais modifiée) : en entier ou en partie. L'exploitant envoie
+  l'argent lui-même et en note la référence ; une commande payée avec le solde d'affiliation y est recréditée tout de suite. Un avoir
+  numéroté (`A-2026-00001`) est créé si la commande avait une facture. Remboursée en entier : commission d'affiliation annulée. Case
+  « Reprendre aussi ce qui a été livré » : une période de moins, crédits retirés, compte cPanel suspendu, données gardées.
+
+**Sites des offres payées** : « Mes sites » propose la création tant que l'offre le permet. À l'échéance, 3 jours de grâce, puis
+lecture seule (`geniuspress:trial expire`) ; un site payé n'est jamais supprimé tout seul. Les demandes IA de l'offre sont comptées
+par période payée (`Manifest::aiSince`) ; un pack de crédits acheté lève ce quota (`PlanLimits::withCredits`), le solde fait limite.
+
+## 17. Conditions générales, remboursements, mentions légales
+
+Textes dans `website/legal.php` (français et anglais), construits avec l'identité du vendeur (console → Exploitants et réglages →
+Factures) ; sans elle, ces pages n'existent pas. Dès que la page des conditions est publiée (`App\Platform\Legal`), l'inscription et le
+paiement demandent de les accepter, et la date est gardée (`terms_accepted_at` du client et de la commande). **À faire relire par un
+juriste avant publication.** Un changement des délais dans le code doit être reporté dans ces textes.
+
+## 18. Reste à faire
 
 - `npm run build` au déploiement : les vues de la plateforme utilisent quelques classes Tailwind nouvelles.
 

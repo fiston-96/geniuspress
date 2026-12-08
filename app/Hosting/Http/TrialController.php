@@ -21,10 +21,10 @@ class TrialController extends Controller
         $user = $request->user();
         $site = $this->trials->siteFor($user);
 
-        // Sites gratuits sans limite : plusieurs sites par compte, page « Mes sites ».
-        if (config('hosting.unlimited')) {
+        // Plusieurs sites par compte (offre payée, ou sites gratuits sans limite) : page « Mes sites ».
+        if ($this->trials->hasSeveral($user)) {
             return view('hosting.sites', [
-                'sites' => $this->trials->sitesFor($user)->map(fn (Site $s) => ['site' => $s, 'status' => $this->statusOf($s)]),
+                'sites' => $this->trials->currentSites($user)->map(fn (Site $s) => ['site' => $s, 'status' => $this->statusOf($s)]),
                 'refusal' => $this->trials->refusal($user),
                 'failed' => Site::query()->where('account_id', $this->accounts->accountId($user))
                     ->where('status', Site::STATUS_FAILED)->where('updated_at', '>=', now()->subHour())->exists(),
@@ -64,7 +64,7 @@ class TrialController extends Controller
             return back()->withInput()->with('warnings', [$e->getMessage()]);
         }
 
-        return redirect()->route('hosting.trial')->with('status', __('Votre site d’essai est en préparation. Il sera prêt dans quelques secondes.'));
+        return redirect()->route('hosting.trial')->with('status', __('Votre site est en préparation. Il sera prêt dans quelques secondes.'));
     }
 
     /** État du site, interrogé par la page pendant la préparation. */

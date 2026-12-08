@@ -4,6 +4,7 @@ namespace App\Platform\Http\Controllers\Customer;
 
 use App\Platform\Checkout;
 use App\Platform\Invoices\Invoices;
+use App\Platform\Legal;
 use App\Platform\Models\Order;
 use App\Platform\Money;
 use App\Platform\Payments\CinetPayClient;
@@ -41,7 +42,7 @@ class OrderController extends CustomerController
         }
 
         return view('platform.customer.order', [
-            'order' => $order->load('items'),
+            'order' => $order->load(['items', 'refunds']),
             'payment' => $order->payments()->latest('id')->first(),
             'gateway' => $gateway,
             'countries' => $gateway instanceof MonerailsGateway && $order->status === 'pending' ? $this->countries($order, $gateway) : [],
@@ -54,9 +55,17 @@ class OrderController extends CustomerController
     public function invoice(Request $request, Order $order)
     {
         $this->own($request, $order);
-        abort_unless($order->isPaid(), 404);
+        abort_unless($order->wasPaid(), 404);
 
         return self::pdf(Invoices::document($order));
+    }
+
+    /** Avoir d'un remboursement. */
+    public function creditNote(Request $request, Order $order, int $refund)
+    {
+        $this->own($request, $order);
+
+        return self::pdf(Invoices::creditNoteDocument($order->refunds()->whereNotNull('number')->findOrFail($refund)));
     }
 
     /** @param  array{name: string, pdf: string}  $document */
@@ -70,6 +79,10 @@ class OrderController extends CustomerController
     public function pay(Request $request, Order $order, Checkout $checkout)
     {
         $this->own($request, $order);
+        if ($order->terms_accepted_at === null && Legal::required()) {
+            $request->validate(['terms' => ['accepted']], ['terms.accepted' => __('Acceptez les conditions générales pour continuer.')]);
+            $order->forceFill(['terms_accepted_at' => now()])->save();
+        }
 
         // Solde d’affiliation : pas de prestataire, la commande est payée tout de suite.
         if ($request->input('method') === 'wallet') {
@@ -198,10 +211,15 @@ class OrderController extends CustomerController
     public function check(Request $request, Order $order, Checkout $checkout)
     {
         $this->own($request, $order);
-        $payment = $order->payments()->where('status', 'pending')->latest('id')->first();
-        if ($payment) {
+        // Toutes les tentatives récentes : une ancienne, même classée « échouée », a pu aboutir.
+        $payments = $order->status === 'pending'
+            ? $order->payments()->where(fn ($q) => $q->where('status', 'pending')->orWhere(fn ($q) => $q->where('status', 'failed')->where('created_at', '>=', now()->subDays(2))))->latest('id')->limit(5)->get()
+            : collect();
+        foreach ($payments as $payment) {
             try {
-                $checkout->confirm($payment);
+                if ($checkout->confirm($payment)->status === 'succeeded') {
+                    break;
+                }
             } catch (PlatformException $e) {
                 return back()->withErrors(['payment' => $e->getMessage()]);
             }

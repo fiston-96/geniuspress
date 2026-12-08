@@ -9,7 +9,11 @@ namespace App\Hosting;
  */
 final class Plan
 {
-    /** « commerce » : 0 = boutique non comprise dans l'offre, null = comprise. */
+    /**
+     * « commerce » : 0 = boutique non comprise dans l'offre, null = comprise. Une offre payante ajoute
+     * « ai_end » (fin de la période payée, en secondes) et « ai_months » (sa durée) : les demandes IA
+     * sont comptées depuis le début de la période en cours.
+     */
     public const LIMITS = ['pages', 'posts', 'media_mb', 'ai_requests', 'ai_tokens', 'commerce'];
 
     /** @param array<string, int|null> $limits */

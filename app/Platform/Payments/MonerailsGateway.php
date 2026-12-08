@@ -234,6 +234,9 @@ class MonerailsGateway implements PaymentGateway
                 'metadata' => ['order' => $order->number],
             ], fn ($v) => $v !== null)));
 
+        if ($response->serverError()) {
+            throw new PaymentUncertain($this->errorMessage($response));
+        }
         if (! $response->successful()) {
             throw new PlatformException($this->errorMessage($response));
         }
@@ -299,7 +302,7 @@ class MonerailsGateway implements PaymentGateway
 
         return match ($collection['status'] ?? null) {
             // Le montant et la devise encaissés doivent être ceux du paiement demandé.
-            'succeeded' => (int) ($collection['amount'] ?? -1) === $payment->amount && ($collection['currency'] ?? null) === $payment->currency ? 'succeeded' : 'failed',
+            'succeeded' => (int) ($collection['amount'] ?? -1) === $payment->amount && ($collection['currency'] ?? null) === $payment->currency ? 'succeeded' : 'mismatch',
             'failed', 'expired' => 'failed',
             default => 'pending',
         };
@@ -378,7 +381,7 @@ class MonerailsGateway implements PaymentGateway
         try {
             return $call($http);
         } catch (ConnectionException) {
-            throw new PlatformException(__('Le service de paiement est injoignable. Réessayez dans un instant.'));
+            throw new PaymentUncertain(__('Le service de paiement est injoignable. Réessayez dans un instant.'));
         }
     }
 

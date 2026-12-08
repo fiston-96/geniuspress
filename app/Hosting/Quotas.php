@@ -36,6 +36,11 @@ class Quotas
     {
         $limit = $this->site->limit($key);
         if ($limit !== null && $current >= $limit) {
+            if (! $this->site->manifest()->isTrial()) {
+                throw new QuotaExceeded($key === 'pages'
+                    ? __('Votre offre est limitée à :n pages par site. Supprimez une page ou passez à une offre plus large.', ['n' => $limit])
+                    : __('Votre offre est limitée à :n articles par site. Supprimez un article ou passez à une offre plus large.', ['n' => $limit]));
+            }
             throw new QuotaExceeded($key === 'pages'
                 ? __('Votre essai est limité à :n pages. Supprimez une page ou passez à une offre payante.', ['n' => $limit])
                 : __('Votre essai est limité à :n articles. Supprimez un article ou passez à une offre payante.', ['n' => $limit]));
@@ -46,7 +51,9 @@ class Quotas
     {
         $limit = $this->site->limit('media_mb');
         if ($limit !== null && Media::query()->sum('size') + $size > $limit * 1024 * 1024) {
-            throw new QuotaExceeded(__('Votre essai est limité à :n Mo de médias. Supprimez des fichiers ou passez à une offre payante.', ['n' => $limit]));
+            throw new QuotaExceeded($this->site->manifest()->isTrial()
+                ? __('Votre essai est limité à :n Mo de médias. Supprimez des fichiers ou passez à une offre payante.', ['n' => $limit])
+                : __('Votre offre est limitée à :n Mo de médias par site. Supprimez des fichiers ou passez à une offre plus large.', ['n' => $limit]));
         }
     }
 
@@ -60,17 +67,24 @@ class Quotas
         $tokens = $this->site->limit('ai_tokens');
         $usage = $this->aiUsage();
         if ($requests === 0 || $tokens === 0) {
-            throw new QuotaExceeded(__('L’assistant IA est inclus dans les offres payantes. Choisissez une offre pour l’utiliser.'));
+            throw new QuotaExceeded(__('L’assistant IA est inclus dans les offres payantes, ou s’utilise avec un pack de crédits IA. Choisissez l’un ou l’autre dans votre espace client.'));
         }
         if (($requests !== null && $usage['requests'] >= $requests) || ($tokens !== null && $usage['tokens'] >= $tokens)) {
-            throw new QuotaExceeded(__('Les crédits IA de votre essai sont épuisés. Passez à une offre payante pour continuer à utiliser l’assistant.'));
+            throw new QuotaExceeded($this->site->manifest()->isTrial()
+                ? __('Les crédits IA de votre essai sont épuisés. Passez à une offre payante pour continuer à utiliser l’assistant.')
+                : __('Les demandes IA comprises dans votre offre sont épuisées pour cette période. Achetez un pack de crédits IA dans votre espace client pour continuer.'));
         }
     }
 
-    /** @return array{requests: int, tokens: int} */
+    /**
+     * Demandes de la période payée en cours (essai : depuis la création du site).
+     *
+     * @return array{requests: int, tokens: int}
+     */
     public function aiUsage(): array
     {
         $row = AiRequest::query()->whereIn('status', ['ok', 'refused'])
+            ->when($this->site->manifest()?->aiSince(), fn ($q, $since) => $q->where('created_at', '>=', $since))
             ->selectRaw('count(*) as n, coalesce(sum(input_tokens), 0) + coalesce(sum(output_tokens), 0) as t')
             ->first();
 

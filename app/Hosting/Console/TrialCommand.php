@@ -127,11 +127,14 @@ class TrialCommand extends Command
         return self::SUCCESS;
     }
 
-    /** Termine les essais arrivés à leur date de fin, puis supprime ceux dont le délai de grâce est passé. */
+    /**
+     * Termine les essais et les offres arrivés à leur date de fin, puis supprime les essais dont le délai
+     * de grâce est passé. Un site payé n'est jamais supprimé tout seul : l'exploitant en décide.
+     */
     private function expire(SiteProvisioner $provisioner): int
     {
         $expired = 0;
-        foreach (Site::query()->where('kind', 'trial')->where('status', Site::STATUS_ACTIVE)->where('expires_at', '<=', now())->get() as $site) {
+        foreach (Site::query()->where('status', Site::STATUS_ACTIVE)->where('expires_at', '<=', now())->get() as $site) {
             $provisioner->expire($site);
             $expired++;
         }
@@ -148,7 +151,7 @@ class TrialCommand extends Command
         Site::query()->where('status', Site::STATUS_PROVISIONING)->where('created_at', '<=', now()->subDay())
             ->get()->each(fn (Site $s) => $s->forceFill(['status' => Site::STATUS_FAILED, 'slug' => null, 'error' => 'Préparation interrompue.'])->save());
 
-        $this->info(__(':expired essai(s) terminé(s), :deleted site(s) supprimé(s).', ['expired' => $expired, 'deleted' => $deleted]));
+        $this->info(__(':expired site(s) terminé(s), :deleted essai(s) supprimé(s).', ['expired' => $expired, 'deleted' => $deleted]));
 
         return self::SUCCESS;
     }

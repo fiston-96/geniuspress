@@ -88,7 +88,7 @@ Connexion en un clic : le bouton « Ouvrir mon site » de la plateforme envoie v
 
 ## 5. Passer à une offre payante
 
-La plateforme commerciale, une fois le paiement reçu, appelle `SiteProvisioner::convert($site, $offre)` : même site, même base, mêmes médias ; l'essai devient un site payant (`kind = paid`), sans date de fin (ou jusqu'à la fin de l'abonnement), avec les quotas de l'offre. Le nom de domaine acheté s'ajoute ensuite à l'index des hôtes. Rien n'est copié ni réinstallé.
+La plateforme commerciale, une fois le paiement reçu, appelle `SiteProvisioner::convert($site, $offre)` : même site, même base, mêmes médias ; l'essai devient un site payant (`kind = paid`), sans date de fin (ou jusqu'à la fin de l'abonnement), avec les quotas de l'offre. À l'échéance d'une offre non renouvelée, il passe en lecture seule, mais n'est jamais supprimé automatiquement. Le nom de domaine acheté s'ajoute ensuite à l'index des hôtes. Rien n'est copié ni réinstallé.
 
 ## 6. Exploitation
 

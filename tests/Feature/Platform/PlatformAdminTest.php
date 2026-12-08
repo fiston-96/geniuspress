@@ -192,7 +192,7 @@ class PlatformAdminTest extends PlatformTestCase
         $order = app(\App\Platform\Checkout::class)->forDomain($customer, 'echec-asso.org');
         $order->update(['status' => 'paid', 'paid_at' => now()]);
         app(OrderFulfiller::class)->deliver($order);
-        $this->get(route('console.dashboard'))->assertOk()->assertSee('Achats payés non livrés')->assertSee($order->number);
+        $this->get(route('console.dashboard'))->assertOk()->assertSee('Commandes à traiter')->assertSee($order->number);
 
         $order->items()->update(['reference' => 'asso-reprise.org']); // le registraire accepte cette fois
         $this->post(route('console.orders.deliver', $order))->assertSessionHas('status', 'Commande livrée.');

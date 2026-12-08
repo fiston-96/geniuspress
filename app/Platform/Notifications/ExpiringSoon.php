@@ -5,11 +5,12 @@ namespace App\Platform\Notifications;
 use App\Notifications\Notice;
 use App\Platform\Models\Domain;
 use App\Platform\Models\Service;
+use App\Platform\Models\Subscription;
 
-/** Domaine ou service bientôt expiré : rappel au client (cloche, e-mail et SMS) avec le lien pour renouveler. */
+/** Domaine, service ou abonnement bientôt expiré : rappel au client (cloche, e-mail et SMS) avec le lien pour renouveler. */
 class ExpiringSoon extends Notice
 {
-    public function __construct(private Domain|Service $item, private int $days) {}
+    public function __construct(private Domain|Service|Subscription $item, private int $days) {}
 
     private function label(): string
     {

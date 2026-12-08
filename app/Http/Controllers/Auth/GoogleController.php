@@ -76,6 +76,10 @@ class GoogleController extends Controller
                 verified: true,
             );
             $created = true;
+            // La page d'inscription l'annonce à côté du bouton Google.
+            if (\App\Platform\Legal::required()) {
+                $customer->forceFill(['terms_accepted_at' => now()]);
+            }
             app(\App\Platform\Referrals\Referrals::class)->attach($customer, $request->cookie(\App\Platform\Referrals\Referrals::COOKIE));
         }
         if (! $customer->isActive()) {

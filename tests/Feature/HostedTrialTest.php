@@ -214,6 +214,7 @@ class HostedTrialTest extends TestCase
         $running = $make('en-cours', ['status' => Site::STATUS_ACTIVE, 'expires_at' => now()->addDay()]);
         $old = $make('ancien', ['status' => Site::STATUS_EXPIRED, 'expires_at' => now()->subDays(40), 'expired_at' => now()->subDays(31)]);
         $paid = $make('payant', ['status' => Site::STATUS_ACTIVE, 'kind' => 'paid', 'expires_at' => now()->subDay()]);
+        $oldPaid = $make('ancien-payant', ['status' => Site::STATUS_EXPIRED, 'kind' => 'paid', 'expires_at' => now()->subDays(400), 'expired_at' => now()->subDays(400)]);
 
         $this->artisan('geniuspress:trial', ['action' => 'expire'])->assertSuccessful();
 
@@ -222,8 +223,9 @@ class HostedTrialTest extends TestCase
         $this->assertSame(Site::STATUS_ACTIVE, $running->fresh()->status);
         $this->assertSame(Site::STATUS_DELETED, $old->fresh()->status);
         $this->assertDirectoryDoesNotExist($old->directory());
-        $this->assertSame(Site::STATUS_ACTIVE, $paid->fresh()->status, 'Un site payant ne suit pas le cycle de l’essai.');
-        Event::assertDispatched(TrialExpired::class, 1);
+        $this->assertSame(Site::STATUS_EXPIRED, $paid->fresh()->status);
+        $this->assertSame(Site::STATUS_EXPIRED, $oldPaid->fresh()->status, 'Un site payé n’est jamais supprimé tout seul.');
+        Event::assertDispatched(TrialExpired::class, 2);
         Event::assertDispatched(SiteDeleted::class, 1);
     }
 
@@ -305,7 +307,7 @@ class HostedTrialTest extends TestCase
         $this->actingAs($this->user);
 
         $this->postJson(route('admin.ai.text'), ['action' => 'improve', 'format' => 'plain', 'text' => 'Salut'])
-            ->assertStatus(422)->assertJson(['message' => 'L’assistant IA est inclus dans les offres payantes. Choisissez une offre pour l’utiliser.']);
+            ->assertStatus(422)->assertJson(['message' => 'L’assistant IA est inclus dans les offres payantes, ou s’utilise avec un pack de crédits IA. Choisissez l’un ou l’autre dans votre espace client.']);
         $this->assertCount(0, $fake->calls);
     }
 

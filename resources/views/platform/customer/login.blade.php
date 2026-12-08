@@ -8,6 +8,9 @@
     @endif
     <form method="POST" action="{{ route('platform.login') }}" class="mt-6 space-y-4">
         <x-google-button :href="route('platform.google.redirect')" />
+        @if (\App\Auth\GoogleOAuth::configured() && ($terms = \App\Platform\Legal::url('terms')))
+            <p class="text-xs text-slate-500">{{ __('En continuant avec Google, vous acceptez les') }} <a href="{{ $terms }}" target="_blank" rel="noopener" class="underline">{{ __('conditions générales') }}</a>.</p>
+        @endif
         @csrf
         <x-field name="email" type="email" :label="__('Adresse e-mail')" required autofocus autocomplete="email" />
         <x-field name="password" type="password" :label="__('Mot de passe')" required autocomplete="current-password" />

@@ -24,7 +24,11 @@ class OrderPaid extends Notice
     {
         return $this->forAdmin
             ? ['Client : :name', ['name' => (string) $this->order->customer?->name]]
-            : ['Merci ! Montant : :amount. Votre commande est livrée.', ['amount' => Money::format($this->order->total, $this->order->currency)]];
+            : [match ($this->order->deliveryState()) {
+                'failed' => 'Merci ! Montant : :amount. Nous finalisons votre commande et vous prévenons dès qu’elle est prête.',
+                'preparing' => 'Merci ! Montant : :amount. Notre équipe prépare votre service et vous prévient dès qu’il est prêt.',
+                default => 'Merci ! Montant : :amount. Votre commande est livrée.',
+            }, ['amount' => Money::format($this->order->total, $this->order->currency)]];
     }
 
     public function url(): ?string

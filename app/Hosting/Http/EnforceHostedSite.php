@@ -12,7 +12,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * État d'un site hébergé, appliqué à chaque requête :
  * - suspendu : tout est fermé ;
- * - essai terminé : site public fermé, administration en lecture seule (consultation,
+ * - essai ou offre terminés : site public fermé, administration en lecture seule (consultation,
  *   export du site) le temps de choisir une offre.
  * Sans effet hors d'un site hébergé.
  */
@@ -41,7 +41,9 @@ class EnforceHostedSite
         }
         // Lecture seule : seules la connexion et la déconnexion modifient quelque chose.
         if (! $request->isMethodSafe() && ! $request->is('admin/login', 'admin/logout')) {
-            $message = __('Votre essai est terminé : l’administration est en lecture seule. Choisissez une offre pour continuer à modifier votre site.');
+            $message = $manifest->isTrial()
+                ? __('Votre essai est terminé : l’administration est en lecture seule. Choisissez une offre pour continuer à modifier votre site.')
+                : __('Votre offre est arrivée à échéance : l’administration est en lecture seule. Renouvelez-la depuis votre espace client pour continuer à modifier votre site.');
 
             return $request->expectsJson()
                 ? response()->json(['message' => $message], 403)

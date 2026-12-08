@@ -28,14 +28,16 @@ interface PaymentGateway
      *
      * @param  array{phone?: string, operator?: string, return_url: string}  $details
      *
+     * @throws PaymentUncertain réponse perdue : la demande est peut-être partie, le paiement reste en attente
      * @throws \App\Platform\PlatformException refus du prestataire (message affichable)
      */
     public function start(Payment $payment, array $details): PaymentStart;
 
     /**
-     * État du paiement redemandé au prestataire : « pending », « succeeded » ou « failed ».
+     * État du paiement redemandé au prestataire : « pending », « succeeded », « failed »
+     * ou « mismatch » (argent encaissé, mais pas le montant demandé : l'exploitant est prévenu).
      * Une implémentation réelle compare aussi le montant et la devise encaissés avec
-     * $payment->amount et $payment->currency, et renvoie « failed » s'ils diffèrent.
+     * $payment->amount et $payment->currency.
      */
     public function verify(Payment $payment): string;
 

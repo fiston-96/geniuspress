@@ -97,6 +97,24 @@ final class Manifest
         return $value === null ? null : (int) $value;
     }
 
+    /** Début de la période payée en cours (compte des demandes IA), ou null : depuis la création du site. */
+    public function aiSince(): ?CarbonImmutable
+    {
+        $end = $this->limit('ai_end');
+        $months = $this->limit('ai_months');
+        if (! $end || ! $months) {
+            return null;
+        }
+        // Offre renouvelée d'avance : la période en cours n'est pas la dernière payée.
+        $last = CarbonImmutable::createFromTimestamp($end);
+        $n = 1;
+        while ($n < 600 && $last->subMonthsNoOverflow($n * $months)->isFuture()) {
+            $n++;
+        }
+
+        return $last->subMonthsNoOverflow($n * $months);
+    }
+
     public function loginSecret(): string
     {
         return (string) ($this->data['login_secret'] ?? '');

@@ -78,6 +78,7 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
                 // Hébergement cPanel : cPanel et webmail en un clic, domaine relié à l'hébergement.
                 Route::post('/services/{service}/ouvrir/{target}', [Customer\ServiceAccessController::class, 'open'])->whereIn('target', ['cpanel', 'webmail'])->middleware('throttle:20,1')->name('services.open');
                 Route::post('/services/{service}/domaine', [Customer\ServiceAccessController::class, 'pointDomain'])->middleware('throttle:10,1')->name('services.domain');
+                Route::post('/services/{service}/renouveler', [Customer\ShopController::class, 'renewService'])->middleware('throttle:10,1')->name('services.renew');
                 // Installer un site GeniusPress sur un hébergement cPanel, fait par le client lui-même.
                 Route::get('/installer-sur-mon-hebergement', [Customer\DeploymentController::class, 'create'])->name('deployments.create');
                 Route::post('/installer-sur-mon-hebergement', [Customer\DeploymentController::class, 'store'])->middleware('throttle:10,1')->name('deployments.store');
@@ -87,6 +88,7 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
                 Route::get('/modeles', [Customer\ShopController::class, 'templates'])->name('templates');
                 Route::post('/modeles/{template}', [Customer\ShopController::class, 'buyTemplate'])->where('template', '[a-z0-9-]{2,60}')->name('templates.buy');
                 Route::post('/abonnements/{subscription}/resilier', [Customer\ShopController::class, 'cancel'])->name('subscriptions.cancel');
+                Route::post('/abonnements/{subscription}/renouveler', [Customer\ShopController::class, 'renewSubscription'])->middleware('throttle:10,1')->name('subscriptions.renew');
 
                 Route::get('/domaines', [Customer\DomainController::class, 'index'])->name('domains');
                 Route::post('/domaines', [Customer\DomainController::class, 'buy'])->middleware('throttle:20,1')->name('domains.buy');
@@ -112,6 +114,7 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
 
                 Route::get('/commandes/{order:number}', [Customer\OrderController::class, 'show'])->name('orders.show');
                 Route::get('/commandes/{order:number}/facture', [Customer\OrderController::class, 'invoice'])->middleware('throttle:30,1,invoice')->name('orders.invoice');
+                Route::get('/commandes/{order:number}/avoirs/{refund}', [Customer\OrderController::class, 'creditNote'])->whereNumber('refund')->middleware('throttle:30,1,invoice')->name('orders.credit-note');
                 Route::post('/commandes/{order:number}/payer', [Customer\OrderController::class, 'pay'])->middleware('throttle:10,1')->name('orders.pay');
                 Route::post('/commandes/{order:number}/verifier', [Customer\OrderController::class, 'check'])->middleware('throttle:20,1')->name('orders.check');
                 Route::post('/commandes/{order:number}/code', [Customer\OrderController::class, 'authorizePayment'])->middleware('throttle:platform-otp')->name('orders.authorize');
@@ -203,6 +206,13 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
         Route::get('/orders/{order}', [Admin\OrderController::class, 'show'])->name('orders.show');
         Route::get('/orders/{order}/facture', [Admin\OrderController::class, 'invoice'])->name('orders.invoice');
         Route::post('/orders/{order}/deliver', [Admin\OrderController::class, 'deliver'])->name('orders.deliver');
+        Route::post('/orders/{order}/annuler', [Admin\OrderController::class, 'cancel'])->name('orders.cancel');
+        Route::post('/orders/{order}/payee', [Admin\OrderController::class, 'markPaid'])->name('orders.paid');
+        Route::post('/orders/{order}/rembourser', [Admin\OrderController::class, 'refund'])->name('orders.refund');
+        Route::get('/orders/{order}/avoirs/{refund}', [Admin\OrderController::class, 'creditNote'])->whereNumber('refund')->name('orders.credit-note');
+        Route::post('/orders/{order}/paiements/{payment}/verifier', [Admin\OrderController::class, 'verify'])->middleware('throttle:30,1,orders-verify')->name('orders.payments.verify');
+        Route::post('/orders/{order}/paiements/{payment}/accepter', [Admin\OrderController::class, 'accept'])->name('orders.payments.accept');
+        Route::post('/orders/{order}/paiements/{payment}/rendre', [Admin\OrderController::class, 'refundExtra'])->name('orders.payments.refund');
 
         Route::get('/domains', [Admin\OrderController::class, 'domains'])->name('domains.index');
 

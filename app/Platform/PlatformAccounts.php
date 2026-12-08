@@ -136,7 +136,7 @@ class PlatformAccounts
                     $end = $current->endsAt();
                     $from = $end && $end->isFuture() ? $end : now();
                 }
-                $values = ['status' => 'active', 'current_period_end' => $plan->periodEnd($from), 'canceled_at' => null];
+                $values = ['status' => 'active', 'current_period_end' => $plan->periodEnd($from), 'canceled_at' => null, 'reminded_days' => null];
                 if ($current && $current->isActive()) {
                     $current->update($values);
 
@@ -159,6 +159,9 @@ class PlatformAccounts
         if ($plan->ai_credits > 0) {
             $kind = $plan->kind === 'ai_credits' ? 'purchase' : 'grant';
             $this->credits->credit($customer, $plan->ai_credits, $kind, $plan->label(), $order?->number);
+            if ($kind === 'purchase') {
+                PlanLimits::liftAi($customer);
+            }
         }
 
         return $subscription;

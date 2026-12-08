@@ -30,6 +30,28 @@ final class Labels
         };
     }
 
+    /** État d'une commande. */
+    public static function order(?string $status): string
+    {
+        return match ($status) {
+            'canceled' => __('Annulée'),
+            'refunded' => __('Remboursée'),
+            default => self::status($status),
+        };
+    }
+
+    /** Argent reçu à examiner. */
+    public static function review(?string $review): string
+    {
+        return match ($review) {
+            'duplicate' => __('Payée deux fois'),
+            'canceled' => __('Commande annulée'),
+            'mismatch' => __('Montant différent'),
+            'settled' => __('Rendu au client'),
+            default => (string) $review,
+        };
+    }
+
     public static function kind(?string $kind): string
     {
         return match ($kind) {
@@ -67,6 +89,7 @@ final class Labels
             'mobile_money' => __('Mobile Money'),
             'card' => __('Carte bancaire'),
             'wallet' => __('Solde d’affiliation'),
+            'manual' => __('Réglé hors du site'),
             default => (string) $method,
         };
     }

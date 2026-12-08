@@ -6,6 +6,7 @@ use App\Models\Setting;
 use App\Platform\Countries;
 use App\Platform\Models\Invoice;
 use App\Platform\Models\Order;
+use App\Platform\Models\Refund;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -46,7 +47,7 @@ final class Invoices
         if ($existing = Invoice::query()->where('order_id', $order->id)->first()) {
             return $existing;
         }
-        if (! $order->isPaid() || ! self::ready()) {
+        if (! $order->wasPaid() || ! self::ready()) {
             return null;
         }
         for ($try = 1; ; $try++) {
@@ -95,12 +96,49 @@ final class Invoices
         }
     }
 
+    /**
+     * Avoir d'un remboursement : colonnes à ranger avec lui (numéro continu par année, contenu figé).
+     * Vide si la commande n'a pas de facture. À appeler dans la transaction du remboursement.
+     */
+    public static function creditNote(Order $order, int $amount): array
+    {
+        $invoice = Invoice::query()->where('order_id', $order->id)->first();
+        if (! $invoice) {
+            return [];
+        }
+        $year = (int) now()->format('Y');
+        $sequence = 1 + (int) Refund::query()->where('year', $year)->orderByDesc('sequence')->lockForUpdate()->value('sequence');
+        $data = $invoice->data;
+        $rate = (float) ($data['issuer']['tax_rate'] ?? 0);
+
+        return [
+            'number' => sprintf('A-%d-%05d', $year, $sequence), 'year' => $year, 'sequence' => $sequence,
+            'data' => [
+                'invoice' => $invoice->number,
+                'lines' => [['description' => collect($data['lines'])->pluck('description')->implode(' ; '), 'amount' => $amount]],
+                'tax' => $rate > 0 ? (int) round($amount * $rate / (100 + $rate)) : 0,
+            ] + $data,
+        ];
+    }
+
+    /** @return array{name: string, pdf: string} */
+    public static function creditNoteDocument(Refund $refund): array
+    {
+        $previous = app()->getLocale();
+        app()->setLocale($refund->data['locale']);
+        try {
+            return ['name' => $refund->number.'.pdf', 'pdf' => InvoicePdf::make($refund->order, null, $refund->data, $refund)];
+        } finally {
+            app()->setLocale($previous);
+        }
+    }
+
     /** Tout ce que montre le document, tel que connu maintenant. */
     private static function content(Order $order): array
     {
         $order->loadMissing(['items', 'customer']);
         $customer = $order->customer;
-        $payment = $order->payments()->where('status', 'succeeded')->latest('id')->first();
+        $payment = $order->settledBy();
         $issuer = self::issuer();
 
         return [

@@ -89,7 +89,7 @@
             @if ($status === 'active')
                 <a href="{{ $site->url() }}" target="_blank" rel="noopener" class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">{{ __('Voir le site public') }}</a>
             @endif
-            @if ($upgradeUrl && $site->isTrial() && in_array($status, ['active', 'expired'], true))
+            @if ($upgradeUrl && $site->isTrial() && in_array($status, ['active', 'expired', 'deleted'], true))
                 <a href="{{ $upgradeUrl }}" class="rounded-lg border border-brand-200 px-4 py-2.5 text-sm font-semibold text-brand-700 transition hover:bg-brand-50">{{ __('Choisir une offre') }}</a>
             @endif
         </div>

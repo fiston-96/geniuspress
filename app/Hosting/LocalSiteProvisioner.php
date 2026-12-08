@@ -145,6 +145,14 @@ class LocalSiteProvisioner implements SiteProvisioner
         $this->writeManifest($site);
     }
 
+    public function setLimits(Site $site, array $limits): void
+    {
+        $site->forceFill(['limits' => $limits + (array) $site->limits])->save();
+        if (in_array($site->status, Site::LIVE, true)) {
+            $this->writeManifest($site);
+        }
+    }
+
     public function delete(Site $site): void
     {
         if ($site->status === Site::STATUS_DELETED) {

@@ -9,12 +9,16 @@ use App\Platform\Models\Entitlement;
 use App\Platform\Models\Order;
 use App\Platform\Models\Payment;
 use App\Platform\Models\Plan;
+use App\Platform\Models\Service;
+use App\Platform\Models\Subscription;
 use App\Platform\Models\TemplatePrice;
 use App\Platform\Payments\CinetPayClient;
 use App\Platform\Payments\CinetPayGateway;
 use App\Platform\Payments\MonerailsGateway;
 use App\Platform\Payments\PaymentManager;
 use App\Platform\Payments\PaymentStart;
+use App\Platform\Payments\PaymentUncertain;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -25,6 +29,15 @@ use Illuminate\Support\Str;
  */
 class Checkout
 {
+    /** Une demande Mobile Money déjà envoyée au même numéro laisse ce délai au client pour la valider. */
+    public const RETRY_MINUTES = 3;
+
+    /** Commande jamais payée : annulée après ce délai, son prix n'est plus garanti. */
+    public const ORDER_DAYS = 14;
+
+    /** Paiement jamais confirmé par le prestataire : abandonné après ce délai. */
+    public const PENDING_DAYS = 3;
+
     public function __construct(private PaymentManager $payments, private DomainService $domains, private OrderFulfiller $fulfiller) {}
 
     /**
@@ -63,6 +76,34 @@ class Checkout
         }
 
         return $this->create($customer, 'plan', $plan->slug, mb_substr($description, 0, 255), $plan->price * $quantity, $plan->currency, $meta, $quantity);
+    }
+
+    /**
+     * Renouvellement d'un service partenaire : même offre, même domaine, même nombre de boîtes,
+     * au prix du jour. Possible même si l'offre n'est plus en vente ou si le serveur est plein.
+     */
+    public function forService(Customer $customer, Service $service): Order
+    {
+        $plan = $service->plan;
+        if ($service->customer_id !== $customer->id || ! $plan || ! $service->renewable()) {
+            throw new PlatformException(__('Ce service ne peut pas être renouvelé. Écrivez-nous.'));
+        }
+        $quantity = $plan->perUnit() ? max(1, $service->quantity) : 1;
+        $meta = ['plan_id' => $plan->id, 'service_id' => $service->id] + array_filter(['domain' => $service->domain, 'quantity' => $quantity > 1 ? $quantity : null]);
+        $description = __('Renouvellement : :service', ['service' => $service->label().($quantity > 1 ? ' × '.$quantity : '')]);
+
+        return $this->create($customer, 'plan', $plan->slug, mb_substr($description, 0, 255), $plan->price * $quantity, $plan->currency, $meta, $quantity);
+    }
+
+    /** Renouvellement d'un abonnement GeniusPress, même si l'offre n'est plus en vente. */
+    public function forSubscription(Customer $customer, Subscription $subscription): Order
+    {
+        $plan = $subscription->plan;
+        if ($subscription->customer_id !== $customer->id || ! $plan || ! $subscription->renewable()) {
+            throw new PlatformException(__('Cet abonnement ne peut pas être renouvelé. Écrivez-nous.'));
+        }
+
+        return $this->create($customer, 'plan', $plan->slug, mb_substr(__('Renouvellement : :service', ['service' => $plan->label()]), 0, 255), $plan->price, $plan->currency, ['plan_id' => $plan->id]);
     }
 
     public function forTemplate(Customer $customer, string $templateId, string $name): Order
@@ -114,6 +155,51 @@ class Checkout
      */
     public function pay(Order $order, array $details): array
     {
+        return $this->exclusively($order, fn () => $this->startPayment($order, $details));
+    }
+
+    /** Un seul démarrage de paiement à la fois par commande (double clic, deux onglets). */
+    private function exclusively(Order $order, callable $action): mixed
+    {
+        $lock = Cache::lock('order-pay:'.$order->id, 90);
+        if (! $lock->get()) {
+            throw new PlatformException(__('Un paiement est déjà en cours pour cette commande. Patientez un instant.'));
+        }
+        try {
+            $order->refresh();
+
+            return $action();
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * Avant une nouvelle tentative : les précédentes ont peut-être abouti sans que le client soit
+     * revenu. Renvoie le paiement réussi ; refuse tant qu'une demande récente attend au même numéro.
+     */
+    private function settlePrevious(Order $order, ?string $phone = null): ?Payment
+    {
+        foreach ($order->payments()->where('status', 'pending')->latest('id')->get() as $previous) {
+            try {
+                $previous = $this->confirm($previous);
+            } catch (PlatformException) {
+                // Prestataire muet : la tentative compte comme toujours en cours.
+            }
+            if ($previous->status === 'succeeded') {
+                return $previous;
+            }
+            if ($previous->status === 'pending' && $previous->gateway === 'monerails' && $previous->created_at->gt(now()->subMinutes(self::RETRY_MINUTES))
+                && ($phone === null || $phone === $previous->phone)) {
+                throw new PlatformException(__('Une demande de paiement attend déjà sur le :phone : validez-la, ou réessayez dans :minutes minutes.', ['phone' => $previous->phone, 'minutes' => self::RETRY_MINUTES]));
+            }
+        }
+
+        return null;
+    }
+
+    private function startPayment(Order $order, array $details): array
+    {
         if ($order->status !== 'pending') {
             throw new PlatformException(__('Cette commande n’est plus en attente de paiement.'));
         }
@@ -152,6 +238,10 @@ class Checkout
             throw new PlatformException(__('Choisissez votre opérateur Mobile Money.'));
         }
 
+        if ($previous = $this->settlePrevious($order, (string) ($details['phone'] ?? ''))) {
+            return ['payment' => $previous, 'start' => new PaymentStart(message: __('Paiement confirmé.'))];
+        }
+
         $payment = Payment::create([
             'order_id' => $order->id,
             'gateway' => $gateway->name(),
@@ -167,6 +257,9 @@ class Checkout
 
         try {
             $start = $gateway->start($payment, $details + ['return_url' => route('platform.customer.orders.show', $order)]);
+        } catch (PaymentUncertain) {
+            // Réponse perdue : la demande est peut-être partie. Le paiement reste en attente et sera revérifié.
+            $start = new PaymentStart(message: __('La réponse du service de paiement s’est perdue. Si une demande arrive sur votre téléphone, validez-la : la commande sera confirmée automatiquement. Sinon, réessayez dans :minutes minutes.', ['minutes' => self::RETRY_MINUTES]));
         } catch (PlatformException $e) {
             $payment->update(['status' => 'failed', 'failure' => mb_substr($e->getMessage(), 0, 255)]);
             throw $e;
@@ -192,13 +285,11 @@ class Checkout
         $gateway = $this->payments->gateway('cinetpay');
         $return = route('platform.customer.orders.show', $order);
 
-        // Tentatives en cours : l'une a peut-être abouti sans que le client soit revenu sur le site.
+        if ($previous = $this->settlePrevious($order)) {
+            return ['payment' => $previous, 'start' => new PaymentStart(redirectUrl: $return, message: __('Paiement confirmé.'))];
+        }
         foreach ($order->payments()->where('gateway', 'cinetpay')->where('status', 'pending')->latest('id')->get() as $previous) {
-            $previous = $this->confirm($previous);
-            if ($previous->status === 'succeeded') {
-                return ['payment' => $previous, 'start' => new PaymentStart(redirectUrl: $return, message: __('Paiement confirmé.'))];
-            }
-            if ($previous->status === 'pending' && $previous->country === $country && $previous->amount === $amount && ($url = $gateway->openCheckout($previous))) {
+            if ($previous->country === $country && $previous->amount === $amount && ($url = $gateway->openCheckout($previous))) {
                 return ['payment' => $previous, 'start' => new PaymentStart(redirectUrl: $url)];
             }
         }
@@ -250,8 +341,16 @@ class Checkout
      */
     public function payWithWallet(Order $order): Payment
     {
-        app(Availability::class)->assertPayable($order);
-        $payment = DB::transaction(function () use ($order) {
+        return $this->exclusively($order, function () use ($order) {
+            app(Availability::class)->assertPayable($order);
+
+            return $this->settlePrevious($order) ?? $this->debitWallet($order);
+        });
+    }
+
+    private function debitWallet(Order $order): Payment
+    {
+        [$payment, $paid] = DB::transaction(function () use ($order) {
             $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
             if ($locked->status !== 'pending') {
                 throw new PlatformException(__('Cette commande n’est plus en attente de paiement.'));
@@ -264,28 +363,78 @@ class Checkout
             app(Referrals\Wallet::class)->debit($locked->customer, $locked->total, $locked->currency, 'payment',
                 __('Paiement de la commande :number', ['number' => $locked->number]), $locked->number);
 
-            return $payment;
+            return [$payment, $this->fulfiller->settle($payment)];
         });
-        $this->fulfiller->paid($payment);
+        if ($paid) {
+            $this->fulfiller->finish($paid);
+        }
 
         return $payment->refresh();
     }
 
-    /** Redemande l'état au prestataire et livre la commande si le paiement est confirmé. */
+    /**
+     * Redemande l'état au prestataire et livre la commande si le paiement est confirmé. Un paiement
+     * classé « échoué » peut encore aboutir (réponse perdue, validation tardive) : il est revérifié aussi.
+     */
     public function confirm(Payment $payment): Payment
     {
-        if ($payment->status !== 'pending') {
+        if ($payment->status === 'succeeded' || $payment->review !== null) {
             return $payment;
         }
         $status = $this->payments->gateway($payment->gateway)->verify($payment);
+        $payment->update(['checked_at' => now()]);
         if ($status === 'succeeded') {
-            $payment->update(['status' => 'succeeded']);
             $this->fulfiller->paid($payment);
-        } elseif ($status === 'failed') {
+        } elseif ($status === 'mismatch') {
+            $payment->update(['status' => 'failed', 'review' => 'mismatch', 'failure' => __('Montant encaissé différent du montant demandé.')]);
+            PlatformNotifier::admins(new Notifications\OrderNeedsAttention($payment->order, 'mismatch'));
+        } elseif ($status === 'failed' && $payment->status === 'pending') {
             $payment->update(['status' => 'failed', 'failure' => __('Paiement refusé ou annulé.')]);
         }
 
         return $payment->refresh();
+    }
+
+    /**
+     * Tâche planifiée : paiements dont la notification s'est perdue, suites interrompues des
+     * commandes payées, commandes jamais payées.
+     *
+     * @return array{confirmed: int, resumed: int, canceled: int}
+     */
+    public function recheck(): array
+    {
+        $confirmed = 0;
+        // Toutes les dix minutes pendant deux heures, puis chaque heure.
+        $pending = Payment::query()->where('status', 'pending')->where('created_at', '<=', now()->subMinutes(2))
+            ->where(fn ($q) => $q->where('created_at', '>=', now()->subHours(2))->orWhereNull('checked_at')->orWhere('checked_at', '<=', now()->subMinutes(55)))
+            ->orderBy('id')->get();
+        foreach ($pending as $payment) {
+            try {
+                $payment = $this->confirm($payment);
+                $confirmed += $payment->status === 'succeeded' ? 1 : 0;
+                if ($payment->status === 'pending' && $payment->created_at->lt(now()->subDays(self::PENDING_DAYS))) {
+                    $payment->update(['status' => 'failed', 'failure' => __('Paiement jamais confirmé.')]);
+                }
+            } catch (PlatformException) {
+                // Prestataire injoignable ou retiré : prochain passage.
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        $resumed = 0;
+        foreach (Order::query()->where('status', 'paid')->whereNull('processed_at')->where('paid_at', '<=', now()->subMinutes(10))->get() as $order) {
+            rescue(function () use ($order, &$resumed) {
+                $this->fulfiller->resume($order);
+                $resumed++;
+            });
+        }
+
+        $canceled = Order::query()->where('status', 'pending')->where('created_at', '<=', now()->subDays(self::ORDER_DAYS))
+            ->whereDoesntHave('payments', fn ($q) => $q->where('status', 'pending'))
+            ->update(['status' => 'canceled', 'canceled_at' => now(), 'cancel_reason' => __('Jamais payée.')]);
+
+        return compact('confirmed', 'resumed', 'canceled');
     }
 
     private function create(Customer $customer, string $kind, string $reference, string $description, int $amount, string $currency, array $meta = [], int $quantity = 1): Order

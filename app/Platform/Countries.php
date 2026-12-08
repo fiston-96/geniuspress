@@ -17,12 +17,15 @@ final class Countries
     /** Codes ISO qui ne sont pas des pays (régions, zones réservées). */
     private const NOT_COUNTRIES = ['EU', 'EZ', 'UN', 'QO', 'ZZ', 'XA', 'XB', 'AQ', 'AC', 'CP', 'DG', 'EA', 'IC', 'TA'];
 
+    /** Anciens codes, affichés sous le nom du pays actuel (ZR = CD, DY = BJ…) : ils feraient des doublons. */
+    private const OBSOLETE = ['AN', 'BU', 'CS', 'DD', 'DY', 'FX', 'HV', 'NH', 'RH', 'SU', 'TP', 'UK', 'VD', 'YD', 'YU', 'ZR'];
+
     /** @return array<string, string> code → nom, triés par nom, dans la langue de l'interface */
     public static function all(): array
     {
         $locale = app()->getLocale();
 
-        return Cache::rememberForever('platform-countries:'.$locale, function () use ($locale) {
+        return Cache::rememberForever('platform-countries:2:'.$locale, function () use ($locale) {
             $out = [];
             if (! class_exists(\Locale::class)) {
                 return $out;
@@ -31,7 +34,7 @@ final class Countries
                 foreach (range('A', 'Z') as $b) {
                     $code = $a.$b;
                     $name = \Locale::getDisplayRegion('-'.$code, $locale);
-                    if ($name !== '' && $name !== $code && ! in_array($code, self::NOT_COUNTRIES, true)) {
+                    if ($name !== '' && $name !== $code && ! in_array($code, [...self::NOT_COUNTRIES, ...self::OBSOLETE], true)) {
                         $out[$code] = $name;
                     }
                 }

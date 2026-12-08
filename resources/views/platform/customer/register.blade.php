@@ -5,6 +5,9 @@
     <p class="mt-1 text-sm text-slate-500">{{ __('Votre espace client GeniusPress : hébergement, modèles, domaines et crédits IA.') }}</p>
     <form method="POST" action="{{ route('platform.register') }}" class="mt-6 space-y-4">
         <x-google-button :href="route('platform.google.redirect')" />
+        @if (\App\Auth\GoogleOAuth::configured() && ($terms = \App\Platform\Legal::url('terms')))
+            <p class="text-xs text-slate-500">{{ __('En continuant avec Google, vous acceptez les') }} <a href="{{ $terms }}" target="_blank" rel="noopener" class="underline">{{ __('conditions générales') }}</a>.</p>
+        @endif
         @csrf
         {{-- Code d’affiliation du lien suivi (aussi retenu par un cookie, voir CaptureReferral). --}}
         @if ($ref = \App\Platform\Referrals\Referrals::validCode(old('ref', request('ref'))))
@@ -22,6 +25,7 @@
             <input type="checkbox" name="newsletter" value="1" @checked(old('newsletter')) class="mt-0.5 rounded border-slate-300">
             <span>{{ __('Recevoir les nouvelles de GeniusPress (nouveaux modèles, conseils), une ou deux fois par mois.') }}</span>
         </label>
+        @include('platform.customer.partials.terms')
         <button class="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-500">{{ __('Créer mon compte') }}</button>
     </form>
     <p class="mt-6 text-center text-sm text-slate-500">{{ __('Déjà un compte ?') }} <a href="{{ route('platform.login') }}" class="font-medium text-brand-600 hover:underline">{{ __('Se connecter') }}</a></p>

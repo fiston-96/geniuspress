@@ -42,7 +42,8 @@ class InterfaceLanguageTest extends TestCase
         $this->actingAs($admin)->put('/admin/locale', ['locale' => 'en'])->assertSessionHas('status', 'Interface language changed.');
         $this->assertSame('en', $admin->fresh()->locale);
 
-        // Le choix de l'utilisateur l'emporte sur la langue du navigateur.
+        // Le choix de l'utilisateur l'emporte sur la langue du navigateur (le matin : le soir, « Good evening »).
+        $this->travelTo(now()->setTime(10, 0));
         $this->actingAs($admin->fresh())->get('/admin')->assertOk()->assertSee('Hello Amani')->assertSee('Dashboard');
         $this->actingAs($admin)->put('/admin/locale', ['locale' => 'xx'])->assertSessionHasErrors('locale');
     }

@@ -20,7 +20,7 @@ use Illuminate\Support\Str;
  */
 class Navigation
 {
-    public const MAX_LINKS = 12;
+    public const MAX_LINKS = 20;
 
     public static function defaults(): array
     {

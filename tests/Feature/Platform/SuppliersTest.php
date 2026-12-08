@@ -256,7 +256,7 @@ class SuppliersTest extends PlatformTestCase
 
         $this->artisan('geniuspress:renewal-reminders')->assertSuccessful();
         \Illuminate\Support\Facades\Notification::assertSentToTimes($customer, \App\Platform\Notifications\ExpiringSoon::class, 2);
-        $this->assertSame([7, 3, 'expired'], [$domain->fresh()->reminded_days, $service->fresh()->reminded_days, $old->fresh()->status]);
+        $this->assertSame([7, 7, 'expired'], [$domain->fresh()->reminded_days, $service->fresh()->reminded_days, $old->fresh()->status]);
 
         // Le lendemain : même palier, pas de nouveau rappel. À la veille : dernier rappel.
         $this->artisan('geniuspress:renewal-reminders');

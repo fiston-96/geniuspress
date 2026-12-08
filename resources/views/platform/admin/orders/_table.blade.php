@@ -25,7 +25,7 @@
                         'bg-amber-50 text-amber-800' => $order->status === 'pending',
                         'bg-red-50 text-red-700' => $order->status === 'failed',
                         'bg-slate-100 text-slate-600' => ! in_array($order->status, ['paid', 'pending', 'failed'], true)])>
-                        <span class="h-1.5 w-1.5 rounded-full bg-current"></span>{{ Labels::status($order->status) }}
+                        <span class="h-1.5 w-1.5 rounded-full bg-current"></span>{{ Labels::order($order->status) }}
                     </span>
                 </td>
             </tr>

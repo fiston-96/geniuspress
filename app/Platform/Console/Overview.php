@@ -9,8 +9,8 @@ use App\Platform\Models\AiUsage;
 use App\Platform\Models\Customer;
 use App\Platform\Models\Domain;
 use App\Platform\Models\Order;
-use App\Platform\Models\OrderItem;
 use App\Platform\Models\Payout;
+use App\Platform\Models\Refund;
 use App\Platform\Models\Service;
 use App\Platform\Models\Subscription;
 use App\Platform\Payments\MonerailsGateway;
@@ -41,7 +41,7 @@ final class Overview
     public function revenueByMonth(): array
     {
         $start = now()->startOfMonth()->subMonths(11);
-        $paid = Order::query()->where('status', 'paid')->where('paid_at', '>=', $start)->where('currency', $this->currency())
+        $paid = Order::query()->whereIn('status', ['paid', 'refunded'])->where('paid_at', '>=', $start)->where('currency', $this->currency())
             ->get(['paid_at', 'total']);
         $months = [];
         for ($i = 0; $i < 12; $i++) {
@@ -54,6 +54,12 @@ final class Overview
                 $months[$key]['total'] += (int) $order->total;
             }
         }
+        // Un remboursement est retiré du mois où il est fait.
+        foreach (Refund::query()->where('extra', false)->where('created_at', '>=', $start)->where('currency', $this->currency())->get(['created_at', 'amount']) as $refund) {
+            if (isset($months[$key = $refund->created_at->format('Y-m')])) {
+                $months[$key]['total'] -= $refund->amount;
+            }
+        }
 
         return array_values($months);
     }
@@ -61,8 +67,16 @@ final class Overview
     /** Encaissé ce mois-ci, par devise : [devise => total]. */
     public function revenueThisMonth(): array
     {
-        return Order::query()->where('status', 'paid')->where('paid_at', '>=', now()->startOfMonth())->get(['currency', 'total'])
-            ->groupBy('currency')->map(fn ($orders) => (int) $orders->sum('total'))->sortDesc()->all();
+        $totals = [];
+        foreach (Order::query()->whereIn('status', ['paid', 'refunded'])->where('paid_at', '>=', now()->startOfMonth())->get(['currency', 'total']) as $order) {
+            $totals[$order->currency] = ($totals[$order->currency] ?? 0) + $order->total;
+        }
+        foreach (Refund::query()->where('extra', false)->where('created_at', '>=', now()->startOfMonth())->get(['currency', 'amount']) as $refund) {
+            $totals[$refund->currency] = ($totals[$refund->currency] ?? 0) - $refund->amount;
+        }
+        arsort($totals);
+
+        return $totals;
     }
 
     /** Évolution en % entre deux montants (null si pas de point de comparaison). */
@@ -147,8 +161,8 @@ final class Overview
     public function todo(): array
     {
         $items = [
-            ['triangle-alert', __('Achats payés non livrés'), OrderItem::query()->whereNull('fulfilled_at')->whereNotNull('error')->whereHas('order', fn ($q) => $q->where('status', 'paid'))->count(), route('console.orders.index', ['status' => 'paid']), 'danger'],
-            ['truck', __('Services à livrer'), Service::query()->where('status', 'pending')->count(), route('console.suppliers.index'), 'warning'],
+            ['triangle-alert', __('Commandes à traiter'), Order::query()->needingAttention()->count(), route('console.orders.index', ['status' => 'review']), 'danger'],
+            ['truck', __('Services à livrer ou à renouveler'), Service::query()->whereNotNull('pending_action')->count(), route('console.suppliers.index'), 'warning'],
             ['wallet', __('Retraits d’affiliation à envoyer'), Payout::query()->where('status', 'requested')->count(), route('console.referrals.index'), 'warning'],
             ['globe', __('Domaines qui expirent sous 30 jours'), Domain::query()->where('status', 'active')->whereBetween('expires_at', [now(), now()->addDays(30)])->count(), route('console.domains.index'), 'info'],
         ];

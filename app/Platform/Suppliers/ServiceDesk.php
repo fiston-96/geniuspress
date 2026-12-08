@@ -6,6 +6,7 @@ use App\Platform\Models\Order;
 use App\Platform\Models\OrderItem;
 use App\Platform\Models\Plan;
 use App\Platform\Models\Service;
+use App\Platform\Notifications\Ended;
 use App\Platform\Notifications\ServiceDelivered;
 use App\Platform\Notifications\ServiceToDeliver;
 use App\Platform\PlatformNotifier;
@@ -26,7 +27,8 @@ use Illuminate\Support\Carbon;
  *   client ouvre en un clic depuis son espace ; suspendu à l'échéance, réactivé au renouvellement.
  *   Serveur pas encore configuré ou en panne : le service attend dans la file de livraison.
  *
- * Un nouvel achat de la même offre pour le même domaine prolonge le service existant
+ * Renouvellement : le service désigné par la commande (bouton « Renouveler »), ou un nouvel achat de
+ * la même offre pour le même domaine. Des boîtes mail achetées en plus font un service à part
  * (renouvellement chez le fournisseur fait par l'équipe, depuis la file de livraison ;
  * automatique pour « whm »).
  */
@@ -39,8 +41,12 @@ class ServiceDesk
         $customer = $order->customer;
         $domain = $item->meta['domain'] ?? null;
         $cpanel = $plan->provider === 'whm';
-        $existing = Service::query()->where(['customer_id' => $customer->id, 'plan_id' => $plan->id, 'domain' => $domain])
-            ->whereIn('status', $cpanel ? ['pending', 'active', 'expired'] : ['pending', 'active'])->latest('id')->first();
+        $existing = match (true) {
+            ! empty($item->meta['service_id']) => Service::query()->where('customer_id', $customer->id)->findOrFail($item->meta['service_id']),
+            $plan->perUnit() => null,
+            default => Service::query()->where(['customer_id' => $customer->id, 'plan_id' => $plan->id, 'domain' => $domain])
+                ->whereIn('status', $cpanel ? ['pending', 'active', 'expired'] : ['pending', 'active'])->latest('id')->first(),
+        };
         $automatic = $plan->provider === 'lws' && $plan->kind === 'web_hosting';
 
         if ($existing && $cpanel) {
@@ -50,7 +56,8 @@ class ServiceDesk
             // Renouvellement toujours fait par l'équipe : chez LWS, renouveler un hébergement renouvelle
             // aussi son domaine s'il y a été acheté, ce que le client n'a pas forcément payé ici.
             $from = $existing->expires_at && $existing->expires_at->isFuture() ? $existing->expires_at : now();
-            $existing->update(['expires_at' => $plan->periodEnd($from), 'order_id' => $order->id, 'pending_action' => $existing->pending_action ?? 'renew', 'reminded_days' => null]);
+            $existing->update(['expires_at' => $plan->periodEnd($from), 'order_id' => $order->id, 'pending_action' => $existing->pending_action ?? 'renew', 'reminded_days' => null]
+                + ($existing->status === 'expired' ? ['status' => 'active'] : []));
             PlatformNotifier::admins(new ServiceToDeliver($existing));
 
             return $existing;
@@ -59,7 +66,7 @@ class ServiceDesk
         $service = new Service([
             'customer_id' => $customer->id, 'plan_id' => $plan->id, 'order_id' => $order->id,
             'kind' => $plan->kind, 'provider' => $plan->provider, 'provider_ref' => $plan->provider_ref,
-            'domain' => $domain,
+            'domain' => $domain, 'quantity' => max(1, (int) ($item->meta['quantity'] ?? 1)),
             'request' => trim((($item->meta['quantity'] ?? 1) > 1 ? __('Nombre de boîtes : :count', ['count' => $item->meta['quantity']])."\n" : '').($item->meta['request'] ?? '')) ?: null,
             'expires_at' => $plan->periodEnd(now()),
         ]);
@@ -156,6 +163,7 @@ class ServiceDesk
                 continue;
             }
             $service->update(['status' => 'expired', 'suspended_at' => now()]);
+            PlatformNotifier::send($service->customer, new Ended($service));
             $count++;
         }
 
@@ -194,7 +202,31 @@ class ServiceDesk
         }
     }
 
-    /** Livraison impossible : le client est prévenu (le remboursement se fait à part). */
+    /**
+     * Commande remboursée : une période de moins. Plus rien de payé : service arrêté, compte cPanel
+     * suspendu (données gardées) ; chez un autre fournisseur, l'équipe l'arrête elle-même.
+     */
+    public function takeBack(Service $service, Plan $plan): void
+    {
+        $end = $service->expires_at ? $plan->periodStart($service->expires_at) : now();
+        if ($end->gt(now()->addDay())) {
+            $service->update(['expires_at' => $end]);
+
+            return;
+        }
+        $service->update(['status' => 'canceled', 'pending_action' => null, 'expires_at' => now()]);
+        if ($service->provider === 'whm' && $service->account && ! $service->suspended_at) {
+            try {
+                $this->whm->suspend($service, __('Suspendu par l’équipe GeniusPress.'));
+                $service->update(['suspended_at' => now()]);
+            } catch (WhmException $e) {
+                report($e);
+                $service->update(['error' => mb_substr($e->getMessage(), 0, 255)]);
+            }
+        }
+    }
+
+    /** Livraison impossible : le client est prévenu ; le remboursement s'enregistre dans la commande. */
     public function markFailed(Service $service, string $reason): void
     {
         $service->update(['status' => 'failed', 'pending_action' => null, 'error' => mb_substr($reason, 0, 255), 'note' => $reason]);

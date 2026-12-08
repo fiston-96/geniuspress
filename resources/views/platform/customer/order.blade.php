@@ -21,9 +21,18 @@
         </div>
         <p class="mt-2 text-sm">
             {{ __('État :') }}
-            <span @class(['rounded-full px-2 py-0.5 text-xs font-medium', 'bg-emerald-50 text-emerald-700' => $order->isPaid(), 'bg-amber-50 text-amber-700' => ! $order->isPaid()])>{{ Labels::status($order->status) }}</span>
+            <span @class(['rounded-full px-2 py-0.5 text-xs font-medium', 'bg-emerald-50 text-emerald-700' => $order->isPaid(), 'bg-amber-50 text-amber-700' => ! $order->isPaid()])>{{ Labels::order($order->status) }}</span>
         </p>
-        @if ($order->isPaid())
+        @if ($order->status === 'pending')
+            <p class="mt-2 text-xs text-slate-500">{{ __('Prix garanti jusqu’au :date.', ['date' => $order->created_at->copy()->addDays(\App\Platform\Checkout::ORDER_DAYS)->isoFormat('LL')]) }}</p>
+        @elseif ($order->status === 'canceled')
+            <p class="mt-2 text-sm text-slate-600">{{ __('Cette commande est annulée. Passez-en une nouvelle depuis la page Offres.') }}</p>
+        @endif
+        @foreach ($order->refunds as $refund)
+            <p class="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-600">{{ __('Remboursement de :amount le :date : :reason', ['amount' => Money::format($refund->amount, $refund->currency), 'date' => $refund->created_at->isoFormat('LL'), 'reason' => $refund->reason]) }}
+                @if ($refund->number)<a href="{{ route('platform.customer.orders.credit-note', [$order, $refund]) }}" target="_blank" rel="noopener" class="font-medium text-brand-700 hover:underline">{{ __('Avoir :number', ['number' => $refund->number]) }}</a>@endif</p>
+        @endforeach
+        @if ($order->wasPaid())
             <a href="{{ route('platform.customer.orders.invoice', $order) }}" target="_blank" rel="noopener" class="mt-4 inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-50"><x-icon name="download" class="h-4 w-4" />{{ \App\Platform\Invoices\Invoices::ready() ? __('Facture (PDF)') : __('Reçu (PDF)') }}</a>
         @endif
     </div>
@@ -48,7 +57,10 @@
                 @endif
                 <hr class="my-5 border-slate-100">
             @elseif ($payment && $payment->status === 'failed')
-                <p class="mb-4 text-sm text-red-600">{{ __('Le dernier paiement a échoué. Vous pouvez réessayer.') }}</p>
+                <p class="text-sm text-red-600">{{ __('Le dernier paiement a échoué. Vous pouvez réessayer.') }}</p>
+                <form method="POST" action="{{ route('platform.customer.orders.check', $order) }}" class="mb-4 mt-2">@csrf
+                    <button class="text-sm font-medium text-slate-600 underline hover:text-night">{{ __('J’ai quand même été débité : vérifier') }}</button>
+                </form>
             @endif
             @error('payment')<p class="mb-4 text-sm text-red-600">{{ $message }}</p>@enderror
 
@@ -58,6 +70,7 @@
                     <p class="text-sm text-brand-800">{{ __('Votre solde d’affiliation : :amount', ['amount' => Money::format($walletBalance, $order->currency)]) }}</p>
                     <form method="POST" action="{{ route('platform.customer.orders.pay', $order) }}">@csrf
                         <input type="hidden" name="method" value="wallet">
+                        @unless ($order->terms_accepted_at)@include('platform.customer.partials.terms')@endunless
                         <button class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500">{{ __('Payer avec mon solde') }}</button>
                     </form>
                 </div>
@@ -123,6 +136,7 @@
                     @if (in_array('card', $gateway->methods(), true))
                         <label class="flex items-center gap-2 text-sm"><input type="radio" name="method" value="card" @checked(! in_array('mobile_money', $gateway->methods(), true))> {{ __('Carte bancaire') }}</label>
                     @endif
+                    @unless ($order->terms_accepted_at)@include('platform.customer.partials.terms')@endunless
                     @if ($gateway instanceof \App\Platform\Payments\MonerailsGateway && ! $countries)
                         <p class="text-sm text-slate-600">{{ __('Le paiement en ligne de cette commande n’est pas encore disponible. Contactez-nous pour la régler.') }}</p>
                     @else
@@ -140,6 +154,7 @@
                     <input type="hidden" name="gateway" value="cinetpay">
                     <h2 class="font-semibold">{{ __('Payer avec CinetPay') }}</h2>
                     <p class="mt-1 text-sm text-slate-600">{{ __('Vous choisissez votre moyen de paiement sur la page sécurisée de CinetPay.') }}</p>
+                    @unless ($order->terms_accepted_at)<div class="mt-3">@include('platform.customer.partials.terms')</div>@endunless
                     <div class="mt-3 flex flex-wrap items-center gap-3">
                         <select name="country" class="min-w-0 max-w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" aria-label="{{ __('Pays de votre compte de paiement') }}">
                             @foreach ($cinetpay as $code => $c)<option value="{{ $code }}" @selected(auth('customer')->user()->country === $code)>{{ $c['name'] }} · {{ $c['amount'] }}</option>@endforeach

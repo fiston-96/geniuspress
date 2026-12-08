@@ -19,8 +19,8 @@
     $operator = auth('operator')->user();
     // Compteurs de la barre latérale : ce qui attend l'équipe.
     $badges = rescue(fn () => [
-        'console.orders.index' => \App\Platform\Models\OrderItem::query()->whereNull('fulfilled_at')->whereNotNull('error')->whereHas('order', fn ($q) => $q->where('status', 'paid'))->count(),
-        'console.suppliers.index' => \App\Platform\Models\Service::query()->where('status', 'pending')->count(),
+        'console.orders.index' => \App\Platform\Models\Order::query()->needingAttention()->count(),
+        'console.suppliers.index' => \App\Platform\Models\Service::query()->whereNotNull('pending_action')->count(),
         'console.referrals.index' => \App\Platform\Models\Payout::query()->where('status', 'requested')->count(),
         'console.merchants.index' => \App\Platform\Models\Merchant::query()->where(fn ($q) => $q->where('status', 'submitted')->orWhereNotNull('payout_pending'))->count()
             + \App\Platform\Models\MerchantTransfer::query()->where('status', 'requested')->count(),

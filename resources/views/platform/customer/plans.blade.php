@@ -5,10 +5,23 @@
     <h1 class="text-2xl font-semibold tracking-tight">{{ __('Offres') }}</h1>
     <p class="mt-1 text-sm text-slate-500">{{ __('Paiement en ligne sécurisé, dans votre devise.') }}</p>
 
-    @if ($services->isNotEmpty())
+    @if ($services->isNotEmpty() || $subscriptions->isNotEmpty())
         <section id="services" class="mt-6 rounded-xl border border-slate-200 bg-white p-6">
             <h2 class="font-semibold">{{ __('Vos services') }}</h2>
             <ul class="mt-3 divide-y divide-slate-100 text-sm">
+                @foreach ($subscriptions as $subscription)
+                    <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+                        <div>
+                            <p class="font-medium">{{ $subscription->label() }}</p>
+                            @if ($end = $subscription->endsAt())<p @class(['text-xs', 'text-slate-500' => $end->isFuture(), 'text-red-700' => $end->isPast()])>{{ $end->isFuture() ? __('Actif jusqu’au :date', ['date' => $end->isoFormat('LL')]) : __('Terminé depuis le :date', ['date' => $end->isoFormat('LL')]) }}</p>@endif
+                        </div>
+                        @if ($subscription->renewalDue())
+                            <form method="POST" action="{{ route('platform.customer.subscriptions.renew', $subscription) }}">@csrf
+                                <button class="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Renouveler') }}</button>
+                            </form>
+                        @endif
+                    </li>
+                @endforeach
                 @foreach ($services as $service)
                     <li class="py-2">
                         <div class="flex flex-wrap items-baseline justify-between gap-2">
@@ -16,7 +29,7 @@
                             <span @class(['rounded-full px-2 py-0.5 text-xs font-semibold',
                                 'bg-emerald-100 text-emerald-800' => $service->status === 'active' && ! $service->pending_action,
                                 'bg-amber-100 text-amber-800' => $service->status === 'pending' || $service->pending_action,
-                                'bg-red-100 text-red-700' => $service->status === 'failed'])>
+                                'bg-red-100 text-red-700' => in_array($service->status, ['failed', 'expired'], true) && ! $service->pending_action])>
                                 {{ $service->status === 'pending' ? __('En préparation') : ($service->pending_action === 'renew' ? __('Renouvellement en cours') : Labels::status($service->status)) }}
                             </span>
                         </div>
@@ -58,12 +71,11 @@
                             @endif
                         @elseif ($service->provider === 'whm' && $service->status === 'expired')
                             <p class="mt-1 text-xs text-red-700">{{ __('Hébergement suspendu depuis l’échéance : site et e-mails coupés, vos fichiers sont gardés. Renouvelez pour le réactiver tout de suite.') }}</p>
-                            @if ($service->plan?->active)
-                                <form method="POST" action="{{ route('platform.customer.plans.buy', $service->plan) }}" class="mt-2">@csrf
-                                    <input type="hidden" name="domain" value="{{ $service->domain }}">
-                                    <button class="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Renouveler') }}</button>
-                                </form>
-                            @endif
+                        @endif
+                        @if ($service->renewalDue())
+                            <form method="POST" action="{{ route('platform.customer.services.renew', $service) }}" class="mt-2">@csrf
+                                <button class="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Renouveler') }}</button>
+                            </form>
                         @endif
                     </li>
                 @endforeach

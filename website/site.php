@@ -34,7 +34,8 @@ $slugs = [
     'templates' => ['fr' => 'modeles', 'en' => 'templates'],
     'hosting' => ['fr' => 'hebergement', 'en' => 'hosting'],
     'contact' => ['fr' => 'contact', 'en' => 'contact'],
-    'privacy' => ['fr' => 'confidentialite', 'en' => 'privacy'],
+    // Pages légales : mêmes adresses que l'espace client, qui y renvoie.
+    ...\App\Platform\Legal::SLUGS,
     'download' => ['fr' => 'telecharger', 'en' => 'download'],
     'docs' => ['fr' => 'documentation', 'en' => 'documentation'],
     'doc-installation' => ['fr' => 'documentation/installation', 'en' => 'documentation/installation'],
@@ -428,6 +429,15 @@ $build = function (string $lang) use ($repo, $base, $slugs, $docFiles, $primaire
             ), ['font_size' => 16])])], ['padding_top' => 56, 'padding_bottom' => 88, 'max_width' => 820]),
         ]);
 
+    // ─── Conditions, remboursements, mentions légales (si l'identité du vendeur est connue) ───
+    $legal = (require __DIR__.'/legal.php')($t, $u);
+    foreach ($legal as $key => [$title, $description, $intro, $html]) {
+        $pages[] = $page($key, $title, $title.' · GeniusPress', $description, [
+            $hero($title, $intro),
+            K::section([K::col([K::p($html, ['font_size' => 16])])], ['padding_top' => 56, 'padding_bottom' => 88, 'max_width' => 820]),
+        ]);
+    }
+
     // ─── Menus de cette langue ───────────────────────────────────────────
     $navigation = [
         'menu' => [
@@ -458,6 +468,7 @@ $build = function (string $lang) use ($repo, $base, $slugs, $docFiles, $primaire
             ['label' => $t('Code source', 'Source code'), 'url' => $repo],
             ['label' => $t('Licence', 'License'), 'url' => $repo.'/blob/main/LICENSE'],
             ['label' => $t('Confidentialité', 'Privacy'), 'url' => $u('privacy')],
+            ...array_map(fn ($key) => ['label' => $legal[$key][0], 'url' => $u($key)], array_keys($legal)),
         ],
     ];
 

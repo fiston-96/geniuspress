@@ -5,11 +5,12 @@ namespace App\Platform\Invoices;
 use App\Platform\Labels;
 use App\Platform\Models\Invoice;
 use App\Platform\Models\Order;
+use App\Platform\Models\Refund;
 use App\Platform\Money;
 use App\Support\Pdf;
 use Illuminate\Support\Carbon;
 
-/** Mise en page A4 d'une facture, ou d'un reçu ($invoice null). */
+/** Mise en page A4 d'une facture, d'un reçu ($invoice null) ou d'un avoir ($refund). */
 final class InvoicePdf
 {
     private const LEFT = 50;
@@ -22,9 +23,10 @@ final class InvoicePdf
 
     private const SOFT = '#6b7280';
 
-    public static function make(Order $order, ?Invoice $invoice, array $data): string
+    public static function make(Order $order, ?Invoice $invoice, array $data, ?Refund $refund = null): string
     {
-        $title = $invoice ? __('Facture :number', ['number' => $invoice->number]) : __('Reçu de paiement');
+        $total = $refund ? $refund->amount : $order->total;
+        $title = $refund ? __('Avoir :number', ['number' => $refund->number]) : ($invoice ? __('Facture :number', ['number' => $invoice->number]) : __('Reçu de paiement'));
         $money = fn (int $amount) => Money::format($amount, $order->currency);
         $date = fn (Carbon $d) => $d->copy()->locale(app()->getLocale())->isoFormat('LL');
         $issuer = $data['issuer'];
@@ -43,6 +45,8 @@ final class InvoicePdf
         $right += 20;
         foreach (array_filter([
             $invoice ? __('Émise le :date', ['date' => $date($invoice->issued_at)]) : null,
+            $refund ? __('Émis le :date', ['date' => $date($refund->created_at)]) : null,
+            $refund ? __('Sur la facture :number', ['number' => $data['invoice']]) : null,
             __('Commande :number', ['number' => $order->number]),
             $data['paid_at'] ? __('Payée le :date', ['date' => $date(Carbon::parse($data['paid_at']))]) : null,
         ]) as $line) {
@@ -51,7 +55,7 @@ final class InvoicePdf
         }
 
         $y = max($y, $right) + 26;
-        $pdf->text(self::LEFT, $y, $invoice ? __('Facturé à') : __('Reçu de'), 8, true, self::SOFT);
+        $pdf->text(self::LEFT, $y, $invoice || $refund ? __('Facturé à') : __('Reçu de'), 8, true, self::SOFT);
         $y += 15;
         foreach (Invoices::addressLines($data['customer']) as $i => $line) {
             $y = $pdf->paragraph(self::LEFT, $y, 300, $line, 10, $i === 0);
@@ -76,7 +80,7 @@ final class InvoicePdf
         $y += 8;
         if ($data['tax'] > 0) {
             $rate = str_replace('.', app()->getLocale() === 'en' ? '.' : ',', (string) round($issuer['tax_rate'], 2));
-            foreach ([[__('Total hors taxe'), $order->total - $data['tax']], [$issuer['tax_name'].' '.$rate.' %', $data['tax']]] as [$label, $amount]) {
+            foreach ([[__('Total hors taxe'), $total - $data['tax']], [$issuer['tax_name'].' '.$rate.' %', $data['tax']]] as [$label, $amount]) {
                 $pdf->text(340, $y, $label, 10, false, self::SOFT);
                 $pdf->text(self::RIGHT, $y, $money($amount), 10, false, '#111827', 'right');
                 $y += 17;
@@ -85,9 +89,13 @@ final class InvoicePdf
         $pdf->line(340, $y - 8, self::RIGHT, $y - 8, self::NIGHT, 1.2);
         $y += 9;
         $pdf->text(340, $y, $data['tax'] > 0 ? __('Total, taxe comprise') : __('Total'), 12, true, self::NIGHT);
-        $pdf->text(self::RIGHT, $y, $money($order->total), 12, true, self::NIGHT, 'right');
+        $pdf->text(self::RIGHT, $y, $money($total), 12, true, self::NIGHT, 'right');
 
-        if ($payment = $data['payment']) {
+        if ($refund) {
+            $y += 34;
+            $pdf->text(self::LEFT, $y, __('Remboursement'), 8, true, self::SOFT);
+            $y = $pdf->paragraph(self::LEFT, $y + 14, self::RIGHT - self::LEFT, $refund->reason.' · '.__('référence :reference', ['reference' => $refund->reference]), 9);
+        } elseif ($payment = $data['payment']) {
             $y += 34;
             $pdf->text(self::LEFT, $y, __('Règlement'), 8, true, self::SOFT);
             $text = Labels::method($payment['method']).' · '.__('référence :reference', ['reference' => $payment['reference']]);
@@ -96,7 +104,7 @@ final class InvoicePdf
             }
             $y = $pdf->paragraph(self::LEFT, $y + 14, self::RIGHT - self::LEFT, $text, 9);
         }
-        $note = trim(($invoice ? '' : __('Ce reçu confirme votre paiement ; il ne remplace pas une facture.'))."\n".$issuer['note']);
+        $note = trim(($invoice || $refund ? '' : __('Ce reçu confirme votre paiement ; il ne remplace pas une facture.'))."\n".$issuer['note']);
         if ($note !== '') {
             $pdf->paragraph(self::LEFT, max($y + 24, Pdf::HEIGHT - 80), self::RIGHT - self::LEFT, $note, 8, false, self::SOFT);
         }

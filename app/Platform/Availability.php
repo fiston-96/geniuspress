@@ -93,6 +93,9 @@ class Availability
             return;
         }
         foreach ($order->items()->where('kind', 'plan')->get() as $item) {
+            if (! empty($item->meta['service_id'])) {
+                continue; // renouvellement d'un service existant
+            }
             if ($plan = Plan::query()->find($item->meta['plan_id'] ?? 0)) {
                 $this->assertSellable($order->customer, $plan, $item->meta['domain'] ?? null);
             }

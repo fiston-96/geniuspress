@@ -42,7 +42,12 @@ class WebhookController extends Controller
         if (! $payment) {
             return response()->json(['error' => 'unknown_payment'], 404);
         }
-        $checkout->confirm($payment);
+        try {
+            $checkout->confirm($payment);
+        } catch (PlatformException) {
+            // Prestataire momentanément injoignable : il renverra sa notification, et la tâche planifiée revérifie.
+            return response()->json(['status' => 'pending'], 503);
+        }
 
         return response()->json(['status' => $payment->fresh()->status]);
     }

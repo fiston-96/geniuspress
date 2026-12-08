@@ -4,7 +4,9 @@ namespace App\Platform\Http\Controllers\Customer;
 
 use App\Platform\Availability;
 use App\Platform\Checkout;
+use App\Platform\Models\Order;
 use App\Platform\Models\Plan;
+use App\Platform\Models\Service;
 use App\Platform\Models\Subscription;
 use App\Platform\Models\TemplatePrice;
 use App\Platform\PlatformAccounts;
@@ -22,9 +24,11 @@ class ShopController extends CustomerController
 
         return view('platform.customer.plans', [
             'plans' => $availability->sellable(Plan::query()->active()->orderBy('sort')->orderBy('price')->get())->groupBy('kind'),
-            // Comptes cPanel suspendus (échus) gardés à l'écran : le client les renouvelle en un clic.
-            'services' => $customer->services()->with('plan')->where(fn ($q) => $q->whereIn('status', ['pending', 'active', 'failed'])
-                ->orWhere(fn ($q) => $q->where('provider', 'whm')->where('status', 'expired')))->latest('id')->get(),
+            // Services et abonnements échus gardés à l'écran : le client les renouvelle en un clic.
+            'services' => $customer->services()->with('plan')->whereIn('status', ['pending', 'active', 'failed', 'expired'])->latest('id')->get()
+                ->filter(fn (Service $s) => $s->status !== 'expired' || $s->provider === 'whm' || $s->expires_at?->gt(now()->subDays(90))),
+            'subscriptions' => $customer->subscriptions()->with('plan')->latest('id')->get()->unique('plan_id')
+                ->filter(fn (Subscription $s) => $s->plan && ($s->isActive() || $s->renewalDue())),
             'domainNames' => $customer->domains()->where('status', 'active')->orderBy('name')->pluck('name'),
         ]);
     }
@@ -43,6 +47,30 @@ class ShopController extends CustomerController
         }
 
         return redirect()->route('platform.customer.orders.show', $order);
+    }
+
+    public function renewService(Request $request, Service $service, Checkout $checkout)
+    {
+        $this->own($request, $service);
+
+        return $this->renew(fn () => $checkout->forService($this->customer($request), $service));
+    }
+
+    public function renewSubscription(Request $request, Subscription $subscription, Checkout $checkout)
+    {
+        $this->own($request, $subscription);
+
+        return $this->renew(fn () => $checkout->forSubscription($this->customer($request), $subscription));
+    }
+
+    /** @param  callable(): Order  $order */
+    private function renew(callable $order)
+    {
+        try {
+            return redirect()->route('platform.customer.orders.show', $order());
+        } catch (PlatformException $e) {
+            return back()->withErrors(['plan' => $e->getMessage()]);
+        }
     }
 
     /** Modèles : tout le catalogue avec ses aperçus ; les modèles payants s'achètent ici. */

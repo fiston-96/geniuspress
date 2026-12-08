@@ -67,7 +67,7 @@ class PlatformHostingAccounts implements HostingAccounts
             return $paid;
         }
         if (config('hosting.unlimited')) {
-            return HostingPlan::free();
+            return $this->withCredits($user, HostingPlan::free());
         }
         $plan = $this->accounts->trialPlan();
         $overrides = array_intersect_key((array) ($plan?->features ?? []), array_flip(HostingPlan::LIMITS));
@@ -75,7 +75,12 @@ class PlatformHostingAccounts implements HostingAccounts
             $overrides['days'] = (int) $plan->trial_days;
         }
 
-        return HostingPlan::trial($overrides);
+        return $this->withCredits($user, HostingPlan::trial($overrides));
+    }
+
+    private function withCredits(Authenticatable $user, HostingPlan $plan): HostingPlan
+    {
+        return $user instanceof Customer ? new HostingPlan($plan->code, $plan->kind, $plan->days, PlanLimits::withCredits($user, $plan->limits)) : $plan;
     }
 
     public function owner(string $accountId): ?SiteOwner
