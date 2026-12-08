@@ -342,6 +342,7 @@ return function (string $lang, callable $u, string $repo, Theme $theme): array {
                         $t('Paiement à la livraison, par carte ou Mobile Money, avec votre propre compte Stripe, Flutterwave, CinetPay ou Monerails.', 'Cash on delivery, card or Mobile Money, with your own Stripe, Flutterwave, CinetPay or Monerails account.'),
                         $t('Caisse, tickets, factures, devis et avoirs ; clients, acomptes et dettes.', 'Point of sale, receipts, invoices, quotes and credit notes; customers, deposits and balances.'),
                         $t('Un seul stock pour la boutique en ligne et les magasins ; fournisseurs et achats.', 'One stock for the online store and your shops; suppliers and purchases.'),
+                        $t('Comptes, dépenses et rapports : ventes, marge, dettes, trésorerie et résultat, exportables en CSV.', 'Accounts, expenses and reports: sales, margin, debts, cash flow and profit, with CSV export.'),
                         $t('Codes-barres, lots et péremption, numéros de série, tarifs par client : activés seulement si vous en avez besoin.', 'Barcodes, batches and expiry dates, serial numbers, customer pricing: switched on only if you need them.'),
                     ])],
                 ]]),
