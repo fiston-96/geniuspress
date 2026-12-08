@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\Shop;
 
+use App\Commerce\Commerce;
 use App\Commerce\Models\Category;
 use App\Commerce\Models\Unit;
 use App\Http\Controllers\Controller;
@@ -63,6 +64,7 @@ class CategoryController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'parent_id' => ['nullable', 'integer', Rule::exists('shop_categories', 'id'), Rule::notIn(array_filter([$category?->id]))],
             'description' => ['nullable', 'string', 'max:1000'],
+            'commission_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ]);
         // Pas de boucle : le parent ne peut pas être une sous-catégorie de celle-ci.
         for ($p = isset($data['parent_id']) ? Category::find($data['parent_id']) : null, $i = 0; $category && $p && $i < 50; $p = $p->parent, $i++) {
@@ -72,7 +74,8 @@ class CategoryController extends Controller
             }
         }
 
-        return ['name' => trim($data['name']), 'parent_id' => $data['parent_id'] ?? null, 'description' => trim((string) ($data['description'] ?? '')) ?: null];
+        return ['name' => trim($data['name']), 'parent_id' => $data['parent_id'] ?? null, 'description' => trim((string) ($data['description'] ?? '')) ?: null]
+            + (Commerce::feature('commissions') ? ['commission_rate' => $data['commission_rate'] ?? null] : []);
     }
 
     private function unitData(Request $request): array

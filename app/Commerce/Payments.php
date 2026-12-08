@@ -2,6 +2,7 @@
 
 namespace App\Commerce;
 
+use App\Commerce\Models\Account;
 use App\Commerce\Models\Customer;
 use App\Commerce\Models\Payment;
 use App\Commerce\Models\Purchase;
@@ -14,14 +15,15 @@ use Illuminate\Support\Facades\DB;
 /**
  * Règlements : encaissement d'une vente (total, partiel), règlement d'un client imputé sur ses
  * dettes les plus anciennes (le reste devient une avance), remboursement d'un avoir, paiement
- * d'un fournisseur, annulation d'un règlement saisi par erreur.
+ * d'un fournisseur, annulation d'un règlement saisi par erreur. Chaque règlement entre dans le
+ * journal d'un compte financier (Accounts::post) : celui choisi, sinon celui de son mode.
  */
 final class Payments
 {
     /** $extra : seconde devise (currency, foreign_amount, rate) et effets sur le tiroir (cash_main, cash_foreign). */
-    public static function forSale(Sale $sale, float $amount, string $method, ?User $user, ?RegisterSession $session = null, ?string $reference = null, ?string $note = null, $paidAt = null, array $extra = []): Payment
+    public static function forSale(Sale $sale, float $amount, string $method, ?User $user, ?RegisterSession $session = null, ?string $reference = null, ?string $note = null, $paidAt = null, array $extra = [], ?Account $account = null): Payment
     {
-        return DB::transaction(function () use ($sale, $amount, $method, $user, $session, $reference, $note, $paidAt, $extra) {
+        return DB::transaction(function () use ($sale, $amount, $method, $user, $session, $reference, $note, $paidAt, $extra, $account) {
             $sale = Sale::query()->lockForUpdate()->findOrFail($sale->id);
             self::check($amount, $method);
             if (! $sale->isSale()) {
@@ -35,6 +37,7 @@ final class Payments
                 'direction' => Payment::IN, 'method' => $method, 'amount' => $amount, 'sale_id' => $sale->id, 'customer_id' => $sale->customer_id,
                 'register_session_id' => $session?->id, 'user_id' => $user?->id, 'reference' => $reference, 'note' => $note, 'paid_at' => $paidAt ?? now(),
             ] + array_intersect_key($extra, array_flip(['currency', 'foreign_amount', 'rate', 'cash_main', 'cash_foreign'])));
+            Accounts::post($payment, self::chosen($account, $session));
             $sale->update(['paid_total' => Money::round((float) $sale->paid_total + $amount)]);
 
             return $payment;
@@ -42,15 +45,16 @@ final class Payments
     }
 
     /** Règlement d'un client sans document précis : imputé sur ses dettes, de la plus ancienne à la plus récente. */
-    public static function fromCustomer(Customer $customer, float $amount, string $method, ?User $user, ?RegisterSession $session = null, ?string $reference = null, ?string $note = null): Payment
+    public static function fromCustomer(Customer $customer, float $amount, string $method, ?User $user, ?RegisterSession $session = null, ?string $reference = null, ?string $note = null, ?Account $account = null): Payment
     {
         self::check($amount, $method);
 
-        return DB::transaction(function () use ($customer, $amount, $method, $user, $session, $reference, $note) {
+        return DB::transaction(function () use ($customer, $amount, $method, $user, $session, $reference, $note, $account) {
             $payment = Payment::create([
                 'direction' => Payment::IN, 'method' => $method, 'amount' => Money::round($amount), 'customer_id' => $customer->id,
                 'register_session_id' => $session?->id, 'user_id' => $user?->id, 'reference' => $reference, 'note' => $note, 'paid_at' => now(),
             ]);
+            Accounts::post($payment, self::chosen($account, $session));
             self::allocate($customer);
 
             return $payment;
@@ -103,19 +107,24 @@ final class Payments
     {
         self::check($amount, $method);
 
-        return Payment::create([
-            'direction' => Payment::OUT, 'method' => $method, 'amount' => Money::round($amount), 'sale_id' => $creditNote->id,
-            'customer_id' => $creditNote->customer_id, 'register_session_id' => $session?->id, 'user_id' => $user->id,
-            'reference' => $reference, 'note' => __('Remboursement de l’avoir :number', ['number' => $creditNote->number]), 'paid_at' => now(),
-        ]);
+        return DB::transaction(function () use ($creditNote, $amount, $method, $user, $session, $reference) {
+            $payment = Payment::create([
+                'direction' => Payment::OUT, 'method' => $method, 'amount' => Money::round($amount), 'sale_id' => $creditNote->id,
+                'customer_id' => $creditNote->customer_id, 'register_session_id' => $session?->id, 'user_id' => $user->id,
+                'reference' => $reference, 'note' => __('Remboursement de l’avoir :number', ['number' => $creditNote->number]), 'paid_at' => now(),
+            ]);
+            Accounts::post($payment);
+
+            return $payment;
+        });
     }
 
     /** Paiement d'un fournisseur sur un achat (acompte avant réception compris). */
-    public static function toSupplier(Purchase $purchase, float $amount, string $method, User $user, ?string $reference = null, ?string $note = null): Payment
+    public static function toSupplier(Purchase $purchase, float $amount, string $method, User $user, ?string $reference = null, ?string $note = null, ?Account $account = null): Payment
     {
         self::check($amount, $method);
 
-        return DB::transaction(function () use ($purchase, $amount, $method, $user, $reference, $note) {
+        return DB::transaction(function () use ($purchase, $amount, $method, $user, $reference, $note, $account) {
             $purchase = Purchase::query()->lockForUpdate()->findOrFail($purchase->id);
             if ($purchase->status === Purchase::CANCELLED) {
                 throw new SaleException(__('Un achat annulé ne se règle pas.'));
@@ -129,6 +138,7 @@ final class Payments
                 'direction' => Payment::OUT, 'method' => $method, 'amount' => $amount, 'purchase_id' => $purchase->id, 'supplier_id' => $purchase->supplier_id,
                 'user_id' => $user->id, 'reference' => $reference, 'note' => $note, 'paid_at' => now(),
             ]);
+            Accounts::post($payment, $account);
             $purchase->update(['paid_total' => Money::round((float) $purchase->paid_total + $amount)]);
 
             return $payment;
@@ -139,11 +149,11 @@ final class Payments
      * Remboursement reçu d'un fournisseur (entrée d'argent) : après un retour sur un achat déjà
      * payé, dans la limite de ce qu'il nous doit.
      */
-    public static function fromSupplier(Purchase $purchase, float $amount, string $method, User $user, ?string $reference = null): Payment
+    public static function fromSupplier(Purchase $purchase, float $amount, string $method, User $user, ?string $reference = null, ?Account $account = null): Payment
     {
         self::check($amount, $method);
 
-        return DB::transaction(function () use ($purchase, $amount, $method, $user, $reference) {
+        return DB::transaction(function () use ($purchase, $amount, $method, $user, $reference, $account) {
             $purchase = Purchase::query()->lockForUpdate()->findOrFail($purchase->id);
             $owed = Money::round(-$purchase->due());
             $amount = Money::round($amount);
@@ -154,6 +164,7 @@ final class Payments
                 'direction' => Payment::IN, 'method' => $method, 'amount' => $amount, 'purchase_id' => $purchase->id, 'supplier_id' => $purchase->supplier_id,
                 'user_id' => $user->id, 'reference' => $reference, 'note' => __('Remboursement du fournisseur'), 'paid_at' => now(),
             ]);
+            Accounts::post($payment, $account);
             $purchase->update(['paid_total' => Money::round((float) $purchase->paid_total - $amount)]);
 
             return $payment;
@@ -171,6 +182,7 @@ final class Payments
             if ($payment->register_session_id && $payment->method === Payment::CASH && $payment->sessionClosed()) {
                 throw new SaleException(__('Ce règlement en espèces appartient à une caisse clôturée : il ne peut plus être annulé.'));
             }
+            Accounts::reverse($payment, $user);
             $payment->update(['cancelled_at' => now(), 'cancelled_by' => $user->id]);
             if ($payment->direction === Payment::IN && $payment->sale_id) {
                 $sale = Sale::query()->lockForUpdate()->find($payment->sale_id);
@@ -184,6 +196,12 @@ final class Payments
             }
             ShopLog::record('payment.cancelled', $payment, ['amount' => (float) $payment->amount, 'method' => $payment->method, 'sale_id' => $payment->sale_id, 'purchase_id' => $payment->purchase_id]);
         });
+    }
+
+    /** Espèces reçues dans un tiroir ouvert : elles vont au compte de la caisse, quel que soit le choix. */
+    private static function chosen(?Account $account, ?RegisterSession $session): ?Account
+    {
+        return $session ? null : $account;
     }
 
     private static function check(float $amount, string $method): void

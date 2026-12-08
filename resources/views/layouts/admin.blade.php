@@ -42,6 +42,8 @@
             $user->can('shop.stock') ? ['admin.shop.stock.index', __('Stock'), 'boxes', 'admin.shop.stock.*|admin.shop.transfers.*|admin.shop.counts.*'] : null,
             $user->can('shop.purchases') ? ['admin.shop.purchases.index', __('Achats'), 'truck', 'admin.shop.purchases.*'] : null,
             $user->can('shop.suppliers') ? ['admin.shop.suppliers.index', __('Fournisseurs'), 'warehouse', 'admin.shop.suppliers.*'] : null,
+            $user->can('shop.finance') ? ['admin.shop.accounts.index', __('Finances'), 'wallet', 'admin.shop.accounts.*|admin.shop.expenses.*'] : null,
+            $user->can('shop.reports') ? ['admin.shop.reports.index', __('Rapports'), 'chart-column', 'admin.shop.reports.*'] : null,
             $user->can('shop.manage') ? ['admin.shop.settings', __('Réglages de la boutique'), 'settings-2', 'admin.shop.settings*'] : null,
         ]))];
     }
@@ -70,7 +72,7 @@
 
 {{-- Menu latéral : fixe sur ordinateur, tiroir sur mobile (bouton ☰ de la barre du haut). --}}
 <div id="gp-nav-backdrop" class="fixed inset-0 z-40 hidden bg-slate-900/50 backdrop-blur-sm lg:hidden" data-nav-close></div>
-<aside id="gp-nav" class="fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col bg-night text-slate-300 transition-transform duration-200 lg:translate-x-0" aria-label="{{ __('Menu de l’administration') }}">
+<aside id="gp-nav" class="print:hidden fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col bg-night text-slate-300 transition-transform duration-200 lg:translate-x-0" aria-label="{{ __('Menu de l’administration') }}">
     <div class="flex h-16 shrink-0 items-center justify-between gap-2 px-5">
         <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2"><x-logo :size="28" dark /></a>
         <button type="button" class="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white lg:hidden" data-nav-close title="{{ __('Fermer le menu') }}" aria-label="{{ __('Fermer le menu') }}"><x-icon name="x" /></button>
@@ -135,9 +137,9 @@
     </div>
 </aside>
 
-<div class="flex min-h-screen flex-col lg:pl-64">
+<div class="flex min-h-screen flex-col lg:pl-64 print:pl-0">
     {{-- Barre du haut : recherche, création rapide, site, notifications, compte. --}}
-    <header class="sticky top-0 z-30 border-b border-line bg-cream/90 backdrop-blur">
+    <header class="sticky top-0 z-30 print:hidden border-b border-line bg-cream/90 backdrop-blur">
         <div class="flex h-16 items-center gap-2 px-4 md:px-6">
             <button type="button" class="grid h-9 w-9 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 lg:hidden" data-nav-open title="{{ __('Ouvrir le menu') }}" aria-label="{{ __('Ouvrir le menu') }}" aria-controls="gp-nav"><x-icon name="menu" /></button>
             <form method="GET" action="{{ route('admin.search') }}" role="search" class="relative hidden max-w-md flex-1 sm:block">

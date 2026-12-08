@@ -35,6 +35,21 @@
                     @endforelse
                 </tbody></table>
             </section>
+            @if ($summary['movements']->isNotEmpty())
+                @php($kinds = \App\Commerce\Models\Transaction::kindLabels())
+                <section class="overflow-x-auto rounded-2xl border border-line bg-white">
+                    <h2 class="border-b border-line px-4 py-3 text-sm font-semibold text-night">{{ __('Entrées et sorties d’espèces') }}</h2>
+                    <table class="w-full text-left text-sm"><tbody class="divide-y divide-line">
+                        @foreach ($summary['movements'] as $move)
+                            <tr>
+                                <td class="px-4 py-3">@if ($move->expense && auth()->user()->can('shop.finance'))<a href="{{ route('admin.shop.expenses.edit', $move->expense) }}" class="font-medium text-night hover:underline">{{ $move->label ?: $kinds[$move->kind] }}</a>@else<span class="text-night">{{ $move->label ?: $kinds[$move->kind] }}</span>@endif
+                                    <span class="block text-xs text-slate-500">{{ $move->expense?->category?->name ?? $kinds[$move->kind] }} · {{ $move->created_at?->format('H:i') }} · {{ $move->user?->name }}</span></td>
+                                <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums {{ (float) $move->amount < 0 ? 'text-red-700' : 'text-emerald-700' }}">{{ (float) $move->amount < 0 ? '−' : '+' }}{{ \App\Commerce\Money::format(abs((float) $move->amount), $move->account->currencyCode()) }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody></table>
+                </section>
+            @endif
             <section class="overflow-x-auto rounded-2xl border border-line bg-white">
                 <h2 class="border-b border-line px-4 py-3 text-sm font-semibold text-night">{{ __('Documents de la session') }}</h2>
                 <table class="w-full text-left text-sm"><tbody class="divide-y divide-line">
@@ -53,6 +68,7 @@
         </div>
         <aside class="min-w-0 space-y-6">
             @if ($canClose)
+                @include('admin.shop.registers.move')
                 <form method="POST" action="{{ route('admin.shop.registers.close', $session) }}" class="space-y-3 rounded-2xl border border-line bg-white p-6" onsubmit="return confirm(@js(__('Clôturer la caisse ? Les ventes de cette session ne pourront plus y être ajoutées.')))">
                     @csrf
                     <h2 class="flex items-center gap-2 text-sm font-semibold text-night"><x-icon name="lock" class="h-4 w-4" />{{ __('Clôturer la caisse') }}</h2>

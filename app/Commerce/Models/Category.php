@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 /** Catégorie de produits (arborescence). */
-#[Fillable(['parent_id', 'name', 'slug', 'description', 'media_id', 'position'])]
+#[Fillable(['parent_id', 'name', 'slug', 'description', 'media_id', 'position', 'commission_rate'])]
 class Category extends Model
 {
     use UsesShopConnection;

@@ -149,6 +149,10 @@
                 @else
                     <div class="flex justify-between border-t border-line pt-1.5 font-semibold text-night"><dt>{{ __('Reste dû') }}</dt><dd class="tabular-nums">{{ \App\Commerce\Money::format($due) }}</dd></div>
                 @endif
+                @if ($due > 0 && $purchase->due_at)
+                    @php($late = $purchase->due_at->lt(today()))
+                    <div @class(['flex justify-between', 'text-red-700' => $late])><dt @class(['text-slate-500' => ! $late])>{{ __('À payer avant le') }}</dt><dd>{{ $purchase->due_at->format('d/m/Y') }}@if ($late) · {{ __('en retard') }}@endif</dd></div>
+                @endif
             </dl>
             @foreach ($payments as $payment)
                 <div @class(['mt-3 flex items-start justify-between gap-3', 'opacity-50 line-through' => $payment->isCancelled()])>
@@ -173,6 +177,7 @@
                         @foreach ($methods as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
                     </select>
                     <input name="reference" maxlength="80" placeholder="{{ __('Référence') }}" aria-label="{{ __('Référence') }}" class="min-w-0 rounded-lg border border-line px-3 py-2 text-sm sm:col-span-2">
+                    @include('admin.shop.partials.account-select', ['class' => 'min-w-0 rounded-lg border border-line px-3 py-2 text-sm sm:col-span-2'])
                 </div>
                 <button class="rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Enregistrer le remboursement') }}</button>
             </form>
@@ -187,6 +192,7 @@
                         @foreach ($methods as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
                     </select>
                     <input name="reference" maxlength="80" placeholder="{{ __('Référence') }}" aria-label="{{ __('Référence') }}" class="min-w-0 rounded-lg border border-line px-3 py-2 text-sm sm:col-span-2">
+                    @include('admin.shop.partials.account-select', ['class' => 'min-w-0 rounded-lg border border-line px-3 py-2 text-sm sm:col-span-2'])
                 </div>
                 <button class="rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Enregistrer le paiement') }}</button>
             </form>

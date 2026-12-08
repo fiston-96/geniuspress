@@ -96,6 +96,7 @@
                 <label class="block text-sm font-medium text-night">{{ __('Référence') }}
                     <input name="reference" value="{{ old('reference') }}" maxlength="80" placeholder="{{ __('N° de transaction, de chèque…') }}" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
                 </label>
+                @include('admin.shop.partials.account-select', ['class' => 'block w-full rounded-lg border border-line px-3 py-2 text-sm'])
                 @unless ($session)<p class="text-xs text-amber-700">{{ __('Aucune caisse ouverte : un règlement en espèces ne sera compté dans aucune caisse.') }}</p>@endunless
                 <button class="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Enregistrer le règlement') }}</button>
             </form>

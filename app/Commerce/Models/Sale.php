@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * Document de vente : ticket de caisse, facture, devis ou avoir. Brouillon modifiable ;
  * validé, il reçoit son numéro et n'est plus modifié (on fait un avoir).
  */
-#[Fillable(['uuid', 'type', 'status', 'number', 'customer_id', 'customer_name', 'location_id', 'register_session_id', 'parent_id', 'user_id', 'issued_at', 'due_at', 'prices_include_tax', 'subtotal', 'discount_total', 'tax_total', 'total', 'paid_total', 'credited_total', 'cost_total', 'note'])]
+#[Fillable(['uuid', 'type', 'status', 'number', 'customer_id', 'customer_name', 'location_id', 'register_session_id', 'parent_id', 'user_id', 'issued_at', 'due_at', 'prices_include_tax', 'subtotal', 'discount_total', 'tax_total', 'total', 'paid_total', 'credited_total', 'cost_total', 'restocked', 'note'])]
 class Sale extends Model
 {
     public const TICKET = 'ticket';
@@ -33,7 +33,7 @@ class Sale extends Model
     protected function casts(): array
     {
         return [
-            'issued_at' => 'datetime', 'due_at' => 'date', 'prices_include_tax' => 'boolean',
+            'issued_at' => 'datetime', 'due_at' => 'date', 'prices_include_tax' => 'boolean', 'restocked' => 'boolean',
             'subtotal' => 'decimal:2', 'discount_total' => 'decimal:2', 'tax_total' => 'decimal:2', 'total' => 'decimal:2',
             'paid_total' => 'decimal:2', 'credited_total' => 'decimal:2', 'cost_total' => 'decimal:2',
         ];

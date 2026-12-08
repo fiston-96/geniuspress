@@ -29,6 +29,9 @@
     <div class="sep"></div>
     <table>
         <tr><td>{{ __('Fond de caisse') }}</td><td class="r num">{{ \App\Commerce\Money::format($session->opening_cash) }}</td></tr>
+        @foreach ($summary['movements'] as $move)
+            <tr><td class="small">{{ $move->label ?: \App\Commerce\Models\Transaction::kindLabels()[$move->kind] }}</td><td class="r num small">{{ (float) $move->amount < 0 ? '−' : '+' }}{{ \App\Commerce\Money::format(abs((float) $move->amount), $move->account->currencyCode()) }}</td></tr>
+        @endforeach
         <tr><td class="strong">{{ __('Espèces attendues') }}</td><td class="r num strong">{{ \App\Commerce\Money::format($summary['expected_cash']) }}</td></tr>
         @if ($session->closed_at)
             <tr><td>{{ __('Espèces comptées') }}</td><td class="r num">{{ \App\Commerce\Money::format($session->counted_cash) }}</td></tr>

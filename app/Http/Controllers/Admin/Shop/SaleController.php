@@ -128,11 +128,11 @@ class SaleController extends Controller
             'method' => ['required', Rule::in(Payment::METHODS)],
             'reference' => ['nullable', 'string', 'max:80'],
             'paid_at' => ['nullable', 'date', 'before_or_equal:today'],
-        ]);
+        ] + \App\Commerce\Models\Account::choiceRules($request->user()));
         $session = $data['method'] === Payment::CASH ? Registers::current($request->user()) : null;
         try {
             Payments::forSale($sale, (float) $data['amount'], $data['method'], $request->user(), $session, $data['reference'] ?? null, null,
-                isset($data['paid_at']) && ! now()->isSameDay($data['paid_at']) ? $data['paid_at'] : null);
+                isset($data['paid_at']) && ! now()->isSameDay($data['paid_at']) ? $data['paid_at'] : null, [], \App\Commerce\Models\Account::find($data['account_id'] ?? null));
         } catch (SaleException $e) {
             return back()->withErrors(['amount' => $e->getMessage()]);
         }

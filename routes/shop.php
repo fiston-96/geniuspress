@@ -52,6 +52,7 @@ Route::prefix('boutique')->name('shop.')->group(function () {
     Route::middleware('can:shop')->group(function () {
         Route::get('/caisse/sessions', [Shop\RegisterController::class, 'sessions'])->name('registers.sessions');
         Route::get('/caisse/sessions/{session}', [Shop\RegisterController::class, 'session'])->name('registers.session');
+        Route::post('/caisse/sessions/{session}/mouvement', [Shop\RegisterController::class, 'move'])->name('registers.move');
         Route::post('/caisse/sessions/{session}/cloturer', [Shop\RegisterController::class, 'close'])->name('registers.close');
     });
 
@@ -89,6 +90,32 @@ Route::prefix('boutique')->name('shop.')->group(function () {
     Route::middleware('can:shop.refunds')->group(function () {
         Route::get('/ventes/{sale}/avoir', [Shop\SaleController::class, 'creditForm'])->name('sales.credit');
         Route::post('/ventes/{sale}/avoir', [Shop\SaleController::class, 'credit'])->name('sales.credit.store');
+    });
+
+    // Finances : comptes et leur journal, dépenses.
+    Route::middleware('can:shop.finance')->group(function () {
+        Route::get('/comptes', [Shop\AccountController::class, 'index'])->name('accounts.index');
+        Route::post('/comptes', [Shop\AccountController::class, 'store'])->name('accounts.store');
+        Route::post('/comptes/virement', [Shop\AccountController::class, 'transfer'])->name('accounts.transfer');
+        Route::post('/comptes/operations/{transaction}/annuler', [Shop\AccountController::class, 'cancel'])->name('accounts.cancel');
+        Route::get('/comptes/{account}', [Shop\AccountController::class, 'show'])->name('accounts.show');
+        Route::put('/comptes/{account}', [Shop\AccountController::class, 'update'])->name('accounts.update');
+        Route::post('/comptes/{account}/operation', [Shop\AccountController::class, 'operate'])->name('accounts.operate');
+
+        Route::get('/depenses', [Shop\ExpenseController::class, 'index'])->name('expenses.index');
+        Route::get('/depenses/nouvelle', [Shop\ExpenseController::class, 'create'])->name('expenses.create');
+        Route::post('/depenses', [Shop\ExpenseController::class, 'store'])->name('expenses.store');
+        Route::post('/depenses/categories', [Shop\ExpenseController::class, 'storeCategory'])->name('expenses.categories.store');
+        Route::put('/depenses/categories/{category}', [Shop\ExpenseController::class, 'updateCategory'])->name('expenses.categories.update');
+        Route::get('/depenses/{expense}', [Shop\ExpenseController::class, 'edit'])->name('expenses.edit');
+        Route::put('/depenses/{expense}', [Shop\ExpenseController::class, 'update'])->name('expenses.update');
+        Route::post('/depenses/{expense}/annuler', [Shop\ExpenseController::class, 'cancel'])->name('expenses.cancel');
+        Route::get('/depenses/{expense}/piece', [Shop\ExpenseController::class, 'attachment'])->name('expenses.attachment');
+    });
+
+    Route::middleware('can:shop.reports')->group(function () {
+        Route::get('/rapports', [Shop\ReportController::class, 'index'])->name('reports.index');
+        Route::get('/rapports/{report}', [Shop\ReportController::class, 'show'])->name('reports.show');
     });
 
     Route::middleware('can:shop.catalog')->group(function () {

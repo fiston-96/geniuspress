@@ -13,11 +13,12 @@
                     <div class="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white p-3">
                         <form method="POST" action="{{ route('admin.shop.categories.update', $category) }}" class="flex flex-1 flex-wrap items-center gap-2">
                             @csrf @method('PUT')
-                            <input name="name" value="{{ $category->name }}" required maxlength="120" aria-label="{{ __('Nom') }}" class="min-w-0 basis-40 flex-1 rounded-lg border border-line px-3 py-2 text-sm">
+                            <input name="name" value="{{ $category->name }}" required maxlength="120" aria-label="{{ __('Nom') }}" class="min-w-0 basis-28 flex-1 rounded-lg border border-line px-3 py-2 text-sm">
                             <select name="parent_id" aria-label="{{ __('Catégorie parente') }}" class="min-w-0 max-w-full rounded-lg border border-line px-3 py-2 text-sm">
                                 <option value="">{{ __('Aucune (premier niveau)') }}</option>
                                 @foreach ($categories->where('id', '!=', $category->id) as $other)<option value="{{ $other->id }}" @selected($category->parent_id === $other->id)>{{ $other->path() }}</option>@endforeach
                             </select>
+                            @if (\App\Commerce\Commerce::feature('commissions'))<input type="number" name="commission_rate" value="{{ $category->commission_rate !== null ? (float) $category->commission_rate : '' }}" min="0" max="100" step="0.01" placeholder="{{ __('Com. %') }}" title="{{ __('Commission des vendeurs sur cette catégorie, en % (vide : taux du vendeur)') }}" aria-label="{{ __('Commission des vendeurs sur cette catégorie, en % (vide : taux du vendeur)') }}" class="w-20 rounded-lg border border-line px-2 py-2 text-sm">@endif
                             <span class="text-xs text-slate-500">{{ trans_choice(':count produit|:count produits', $category->products_count, ['count' => $category->products_count]) }}</span>
                             <button class="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-paper hover:text-night" title="{{ __('Enregistrer') }}" aria-label="{{ __('Enregistrer') }}"><x-icon name="check" class="h-4 w-4" /></button>
                         </form>
@@ -29,11 +30,12 @@
                 @endforeach
                 <form method="POST" action="{{ route('admin.shop.categories.store') }}" class="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-line bg-white/60 p-3">
                     @csrf
-                    <input name="name" required maxlength="120" placeholder="{{ __('Nouvelle catégorie') }}" aria-label="{{ __('Nom') }}" class="min-w-0 basis-40 flex-1 rounded-lg border border-line px-3 py-2 text-sm">
+                    <input name="name" required maxlength="120" placeholder="{{ __('Nouvelle catégorie') }}" aria-label="{{ __('Nom') }}" class="min-w-0 basis-28 flex-1 rounded-lg border border-line px-3 py-2 text-sm">
                     <select name="parent_id" aria-label="{{ __('Catégorie parente') }}" class="min-w-0 max-w-full rounded-lg border border-line px-3 py-2 text-sm">
                         <option value="">{{ __('Aucune (premier niveau)') }}</option>
                         @foreach ($categories as $other)<option value="{{ $other->id }}">{{ $other->path() }}</option>@endforeach
                     </select>
+                    @if (\App\Commerce\Commerce::feature('commissions'))<input type="number" name="commission_rate" value="" min="0" max="100" step="0.01" placeholder="{{ __('Com. %') }}" title="{{ __('Commission des vendeurs sur cette catégorie, en % (vide : taux du vendeur)') }}" aria-label="{{ __('Commission des vendeurs sur cette catégorie, en % (vide : taux du vendeur)') }}" class="w-20 rounded-lg border border-line px-2 py-2 text-sm">@endif
                     <button class="grid h-9 w-9 place-items-center rounded-lg bg-brand-600 text-white hover:bg-brand-700" title="{{ __('Ajouter') }}" aria-label="{{ __('Ajouter') }}"><x-icon name="plus" class="h-4 w-4" /></button>
                 </form>
             </div>

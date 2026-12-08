@@ -98,10 +98,10 @@ class CustomerController extends Controller
             'method' => ['required', Rule::in(Payment::METHODS)],
             'reference' => ['nullable', 'string', 'max:80'],
             'note' => ['nullable', 'string', 'max:255'],
-        ]);
+        ] + \App\Commerce\Models\Account::choiceRules($request->user()));
         $session = $data['method'] === Payment::CASH ? Registers::current($request->user()) : null;
         try {
-            Payments::fromCustomer($customer, (float) $data['amount'], $data['method'], $request->user(), $session, $data['reference'] ?? null, $data['note'] ?? null);
+            Payments::fromCustomer($customer, (float) $data['amount'], $data['method'], $request->user(), $session, $data['reference'] ?? null, $data['note'] ?? null, \App\Commerce\Models\Account::find($data['account_id'] ?? null));
         } catch (SaleException $e) {
             return back()->withErrors(['amount' => $e->getMessage()]);
         }

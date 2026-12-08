@@ -105,16 +105,33 @@ code-barres, import/export CSV des produits et retours fournisseurs. Tests :
   (`shop_negative_stock`, refusé par défaut), remise maximale sans gérant (`shop_max_discount`, 10 %),
   échéance des factures (`shop_due_days`) ; liste des caisses par magasin.
 
-### Phase 3 — finances, dépenses, rapports
+### Phase 3 — finances, dépenses, rapports (livrée)
 
-- `shop_accounts` : comptes financiers (caisse, banque, Mobile Money), solde d'ouverture.
-- `shop_transactions` : entrées et sorties d'un compte (règlements, dépenses, apports, virements
-  entre comptes en deux écritures liées).
-- `shop_expense_categories` et `shop_expenses` : dépenses (loyer, transport, salaires…), pièce
-  jointe (médiathèque privée), compte débité.
-- Rapports : ventes par jour/produit/catégorie/vendeur/magasin, marge, stock valorisé, produits
-  sous le seuil, créances clients, dettes fournisseurs, flux par compte, clôtures de caisse ;
-  export CSV.
+- `shop_accounts` : comptes financiers (caisse, banque, Mobile Money, autre), communs ou propres à un
+  magasin, dans la devise de la boutique ou la seconde devise. `Accounts::ensure` crée Caisse, Banque
+  et Mobile Money une seule fois et y reprend les règlements déjà enregistrés.
+- `shop_transactions` : journal signé et **immuable** des comptes, écrit seulement par
+  `App\Commerce\Accounts` (`amount` : devise du compte, `value` : devise de la boutique). Solde = somme
+  du journal ; annuler écrit l'inverse (`reverses_id`). Un virement = deux écritures (`group_id`).
+- Compte d'un règlement : celui choisi (droit `shop.finance`), sinon celui du magasin pour ce mode de
+  règlement (`methods`), sinon le compte commun. Chaque mode garde toujours un compte commun actif
+  (`Accounts::uncovered`). Espèces reçues dans un tiroir ouvert : toujours le compte de la caisse ;
+  espèces en seconde devise : compte `cash_{devise}`, créé au premier besoin.
+- `shop_expenses` (`App\Commerce\Expenses`) : montant, date et compte définitifs, informations
+  modifiables, annulation par écriture inverse. Pièce jointe (PDF ou photo, 5 Mo) sur le disque privé,
+  servie seulement par le contrôleur. Catégories : `shop_expense_categories`.
+- Tiroir : dépense payée avec la caisse, remise vers un compte, ajout de monnaie, depuis la session
+  (`registers.move`) ; l'attendu de la clôture en tient compte et l'écart est passé au compte. Une
+  session clôturée ne change plus.
+- Rapports (`App\Commerce\Reports`, période `App\Commerce\Period`) : résultat (marge − pertes −
+  dépenses + autres recettes ± écarts de caisse ; un apport ou une correction de solde n'y entre pas),
+  ventes par jour/mois/produit/catégorie/vendeur/magasin/client, stock valorisé, créances et dettes par
+  ancienneté, échéancier (`shop_purchases.due_at`), trésorerie, taxes, clôtures, commissions. Chaque
+  tableau a la même forme (colonnes typées, lignes, totaux) pour l'écran, l'impression et le CSV
+  (`App\Commerce\Csv`, sans formule). Un avoir est déduit à sa date ; sans remise en stock
+  (`shop_sales.restocked`), le coût de la marchandise perdue reste dans la marge.
+- Magasin : un comptable rattaché à un magasin ne voit que les comptes, dépenses et rapports de
+  celui-ci ; les dépenses communes n'entrent que dans le résultat de toute la boutique.
 
 ### Phase 4 — boutique en ligne (livrée)
 
@@ -203,7 +220,7 @@ Fonctions de base, toujours présentes. ✅ = livré, sinon phase prévue.
 
 **Fournisseurs et achats**
 - ✅ Fiche fournisseur, commandes, réceptions partielles ou totales, coût moyen pondéré, montant dû
-- ✅ Règlements fournisseurs partiels ; échéancier des dettes fournisseurs (phase 3)
+- ✅ Règlements fournisseurs partiels ; échéancier des dettes fournisseurs
 - ✅ Retour de marchandise au fournisseur (sortie de stock + avoir fournisseur)
 
 **Ventes, factures, clients**
@@ -222,8 +239,8 @@ Fonctions de base, toujours présentes. ✅ = livré, sinon phase prévue.
 - ✅ Caisse : sessions avec fond, rapport X, clôture Z et écart.
 
 **Finances et rapports (phase 3)**
-- Comptes financiers, virements entre comptes, dépenses avec pièce jointe
-- Ventes, marge, stock valorisé, créances clients par ancienneté, dettes fournisseurs, flux, export CSV
+- ✅ Comptes financiers, virements entre comptes, dépenses avec pièce jointe, entrées et sorties du tiroir
+- ✅ Résultat, ventes, marge, stock valorisé, créances et dettes par ancienneté, trésorerie, taxes, export CSV
 
 **Vente en ligne (phase 4)**
 - ✅ Catalogue, fiche produit (galerie, variantes, prix barré), panier, commande, suivi par lien
@@ -248,8 +265,8 @@ sans perdre de données.
 | `dual_currency` — Double devise | prix dans la devise de la boutique, paiement aussi dans une seconde devise au taux du jour (saisi par le gérant), monnaie rendue dans l'une ou l'autre, caisse comptée par devise | 2b ✅ |
 | `price_lists` — Tarifs | listes de prix (détail, demi-gros, gros…), attribuées à un client ou à un groupe, prix par quantité | 2b ✅ |
 | `serials` — Numéros de série | saisis à la réception ou à la vente, retrouvés depuis la vente (garantie, SAV) | 2b ✅ |
-| `loyalty` — Fidélité | points par montant acheté, utilisés comme remise, carte client à code-barres | 3 |
-| `commissions` — Commissions vendeurs | % par vendeur (ou par catégorie), calcul par période dans les rapports | 3 |
+| `loyalty` — Fidélité | points par montant acheté, utilisés comme remise, carte client à code-barres | 3b (à faire) |
+| `commissions` — Commissions vendeurs | % par vendeur (ou par catégorie), calcul par période dans les rapports | 3 ✅ |
 
 ### Fonctionnement des options livrées (phase 2b)
 
@@ -277,10 +294,15 @@ sans perdre de données.
   seconde devise) ; un règlement en seconde devise garde `currency`, `foreign_amount`, `rate` et ses
   effets sur le tiroir (`cash_main`, `cash_foreign`). Monnaie rendue dans l'une ou l'autre devise ;
   rapport X/Z et clôture comptés par devise (`Registers::expectedForeign`).
+- **Commissions** : taux du vendeur (`users.shop_commission`) ou de la catégorie du produit
+  (`shop_categories.commission_rate`, prioritaire), sur les ventes hors taxe ; un avoir réduit la
+  commission du vendeur d'origine. Rapport « Commissions des vendeurs ».
 - `Stock::check` (`geniuspress:shop-stock --check`) vérifie aussi la somme des lots et les lots numérotés.
 
 ## Règles
 
+- Toute écriture d'argent passe par `App\Commerce\Accounts` : jamais de ligne de `shop_transactions`
+  créée, modifiée ou supprimée ailleurs.
 - Toute écriture de stock passe par `App\Commerce\Stock` (transaction + verrou de ligne) : jamais
   de mise à jour directe de `shop_stocks`.
 - Les documents validés (réception, facture, avoir, clôture) ne sont jamais modifiés ni supprimés ;

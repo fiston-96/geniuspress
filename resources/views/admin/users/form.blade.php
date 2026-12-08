@@ -60,6 +60,12 @@
                     </select>
                     <span class="mt-1 block text-xs font-normal text-slate-500">{{ __('Caissier, magasinier ou comptable rattaché à un magasin : il ne voit que celui-ci.') }}</span>
                 </label>
+                @if (\App\Commerce\Commerce::feature('commissions'))
+                    <label class="mt-4 block text-sm font-medium text-night">{{ __('Commission sur ses ventes (%)') }}
+                        <input type="number" name="shop_commission" value="{{ old('shop_commission', $user->shop_commission !== null ? (float) $user->shop_commission : '') }}" min="0" max="100" step="0.01" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
+                        <span class="mt-1 block text-xs font-normal text-slate-500">{{ __('Calculée hors taxe. Le taux d’une catégorie de produits, s’il existe, passe avant.') }}</span>
+                    </label>
+                @endif
             </fieldset>
         @endisset
 

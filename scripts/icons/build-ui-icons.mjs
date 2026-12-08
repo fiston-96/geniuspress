@@ -29,7 +29,7 @@ const UI = [
     'chart-no-axes-column', 'arrow-right', 'at-sign', 'shield-check', 'store', 'zap', 'clock', 'pen-line',
     // Console d'exploitation
     'plug', 'tags', 'package', 'handshake', 'trending-up', 'trending-down', 'activity', 'triangle-alert', 'message-square', 'truck',
-    'wallet', 'calendar-clock', 'arrow-up-right', 'banknote', 'layout-grid', 'server-cog',
+    'table', 'wallet', 'calendar-clock', 'arrow-up-right', 'banknote', 'layout-grid', 'server-cog',
     // Boutique (caisse, stock, achats)
     'boxes', 'warehouse', 'arrow-left-right', 'clipboard-list', 'scan-barcode', 'chart-column', 'printer', 'package-plus', 'folder-tree', 'ruler', 'shopping-cart',
     'circle-pause', 'circle-play', 'calendar-plus', 'hard-drive', 'user-plus', 'user-x', 'user-check', 'rotate-ccw', 'log-in', 'database', 'cloud-upload', 'user-cog', 'send',

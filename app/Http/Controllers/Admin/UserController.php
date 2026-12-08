@@ -109,6 +109,7 @@ class UserController extends Controller
         return Commerce::enabled() ? [
             'shop_role' => ['nullable', Rule::in(Commerce::ROLES)],
             'shop_location_id' => ['nullable', 'integer', Rule::exists('shop_locations', 'id')],
+            'shop_commission' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ] : [];
     }
 
@@ -119,7 +120,8 @@ class UserController extends Controller
         }
         $role = $data['shop_role'] ?? null;
 
-        return ['shop_role' => $role, 'shop_location_id' => $role ? ($data['shop_location_id'] ?? null) : null];
+        return ['shop_role' => $role, 'shop_location_id' => $role ? ($data['shop_location_id'] ?? null) : null]
+            + (Commerce::feature('commissions') ? ['shop_commission' => $data['shop_commission'] ?? null] : []);
     }
 
     /** Renvoie une invitation, ou un lien pour choisir un nouveau mot de passe. */

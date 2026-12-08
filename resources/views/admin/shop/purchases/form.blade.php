@@ -38,6 +38,9 @@
             <label class="block text-sm font-medium text-night">{{ __('Livraison prévue') }}
                 <input type="date" name="expected_at" value="{{ old('expected_at', $purchase->expected_at?->format('Y-m-d')) }}" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
             </label>
+            <label class="block text-sm font-medium text-night">{{ __('À payer avant le') }}
+                <input type="date" name="due_at" value="{{ old('due_at', $purchase->due_at?->format('Y-m-d')) }}" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
+            </label>
             <label class="block text-sm font-medium text-night sm:col-span-2 lg:col-span-3">{{ __('Note') }}
                 <input name="note" value="{{ old('note', $purchase->note) }}" maxlength="2000" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
             </label>

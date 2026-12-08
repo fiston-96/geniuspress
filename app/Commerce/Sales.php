@@ -363,8 +363,9 @@ final class Sales
                     $sale->refresh();
                 } elseif (abs($extra['cash_main'] ?? 0) > 0.004 || abs($extra['cash_foreign'] ?? 0) > 0.004) {
                     // Espèces reçues puis entièrement rendues dans l'autre devise : rien d'imputé, mais le tiroir a bougé.
-                    \App\Commerce\Models\Payment::create(['direction' => 'in', 'method' => 'cash', 'amount' => 0, 'sale_id' => $sale->id, 'customer_id' => $sale->customer_id,
+                    $moved = \App\Commerce\Models\Payment::create(['direction' => 'in', 'method' => 'cash', 'amount' => 0, 'sale_id' => $sale->id, 'customer_id' => $sale->customer_id,
                         'register_session_id' => $session->id, 'user_id' => $user->id, 'paid_at' => now()] + $extra);
+                    Accounts::post($moved);
                 }
             }
             if ($sale->customer_id) {
@@ -408,7 +409,7 @@ final class Sales
             $credit->forceFill([
                 'uuid' => (string) Str::uuid(), 'type' => Sale::CREDIT_NOTE, 'status' => Sale::DRAFT, 'customer_id' => $sale->customer_id,
                 'location_id' => $sale->location_id, 'parent_id' => $sale->id, 'user_id' => $user->id, 'note' => $note,
-                'prices_include_tax' => $sale->prices_include_tax, 'register_session_id' => $session?->id,
+                'prices_include_tax' => $sale->prices_include_tax, 'register_session_id' => $session?->id, 'restocked' => $restock,
             ])->save();
             self::fill($credit, $rows);
             $credit->forceFill(['status' => Sale::VALIDATED, 'number' => Sequence::next('credit_note'), 'issued_at' => now(), 'due_at' => now(), 'customer_name' => $sale->customer_name])->save();

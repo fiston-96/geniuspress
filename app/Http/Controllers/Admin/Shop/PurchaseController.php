@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Shop;
 
 use App\Commerce\Commerce;
+use App\Commerce\Models\Account;
 use App\Commerce\Models\Location;
 use App\Commerce\Models\Packaging;
 use App\Commerce\Models\Payment;
@@ -143,9 +144,9 @@ class PurchaseController extends Controller
             'amount' => ['required', 'numeric', 'gt:0', 'max:9999999999'],
             'method' => ['required', Rule::in(Payment::METHODS)],
             'reference' => ['nullable', 'string', 'max:80'],
-        ]);
+        ] + Account::choiceRules($request->user()));
         try {
-            Payments::toSupplier($purchase, (float) $data['amount'], $data['method'], $request->user(), $data['reference'] ?? null);
+            Payments::toSupplier($purchase, (float) $data['amount'], $data['method'], $request->user(), $data['reference'] ?? null, null, Account::find($data['account_id'] ?? null));
         } catch (SaleException $e) {
             return back()->withErrors(['amount' => $e->getMessage()]);
         }
@@ -178,9 +179,9 @@ class PurchaseController extends Controller
             'amount' => ['required', 'numeric', 'gt:0', 'max:9999999999'],
             'method' => ['required', Rule::in(Payment::METHODS)],
             'reference' => ['nullable', 'string', 'max:80'],
-        ]);
+        ] + Account::choiceRules($request->user()));
         try {
-            Payments::fromSupplier($purchase, (float) $data['amount'], $data['method'], $request->user(), $data['reference'] ?? null);
+            Payments::fromSupplier($purchase, (float) $data['amount'], $data['method'], $request->user(), $data['reference'] ?? null, Account::find($data['account_id'] ?? null));
         } catch (SaleException $e) {
             return back()->withErrors(['refund' => $e->getMessage()]);
         }
@@ -209,6 +210,7 @@ class PurchaseController extends Controller
             'location_id' => ['required', 'integer', Rule::exists('shop_locations', 'id')->where('is_active', true)],
             'ordered_at' => ['nullable', 'date'],
             'expected_at' => ['nullable', 'date'],
+            'due_at' => ['nullable', 'date'],
             'supplier_reference' => ['nullable', 'string', 'max:60'],
             'note' => ['nullable', 'string', 'max:2000'],
             'lines' => ['required', 'array', 'min:1', 'max:200'],
@@ -224,7 +226,7 @@ class PurchaseController extends Controller
         return [
             'purchase' => [
                 'supplier_id' => $data['supplier_id'], 'location_id' => $data['location_id'],
-                'ordered_at' => $data['ordered_at'] ?? null, 'expected_at' => $data['expected_at'] ?? null,
+                'ordered_at' => $data['ordered_at'] ?? null, 'expected_at' => $data['expected_at'] ?? null, 'due_at' => $data['due_at'] ?? null,
                 'supplier_reference' => trim((string) ($data['supplier_reference'] ?? '')) ?: null, 'note' => trim((string) ($data['note'] ?? '')) ?: null,
             ],
             'lines' => $data['lines'],

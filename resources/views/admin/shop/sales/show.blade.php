@@ -120,6 +120,7 @@
                                 </select>
                                 <input name="reference" maxlength="80" placeholder="{{ __('Référence') }}" aria-label="{{ __('Référence') }}" class="min-w-0 rounded-lg border border-line px-3 py-2 text-sm">
                                 <input type="date" name="paid_at" value="{{ now()->format('Y-m-d') }}" max="{{ now()->format('Y-m-d') }}" aria-label="{{ __('Date du règlement') }}" class="min-w-0 rounded-lg border border-line px-3 py-2 text-sm">
+                                @include('admin.shop.partials.account-select', ['class' => 'col-span-2 min-w-0 rounded-lg border border-line px-3 py-2 text-sm'])
                             </div>
                             <button class="w-full rounded-lg bg-brand-600 px-4 py-2.5 font-semibold text-white hover:bg-brand-700">{{ __('Enregistrer le règlement') }}</button>
                         </form>

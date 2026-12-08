@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Achat fournisseur : brouillon → commandé → reçu (en partie ou en totalité) ; ou annulé. */
-#[Fillable(['number', 'supplier_id', 'location_id', 'status', 'ordered_at', 'expected_at', 'subtotal', 'tax_total', 'total', 'paid_total', 'returned_total', 'supplier_reference', 'note', 'user_id', 'received_at'])]
+#[Fillable(['number', 'supplier_id', 'location_id', 'status', 'ordered_at', 'expected_at', 'due_at', 'subtotal', 'tax_total', 'total', 'paid_total', 'returned_total', 'supplier_reference', 'note', 'user_id', 'received_at'])]
 class Purchase extends Model
 {
     public const DRAFT = 'draft';
@@ -24,7 +24,7 @@ class Purchase extends Model
     protected function casts(): array
     {
         return [
-            'ordered_at' => 'date', 'expected_at' => 'date', 'received_at' => 'datetime',
+            'ordered_at' => 'date', 'expected_at' => 'date', 'due_at' => 'date', 'received_at' => 'datetime',
             'subtotal' => 'decimal:2', 'tax_total' => 'decimal:2', 'total' => 'decimal:2', 'paid_total' => 'decimal:2', 'returned_total' => 'decimal:2',
         ];
     }
