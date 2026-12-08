@@ -66,6 +66,9 @@ class Setting extends Model
         // Paiements : prestataire actif, clés Monerails chiffrées et leurs indices.
         'platform_payment_gateway', 'platform_monerails_key', 'platform_monerails_key_hint',
         'platform_monerails_webhook_secret', 'platform_monerails_webhook_secret_hint', 'platform_monerails_usd',
+        // CinetPay (comptes par pays, chiffrés) et encaissement des boutiques des marchands.
+        'platform_cinetpay_enabled', 'platform_cinetpay_accounts', 'platform_merchant_open', 'platform_merchant_rate', 'platform_merchant_hold_days',
+        'platform_merchant_company', 'platform_merchant_law', 'platform_merchant_contract',
         // Messagerie (Africa's Talking) : activation, utilisateur, clé chiffrée, expéditeur.
         'platform_sms_enabled', 'platform_at_username', 'platform_at_key', 'platform_at_key_hint', 'platform_at_sender',
         // Tâches planifiées sans cron : jeton de l'adresse secrète, réglages, dernier passage.

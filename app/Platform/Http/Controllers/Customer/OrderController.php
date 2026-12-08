@@ -5,6 +5,8 @@ namespace App\Platform\Http\Controllers\Customer;
 use App\Platform\Checkout;
 use App\Platform\Models\Order;
 use App\Platform\Money;
+use App\Platform\Payments\CinetPayClient;
+use App\Platform\Payments\CinetPayGateway;
 use App\Platform\Payments\MonerailsGateway;
 use App\Platform\Payments\PaymentManager;
 use App\Platform\PlatformException;
@@ -23,9 +25,14 @@ class OrderController extends CustomerController
         ]);
     }
 
-    public function show(Request $request, Order $order, PaymentManager $payments)
+    public function show(Request $request, Order $order, PaymentManager $payments, Checkout $checkout)
     {
         $this->own($request, $order);
+        // Retour du guichet CinetPay : l'état est demandé tout de suite, sans attendre la notification.
+        if ($request->query('paiement') === 'retour' && ($pending = $order->payments()->where('gateway', 'cinetpay')->where('status', 'pending')->latest('id')->first())) {
+            rescue(fn () => $checkout->confirm($pending), report: false);
+            $order->refresh();
+        }
         try {
             $gateway = $payments->gateway();
         } catch (PlatformException $e) {
@@ -37,6 +44,7 @@ class OrderController extends CustomerController
             'payment' => $order->payments()->latest('id')->first(),
             'gateway' => $gateway,
             'countries' => $gateway instanceof MonerailsGateway && $order->status === 'pending' ? $this->countries($order, $gateway) : [],
+            'cinetpay' => $order->status === 'pending' && CinetPayGateway::enabled() ? $this->cinetpayCountries($order) : [],
             'walletBalance' => app(\App\Platform\Referrals\Wallet::class)->balance($order->customer, $order->currency),
         ]);
     }
@@ -54,6 +62,18 @@ class OrderController extends CustomerController
             }
 
             return redirect()->route('platform.customer.orders.show', $order)->with('status', __('Commande payée avec votre solde d’affiliation.'));
+        }
+
+        // CinetPay : seul le pays est demandé, l'opérateur se choisit sur sa page.
+        if ($request->input('gateway') === 'cinetpay') {
+            $data = $request->validate(['country' => ['required', 'string', 'regex:/^[A-Z]{2}$/D']], [], ['country' => __('pays')]);
+            try {
+                ['start' => $start] = $checkout->pay($order, ['method' => 'mobile_money', 'gateway' => 'cinetpay', 'country' => $data['country']]);
+            } catch (PlatformException $e) {
+                return back()->withErrors(['payment' => $e->getMessage()]);
+            }
+
+            return redirect()->away($start->redirectUrl)->with('status', $start->message);
         }
 
         $data = $request->validate([
@@ -135,6 +155,20 @@ class OrderController extends CustomerController
                         default => __('Le paiement est prélevé sur votre solde en :currency. Si votre argent est dans une autre devise, convertissez d’abord le montant en :currency dans l’application ou le menu de votre opérateur Mobile Money.', ['currency' => $currency]),
                     },
                 ];
+            }
+        }
+        uasort($out, fn ($a, $b) => strcoll($a['name'], $b['name']));
+
+        return $out;
+    }
+
+    /** @return array<string, array{name: string, amount: string}> pays payables par CinetPay (compte ouvert, taux connu) */
+    private function cinetpayCountries(Order $order): array
+    {
+        $out = [];
+        foreach (CinetPayClient::countries() as $code => $currency) {
+            if (($amount = Checkout::localAmount($order, $currency)) !== null) {
+                $out[$code] = ['name' => \App\Platform\Countries::name($code), 'amount' => Money::format($amount, $currency)];
             }
         }
         uasort($out, fn ($a, $b) => strcoll($a['name'], $b['name']));

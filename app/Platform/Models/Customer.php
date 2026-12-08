@@ -81,6 +81,12 @@ class Customer extends Authenticatable implements HasLocalePreference
         return $this->hasMany(WalletTransaction::class);
     }
 
+    /** Encaissement des boutiques de ce client sur le compte CinetPay de GeniusPress. */
+    public function merchant(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Merchant::class);
+    }
+
     public function payouts(): HasMany
     {
         return $this->hasMany(Payout::class);

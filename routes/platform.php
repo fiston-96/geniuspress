@@ -53,6 +53,17 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
                 Route::put('/sms', [Customer\DashboardController::class, 'sms'])->name('sms');
                 Route::get('/affiliation', [Customer\ReferralController::class, 'index'])->name('referrals');
                 Route::post('/affiliation/retrait', [Customer\ReferralController::class, 'payout'])->middleware('throttle:5,1')->name('referrals.payout');
+                // Encaissements : demande de marchand (informations, pièces, contrat), ventes, solde, reversements.
+                Route::get('/encaissements', [Customer\MerchantController::class, 'index'])->name('merchant');
+                Route::post('/encaissements', [Customer\MerchantController::class, 'start'])->middleware('throttle:10,1,merchant-start')->name('merchant.start');
+                Route::put('/encaissements', [Customer\MerchantController::class, 'update'])->middleware('throttle:30,1,merchant-update')->name('merchant.update');
+                Route::post('/encaissements/pieces', [Customer\MerchantController::class, 'storeDocument'])->middleware('throttle:30,1,merchant-documents-store')->name('merchant.documents.store');
+                Route::get('/encaissements/pieces/{document}', [Customer\MerchantController::class, 'showDocument'])->whereNumber('document')->name('merchant.documents.show');
+                Route::delete('/encaissements/pieces/{document}', [Customer\MerchantController::class, 'destroyDocument'])->whereNumber('document')->name('merchant.documents.destroy');
+                Route::post('/encaissements/envoyer', [Customer\MerchantController::class, 'submit'])->middleware('throttle:10,1,merchant-submit')->name('merchant.submit');
+                Route::post('/encaissements/reversement', [Customer\MerchantController::class, 'payout'])->middleware('throttle:10,1,merchant-payout')->name('merchant.payout');
+                Route::post('/encaissements/ventes/{payment}/rembourser', [Customer\MerchantController::class, 'refund'])->whereNumber('payment')->middleware('throttle:10,1,merchant-refund')->name('merchant.refund');
+                Route::put('/encaissements/compte', [Customer\MerchantController::class, 'changePayout'])->middleware('throttle:5,1,merchant-account')->name('merchant.account');
                 Route::get('/notifications', [NotificationController::class, 'index'])->defaults('audience', 'customer')->name('notifications.index');
                 Route::post('/notifications/tout-lire', [NotificationController::class, 'readAll'])->defaults('audience', 'customer')->name('notifications.read');
                 Route::get('/notifications/{id}', [NotificationController::class, 'open'])->defaults('audience', 'customer')->whereUuid('id')->name('notifications.open');
@@ -139,6 +150,19 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
         Route::post('/affiliation/retraits/{payout}/envoye', [Console\ReferralController::class, 'paid'])->name('referrals.payouts.paid');
         Route::post('/affiliation/retraits/{payout}/refuser', [Console\ReferralController::class, 'reject'])->name('referrals.payouts.reject');
 
+        // Marchands : demandes d'encaissement CinetPay, pièces, contrat, soldes, reversements et remboursements.
+        Route::get('/marchands', [Console\MerchantController::class, 'index'])->name('merchants.index');
+        Route::put('/marchands/reglages', [Console\MerchantController::class, 'settings'])->name('merchants.settings');
+        Route::put('/marchands/contrat', [Console\MerchantController::class, 'contract'])->name('merchants.contract');
+        Route::get('/marchands/{merchant}', [Console\MerchantController::class, 'show'])->whereNumber('merchant')->name('merchants.show');
+        Route::post('/marchands/{merchant}/decision', [Console\MerchantController::class, 'decide'])->whereNumber('merchant')->name('merchants.decide');
+        Route::post('/marchands/{merchant}/compte', [Console\MerchantController::class, 'payoutAccount'])->whereNumber('merchant')->name('merchants.payout');
+        Route::post('/marchands/{merchant}/correction', [Console\MerchantController::class, 'adjust'])->whereNumber('merchant')->name('merchants.adjust');
+        Route::get('/marchands/pieces/{document}', [Console\MerchantController::class, 'document'])->whereNumber('document')->middleware('throttle:60,1,merchants-document')->name('merchants.document');
+        Route::get('/marchands/contrats/{contract}', [Console\MerchantController::class, 'signed'])->whereNumber('contract')->name('merchants.signed');
+        Route::post('/marchands/ventes/{payment}/rembourser', [Console\MerchantController::class, 'refund'])->whereNumber('payment')->name('merchants.refund');
+        Route::post('/marchands/envois/{transfer}/{action}', [Console\MerchantController::class, 'transfer'])->whereNumber('transfer')->whereIn('action', ['cinetpay', 'verifier', 'remettre', 'envoye', 'refuser'])->middleware('throttle:30,1,merchants-transfer')->name('merchants.transfer');
+
         Route::get('/customers', [Admin\CustomerController::class, 'index'])->name('customers.index');
         Route::get('/customers/{customer}', [Admin\CustomerController::class, 'show'])->name('customers.show');
         Route::put('/customers/{customer}/status', [Admin\CustomerController::class, 'status'])->name('customers.status');
@@ -178,6 +202,16 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
         Route::get('/paiements', [Console\PaymentController::class, 'index'])->name('payments.index');
         Route::put('/paiements/reglages', [Console\PaymentController::class, 'settings'])->name('payments.settings');
         Route::post('/paiements/test', [Console\PaymentController::class, 'test'])->middleware('throttle:10,1')->name('payments.test');
+
+        // CinetPay : comptes par pays, essais du sandbox avant la production.
+        Route::put('/paiements/cinetpay', [Console\CinetPayController::class, 'settings'])->name('payments.cinetpay');
+        Route::post('/paiements/cinetpay/comptes', [Console\CinetPayController::class, 'store'])->name('payments.cinetpay.store');
+        Route::delete('/paiements/cinetpay/comptes/{country}', [Console\CinetPayController::class, 'destroy'])->where('country', '[A-Z]{2}')->name('payments.cinetpay.destroy');
+        Route::post('/paiements/cinetpay/comptes/{country}/test', [Console\CinetPayController::class, 'test'])->where('country', '[A-Z]{2}')->middleware('throttle:10,1,payments-cinetpay-test')->name('payments.cinetpay.test');
+        Route::get('/paiements/cinetpay/essais', [Console\CinetPayController::class, 'tests'])->name('payments.tests');
+        Route::post('/paiements/cinetpay/essais/depot', [Console\CinetPayController::class, 'deposit'])->middleware('throttle:20,1,payments-tests-deposit')->name('payments.tests.deposit');
+        Route::post('/paiements/cinetpay/essais/retrait', [Console\CinetPayController::class, 'withdraw'])->middleware('throttle:20,1,payments-tests-withdraw')->name('payments.tests.withdraw');
+        Route::post('/paiements/cinetpay/essais/{test}/verifier', [Console\CinetPayController::class, 'check'])->whereNumber('test')->middleware('throttle:60,1,payments-tests-check')->name('payments.tests.check');
 
         // Messagerie : SMS de la plateforme (Africa's Talking).
         Route::get('/messagerie', [Console\MessagingController::class, 'index'])->name('messaging.index');

@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Setting;
 use App\Platform\Models\Payment;
 use App\Platform\Money;
+use App\Platform\Countries;
+use App\Platform\Payments\CinetPayClient;
 use App\Platform\Payments\MonerailsGateway;
 use App\Platform\Payments\PaymentManager;
 use App\Platform\PlatformException;
@@ -36,6 +38,11 @@ class PaymentController extends Controller
             // Devises de vente sans taux vers les devises Mobile Money : ces commandes ne pourraient pas être payées.
             'missingRates' => array_values(array_filter($currencies, fn ($c) => ! in_array($c, MonerailsGateway::CURRENCIES, true) && $pricing->rate($c) === null)),
             'missingLocal' => array_values(array_filter(MonerailsGateway::CURRENCIES, fn ($c) => $pricing->rate($c) === null)),
+            'cinetpay' => [
+                'enabled' => (bool) Setting::read('platform_cinetpay_enabled'),
+                'accounts' => CinetPayClient::accounts(),
+                'countries' => collect(CinetPayClient::COUNTRIES)->map(fn ($currency, $code) => Countries::name($code).' ('.$currency.')')->sort()->all(),
+            ],
             'recent' => Payment::query()->with('order')->latest('id')->limit(15)->get(),
         ]);
     }
@@ -43,7 +50,7 @@ class PaymentController extends Controller
     public function settings(Request $request)
     {
         $data = $request->validate([
-            'gateway' => ['required', Rule::in(array_keys(PaymentManager::GATEWAYS))],
+            'gateway' => ['required', Rule::in(PaymentManager::PRIMARY)],
             'monerails_key' => ['nullable', 'string', 'max:200', 'regex:/^mr_(test|live)_[A-Za-z0-9_-]{8,190}$/'],
             'monerails_webhook_secret' => ['nullable', 'string', 'max:200', 'regex:/^whsec_[A-Za-z0-9_-]{8,190}$/'],
             'usd' => ['array'],

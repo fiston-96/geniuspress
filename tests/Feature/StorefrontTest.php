@@ -280,10 +280,30 @@ class StorefrontTest extends TestCase
         Setting::write(['shop_features' => ['dual_currency'], 'shop_second_currency' => 'CDF', 'shop_exchange_rate' => 2800.5]);
     }
 
+    /** Site relié à la plateforme, demande d'encaissement du marchand dans cet état ; paiements simulés. */
+    private function platform(array $merchant, array &$payment = []): void
+    {
+        config(['geniuspress.license.key' => 'gp_cle_factice', 'geniuspress.license.platform_url' => 'https://plateforme.test']);
+        Http::fake(function ($request) use ($merchant, &$payment) {
+            $path = parse_url($request->url(), PHP_URL_PATH);
+            if ($path === '/api/platform/v1/merchant') {
+                return Http::response($merchant + ['open' => true, 'status' => 'approved', 'ready' => true, 'currency' => 'CDF', 'testing' => false]);
+            }
+            if ($path === '/api/platform/v1/shop-payments') {
+                $payment = ['reference' => 'GPM-ABCDEFGHIJKLMNOP', 'status' => 'pending', 'amount' => $request['amount'], 'currency' => $request['currency']] + $payment;
+
+                return Http::response($payment + ['url' => 'https://secure.cinetpay.net/checkout/xyz']);
+            }
+
+            return Http::response($payment);
+        });
+    }
+
     public function test_local_currency_gateways_need_the_dual_currency_in_a_dollar_shop(): void
     {
         $this->open();
-        $this->enableGateway('cinetpay', ['api_key' => 'sk_test_cle', 'api_password' => 'mot-de-passe']);
+        $this->platform([]);
+        $this->enableGateway('cinetpay', []);
         $this->enableGateway('monerails', ['api_key' => 'mr_live_cle']);
         $this->assertFalse(Gateways::ready('cinetpay'));
         $this->assertFalse(Gateways::ready('monerails'));
@@ -294,72 +314,60 @@ class StorefrontTest extends TestCase
         $this->assertSame([22404, 'CDF'], Gateways::charge(Gateways::get('monerails'), 8, 'USD'));
         // Passerelle qui encaisse la devise de la boutique : jamais convertie.
         $this->assertSame('USD', Gateways::chargeCurrency(Gateways::get('flutterwave'), 'USD'));
-
-        // L'ancienne configuration (identifiant de site, clé seule) ne rend pas CinetPay prêt.
-        Setting::write(['shop_gateways' => ['cinetpay' => ['enabled' => true, 'site_id' => '123', 'api_key' => encrypt('ancienne', false)]]]);
-        $this->assertFalse(Gateways::ready('cinetpay'));
-
-        $this->enableGateway('cinetpay', ['api_key' => 'sk_test_cle', 'api_password' => 'mot-de-passe']);
-        $this->actingAs($this->admin)->get(route('admin.shop.online'))->assertOk()
-            ->assertSee('Clés de test : aucun argent réel')->assertSee('Vos clients paient en CDF');
+        $this->actingAs($this->admin)->get(route('admin.shop.online'))->assertOk()->assertSee('Vos clients paient en CDF')
+            ->assertSee('https://plateforme.test/compte/encaissements');
     }
 
-    public function test_cinetpay_v1_logs_in_starts_and_verifies_the_payment(): void
+    public function test_cinetpay_stays_closed_until_the_merchant_request_is_accepted(): void
     {
         $this->open();
         $this->dualCurrency();
-        $this->enableGateway('cinetpay', ['api_key' => 'sk_test_cle', 'api_password' => 'mot-de-passe']);
-        $status = 'INITIATED';
-        $expired = false;
-        Http::fake(function ($request) use (&$status, &$expired) {
-            $path = parse_url($request->url(), PHP_URL_PATH);
-            if ($path === '/v1/oauth/login') {
-                return Http::response(['access_token' => 'jeton', 'token_type' => 'bearer', 'expires_in' => 86400]);
-            }
-            if ($path === '/v1/payment') {
-                return Http::response(['code' => 200, 'status' => 'OK', 'merchant_transaction_id' => $request['merchant_transaction_id'], 'payment_url' => 'https://secure.cinetpay.net/checkout/xyz']);
-            }
-            if ($expired) {
-                $expired = false;
+        // D'anciennes clés du marchand n'ouvrent rien, et l'enregistrement les efface.
+        Setting::write(['shop_gateways' => ['cinetpay' => ['enabled' => true, 'api_key' => encrypt('ancienne', false), 'api_password' => encrypt('ancien', false)]]]);
+        $this->assertFalse(Gateways::ready('cinetpay'));
+        $this->actingAs($this->admin)->get(route('admin.shop.online'))->assertOk()->assertSee('Reliez d’abord ce site à votre compte GeniusPress');
+        $this->enableGateway('cinetpay', ['api_key' => 'sk_live_autre']);
+        $this->assertSame(['enabled' => true], Setting::read('shop_gateways')['cinetpay']);
 
-                return Http::response(['code' => 1003, 'status' => 'EXPIRED_TOKEN'], 401);
-            }
+        $this->platform(['status' => 'submitted', 'ready' => false]);
+        $this->assertFalse(Gateways::ready('cinetpay'));
+        $this->get(route('admin.shop.online'))->assertSee('Votre demande est en examen.');
+        $this->addToCart($this->mug);
+        $this->checkout(['payment' => 'cinetpay'])->assertSessionHas('shop_error');
+        $this->assertSame(0, Order::query()->count());
+    }
 
-            return Http::response(['code' => 100, 'status' => $status, 'merchant_transaction_id' => basename($path), 'transaction_id' => 'cp-1']);
-        });
-        $sent = fn (string $path) => Http::recorded(fn ($r) => parse_url($r->url(), PHP_URL_PATH) === $path);
+    public function test_cinetpay_payments_go_through_the_platform_and_are_verified_there(): void
+    {
+        $this->open();
+        $this->dualCurrency();
+        $payment = [];
+        $this->platform([], $payment);
+        $this->enableGateway('cinetpay', []);
 
         $this->addToCart($this->mug);
         $this->checkout(['payment' => 'cinetpay', 'delivery_choice' => 'p'.$this->store->id, 'email' => null])->assertRedirect('https://secure.cinetpay.net/checkout/xyz');
         $order = Order::query()->latest('id')->firstOrFail();
-        $this->assertLessThanOrEqual(30, strlen($order->payment_reference));
-        $request = $sent('/v1/payment')->first()[0];
-        $this->assertSame('https://api.cinetpay.net/v1/payment', $request->url()); // clé de test : bac à sable
-        $this->assertTrue($request->hasHeader('Authorization', 'Bearer jeton'));
-        $this->assertSame([22404, 'CDF', 'Grace', 'Mukendi'], [$request['amount'], $request['currency'], $request['client_first_name'], $request['client_last_name']]);
-        $this->assertNotEmpty($request['client_email']);
-        foreach (['success_url', 'failed_url', 'notify_url'] as $url) {
-            $this->assertLessThanOrEqual(120, strlen($request[$url]));
-        }
+        $sent = Http::recorded(fn ($r) => $r->method() === 'POST')->first()[0];
+        $this->assertTrue($sent->hasHeader('Authorization', 'Bearer gp_cle_factice'));
+        $this->assertSame([22404, 'CDF', hash('sha256', $order->token)], [$sent['amount'], $sent['currency'], $sent['order_key']]);
+        $this->assertStringNotContainsString($order->token, $sent['order_key']);
 
-        // « Payer » à nouveau reprend le guichet encore ouvert au lieu d'en créer un second.
-        $this->post(route('shop.pay', $order->token))->assertRedirect('https://secure.cinetpay.net/checkout/xyz');
-        $this->assertCount(1, $sent('/v1/payment'));
-
-        // Une notification ne paie rien tant que CinetPay ne confirme pas.
-        $this->postJson(route('shop.webhook', 'cinetpay'), ['merchant_transaction_id' => $order->payment_reference, 'status' => 'SUCCESS'])->assertJson(['paid' => false]);
+        // Une notification ne paie rien tant que la plateforme ne confirme pas, ni pour un autre montant.
+        $notify = fn () => $this->postJson(route('shop.webhook', 'cinetpay'), ['merchant_transaction_id' => $order->payment_reference]);
+        $notify()->assertJson(['paid' => false]);
+        $payment['status'] = 'succeeded';
+        $payment['amount'] = 100;
+        $notify()->assertJson(['paid' => false]);
         $this->assertFalse($order->fresh()->isPaid());
 
-        // Jeton expiré en route : renouvelé une fois.
-        $status = 'SUCCESS';
-        $expired = true;
-        $this->postJson(route('shop.webhook', 'cinetpay'), ['merchant_transaction_id' => $order->payment_reference])->assertJson(['paid' => true]);
-        $this->assertCount(2, $sent('/v1/oauth/login'));
+        $payment['amount'] = 22404;
+        $notify()->assertJson(['paid' => true]);
         $this->assertTrue($order->fresh()->isPaid());
         // Le règlement reste dans la devise de la boutique.
-        $payment = Payment::query()->firstOrFail();
-        $this->assertSame('mobile_money', $payment->method);
-        $this->assertEquals(8, $payment->amount);
+        $paid = Payment::query()->firstOrFail();
+        $this->assertSame('mobile_money', $paid->method);
+        $this->assertEquals(8, $paid->amount);
         $this->assertEquals(0, Sale::query()->findOrFail($order->fresh()->sale_id)->due());
     }
 

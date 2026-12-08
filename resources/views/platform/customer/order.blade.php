@@ -127,8 +127,23 @@
                     @endif
                     @if ($gateway->name() === 'sandbox')<p class="text-xs text-amber-700">{{ __('Mode test : aucun argent n’est prélevé.') }}</p>@endif
                 </form>
-            @else
+            @elseif (! $cinetpay)
                 <p class="text-sm text-slate-600">{{ __('Aucun moyen de paiement n’est configuré. Réessayez plus tard.') }}</p>
+            @endif
+
+            {{-- CinetPay : le client choisit son pays ici, son moyen de paiement sur la page de CinetPay. --}}
+            @if ($cinetpay)
+                <form method="POST" action="{{ route('platform.customer.orders.pay', $order) }}" @class(['mt-6 border-t border-slate-100 pt-5' => $gateway])>@csrf
+                    <input type="hidden" name="gateway" value="cinetpay">
+                    <h2 class="font-semibold">{{ __('Payer avec CinetPay') }}</h2>
+                    <p class="mt-1 text-sm text-slate-600">{{ __('Vous choisissez votre moyen de paiement sur la page sécurisée de CinetPay.') }}</p>
+                    <div class="mt-3 flex flex-wrap items-center gap-3">
+                        <select name="country" class="min-w-0 max-w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" aria-label="{{ __('Pays de votre compte de paiement') }}">
+                            @foreach ($cinetpay as $code => $c)<option value="{{ $code }}" @selected(auth('customer')->user()->country === $code)>{{ $c['name'] }} · {{ $c['amount'] }}</option>@endforeach
+                        </select>
+                        <button class="rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-500">{{ __('Continuer') }}</button>
+                    </div>
+                </form>
             @endif
         </div>
     @endif

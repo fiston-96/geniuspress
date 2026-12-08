@@ -106,7 +106,7 @@
             </div>
 
             <h3 class="pt-2 text-sm font-semibold text-night">{{ __('Paiement en ligne') }}</h3>
-            <p class="text-xs text-slate-500">{{ __('Ouvrez un compte chez le prestataire de votre choix et collez ses clés. Commencez par les clés de test. Les clés sont chiffrées et ne sont jamais réaffichées.') }}</p>
+            <p class="text-xs text-slate-500">{{ __('Ouvrez un compte chez le prestataire de votre choix et collez ses clés, d’abord celles de test. Elles sont chiffrées et ne sont jamais réaffichées. CinetPay passe par GeniusPress, sans clé, après acceptation de votre demande.') }}</p>
             @foreach ($gateways as $key => $g)
                 <div class="rounded-xl border border-line p-4">
                     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -123,7 +123,11 @@
                             <span class="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">{{ __('N’accepte pas :currency', ['currency' => $currency]) }}</span>
                         @endif
                     </div>
-                    <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                    @if ($g['progress'])
+                        <p class="mt-2 text-sm text-slate-600">{{ $g['progress']['message'] }}</p>
+                        @if ($g['progress']['url'])<a href="{{ $g['progress']['url'] }}" @if ($g['progress']['status'] !== 'disconnected') target="_blank" rel="noopener" @endif class="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline">{{ $g['progress']['action'] }}<x-icon name="arrow-up-right" class="h-4 w-4" /></a>@endif
+                    @endif
+                    <div @class(['mt-3 grid gap-3 sm:grid-cols-2', 'hidden' => $g['progress']])>
                         @foreach ($g['gateway']->fields() as $field => [$label, $secret])
                             <label class="block text-sm font-medium text-night">{{ $label }}
                                 <input name="gateways[{{ $key }}][{{ $field }}]" @if ($secret) type="password" autocomplete="new-password" placeholder="{{ $g['values'][$field] ? __('Enregistrée (:hint) — laisser vide pour garder', ['hint' => $g['values'][$field]]) : '' }}" @else value="{{ $g['values'][$field] }}" @endif class="{{ $input }}">
@@ -135,7 +139,7 @@
                     @elseif (! $g['charged'] && in_array($key, ['cinetpay', 'monerails'], true))
                         <p class="mt-2 text-xs text-slate-500">{{ __('Encaisse en :currencies. Pour l’utiliser, activez la double devise dans les réglages de la boutique avec l’une de ces devises et son taux.', ['currencies' => implode(', ', $g['gateway']->currencies())]) }}</p>
                     @endif
-                    <p class="mt-2 text-xs text-slate-500">{{ __('Adresse de notification à déclarer chez le prestataire :') }} <code class="select-all">{{ $webhook($key) }}</code></p>
+                    @unless ($g['progress'])<p class="mt-2 text-xs text-slate-500">{{ __('Adresse de notification à déclarer chez le prestataire :') }} <code class="select-all">{{ $webhook($key) }}</code></p>@endunless
                 </div>
             @endforeach
         </section>

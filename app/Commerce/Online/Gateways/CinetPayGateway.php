@@ -3,35 +3,24 @@
 namespace App\Commerce\Online\Gateways;
 
 use App\Commerce\Models\Order;
-use App\Commerce\Online\Gateway;
 use App\Commerce\Online\GatewayException;
 use App\Commerce\Online\Gateways;
-use App\Models\Setting;
-use Illuminate\Http\Client\Response;
+use App\Commerce\Online\ManagedGateway;
+use App\Platform\Client\PlatformClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
+use Throwable;
 
 /**
- * CinetPay, API REST v1 (SDK officiel : github.com/cinetpay/cinetpay-php-sdk) : guichet Mobile Money
- * hébergé, Afrique francophone. Un compte marchand = un pays et sa devise, une clé et un mot de passe
- * d'API ; la clé « sk_test_… » ouvre le bac à sable. Vérification : GET /v1/payment/{référence}.
- * L'ancienne API (site_id, api-checkout.cinetpay.com) n'existe plus.
+ * CinetPay (Mobile Money, Afrique francophone) sur le compte de GeniusPress : la boutique n'a aucune clé.
+ * Le marchand envoie une demande depuis son espace client (informations, pièces, contrat) ; une fois
+ * acceptée, le guichet s'ouvre par l'API de la plateforme, avec la licence du site, et les ventes
+ * arrivent sur le solde du marchand (App\Platform\Merchants).
  */
-class CinetPayGateway implements Gateway
+class CinetPayGateway implements ManagedGateway
 {
-    private const SANDBOX = 'https://api.cinetpay.net';
-
-    private const PRODUCTION = 'https://api.cinetpay.co';
-
-    /** Longueur maximale des adresses de retour et de notification. */
-    private const URL_MAX = 120;
-
-    /** Un guichet déjà ouvert est repris pendant ce délai (minutes), pour ne pas faire payer deux fois. */
-    private const REUSE = 30;
+    public function __construct(private PlatformClient $platform) {}
 
     public function key(): string { return 'cinetpay'; }
 
@@ -39,69 +28,100 @@ class CinetPayGateway implements Gateway
 
     public function label(): string { return 'Mobile Money (CinetPay)'; }
 
-    public function fields(): array
-    {
-        return ['api_key' => [__('Clé d’API (sk_live_… ou sk_test_…)'), true], 'api_password' => [__('Mot de passe d’API'), true]];
-    }
+    public function fields(): array { return []; }
 
+    /** Devise du pays d'encaissement du marchand ; toutes celles de CinetPay tant qu'elle n'est pas connue. */
     public function currencies(): ?array
     {
-        return ['XOF', 'XAF', 'CDF', 'GNF'];
+        $currency = $this->merchant()['currency'] ?? null;
+
+        return $currency ? [$currency] : ['XOF', 'XAF', 'CDF', 'GNF'];
+    }
+
+    public function available(): bool
+    {
+        return (bool) ($this->merchant()['ready'] ?? false);
+    }
+
+    public function testing(): bool
+    {
+        return (bool) ($this->merchant()['testing'] ?? false);
+    }
+
+    public function progress(): array
+    {
+        if (! $this->platform->isConfigured()) {
+            return ['status' => 'disconnected', 'message' => __('Reliez d’abord ce site à votre compte GeniusPress, dans Réglages.'), 'url' => route('admin.settings.edit'), 'action' => __('Ouvrir les réglages')];
+        }
+        $merchant = $this->merchant(true);
+        $status = $merchant['status'] ?? 'unknown';
+        [$message, $action] = match ($status) {
+            'none' => ($merchant['open'] ?? false)
+                ? [__('Envoyez une demande : vos informations, vos pièces et le contrat à lire. CinetPay s’active ici dès qu’elle est acceptée.'), __('Envoyer ma demande')]
+                : [__('Les demandes d’encaissement ne sont pas ouvertes pour le moment.'), null],
+            'draft' => [__('Votre demande n’est pas encore envoyée.'), __('Compléter ma demande')],
+            'changes' => [__('Un complément est demandé pour votre demande.'), __('Compléter ma demande')],
+            'submitted' => [__('Votre demande est en examen.'), __('Voir ma demande')],
+            'refused' => [__('Votre demande est refusée.'), __('Voir le motif')],
+            'suspended' => [__('Votre encaissement est suspendu.'), __('Voir le motif')],
+            'approved' => [($merchant['ready'] ?? false) ? __('Demande acceptée : cochez CinetPay pour le proposer à vos clients.') : __('Votre encaissement est momentanément indisponible.'), __('Voir mes ventes et mon solde')],
+            'blocked' => [__('La liaison avec votre compte GeniusPress n’est plus valide : reliez de nouveau ce site dans Réglages.'), null],
+            default => [__('GeniusPress est injoignable pour le moment. Réessayez dans quelques minutes.'), null],
+        };
+
+        return ['status' => $status, 'message' => $message, 'url' => $action ? $this->platform->url('compte/encaissements') : null, 'action' => $action];
     }
 
     public function start(Order $order, array $config, string $returnUrl, string $notifyUrl): string
     {
-        $previous = (array) $order->payment_data;
-        if (is_string($previous['url'] ?? null) && now()->subMinutes(self::REUSE)->lt($previous['started_at'] ?? '2000-01-01')
-            && in_array($this->status($order, $config), ['INITIATED', 'PENDING'], true)) {
-            return $previous['url'];
-        }
         [$amount, $currency] = Gateways::charge($this, (float) $order->total, $order->currency)
             ?? throw new GatewayException(__('Le paiement en ligne est indisponible pour le moment.', [], $order->locale));
-        // 30 caractères au plus ; une référence par tentative.
-        $reference = substr(preg_replace('/[^A-Za-z0-9-]/', '', $order->number), 0, 21).'-'.Str::upper(Str::random(8));
-        $full = trim($order->name);
-        $parts = preg_split('/\s+/u', $full, 2);
-        // Prénom et nom : 2 caractères au moins.
-        $name = fn (?string $part) => mb_strlen((string) $part) >= 2 ? $part : (mb_strlen($full) >= 2 ? $full : 'Client');
-        $returnUrl = strlen($returnUrl) > self::URL_MAX ? strtok($returnUrl, '?') : $returnUrl;
-
-        $response = $this->call($config, 'POST', '/v1/payment', [
-            'currency' => $currency,
-            'merchant_transaction_id' => $reference,
+        // La plateforme reprend le guichet encore ouvert de cette commande : jamais deux paiements.
+        $response = $this->platform->request(40)->withHeaders(['Accept-Language' => $order->locale])->post('shop-payments', [
+            'order_key' => hash('sha256', $order->token),
+            'order_number' => $order->number,
             'amount' => $amount,
-            'lang' => $order->locale === 'fr' ? 'fr' : 'en',
-            'designation' => __('Commande :number', ['number' => $order->number], $order->locale),
-            // E-mail obligatoire : celui de la boutique si le client n'a donné que son téléphone.
-            'client_email' => $order->email ?: (Setting::read('forms_email') ?: config('mail.from.address')),
-            'client_first_name' => $name($parts[0] ?? null),
-            'client_last_name' => $name($parts[1] ?? $parts[0] ?? null),
-            'success_url' => $returnUrl,
-            'failed_url' => $returnUrl,
+            'currency' => $currency,
+            'description' => __('Commande :number', ['number' => $order->number], $order->locale),
+            'name' => $order->name,
+            'email' => $order->email,
+            'locale' => $order->locale,
+            'return_url' => $returnUrl,
             'notify_url' => $notifyUrl,
-            'channel' => 'PUSH',
-            'direct_pay' => false,
         ]);
-        $url = $response->json('payment_url');
-        if (! $response->successful() || ! is_string($url) || ! str_starts_with($url, 'https://')) {
-            Log::warning('Boutique : CinetPay a refusé le paiement', ['order' => $order->number, 'status' => $response->status(), 'code' => $response->json('code'), 'reason' => $response->json('status')]);
+        $payment = (array) $response->json();
+        $url = $payment['url'] ?? null;
+        $paid = ($payment['status'] ?? null) === 'succeeded';
+        if (! $response->successful() || ! is_string($payment['reference'] ?? null) || (! $paid && (! is_string($url) || ! str_starts_with($url, 'https://')))) {
+            Log::warning('Boutique : paiement CinetPay refusé par la plateforme', ['order' => $order->number, 'status' => $response->status(), 'error' => $response->json('message')]);
+            Cache::forget($this->cacheKey()); // encaissement suspendu ? L'état est relu à la prochaine page.
 
             throw new GatewayException(__('Le paiement en ligne n’a pas pu démarrer. Réessayez ou choisissez un autre moyen de paiement.', [], $order->locale));
         }
         $order->forceFill([
-            'payment_reference' => $reference,
-            'payment_data' => ['amount' => $amount, 'currency' => $currency, 'url' => $url, 'started_at' => now()->toIso8601String()],
+            'payment_reference' => $payment['reference'],
+            'payment_data' => ['amount' => $payment['amount'], 'currency' => $payment['currency'], 'started_at' => now()->toIso8601String()],
         ])->save();
 
-        return $url;
+        // Déjà payée (notification perdue) : le retour vérifie et confirme la commande.
+        return $paid ? $returnUrl : $url;
     }
 
-    /** La réponse ne porte pas de montant : nous l'avons fixé à la création, sous cette référence. */
     public function verify(Order $order, array $config): string
     {
-        return match ($this->status($order, $config)) {
-            'SUCCESS' => self::PAID,
-            'FAILED', 'INSUFFICIENT_BALANCE', 'EXPIRED' => self::FAILED,
+        $reference = (string) $order->payment_reference;
+        if (! str_starts_with($reference, 'GPM-')) {
+            return self::PENDING;
+        }
+        $payment = $this->platform->request(20)->get('shop-payments/'.rawurlencode($reference))->throw()->json();
+        $expected = (array) $order->payment_data;
+        if (($payment['reference'] ?? null) !== $reference || ($payment['amount'] ?? null) !== ($expected['amount'] ?? null) || ($payment['currency'] ?? null) !== ($expected['currency'] ?? null)) {
+            return self::PENDING;
+        }
+
+        return match ($payment['status'] ?? null) {
+            'succeeded' => self::PAID,
+            'failed' => self::FAILED,
             default => self::PENDING,
         };
     }
@@ -113,59 +133,41 @@ class CinetPayGateway implements Gateway
         return is_string($reference) && $reference !== '' ? $reference : null;
     }
 
-    /** État du paiement de la commande chez CinetPay, ou null s'il est inconnu. */
-    private function status(Order $order, array $config): ?string
+    /**
+     * État du marchand sur la plateforme, gardé 10 minutes. Plateforme injoignable : dernier état connu
+     * (une journée), sans la solliciter de nouveau à chaque page vue.
+     */
+    private function merchant(bool $fresh = false): array
     {
-        if (! $order->payment_reference) {
-            return null;
+        if (! $this->platform->isConfigured()) {
+            return [];
         }
-        $response = $this->call($config, 'GET', '/v1/payment/'.rawurlencode($order->payment_reference));
-        $status = $response->json('status');
+        $key = $this->cacheKey();
+        if (! $fresh && is_array($cached = Cache::get($key))) {
+            return $cached;
+        }
+        try {
+            $response = $this->platform->request(6)->get('merchant');
+            $data = $response->successful() ? $response->json() : (in_array($response->status(), [401, 403], true) ? ['status' => 'blocked'] : null);
+        } catch (Throwable) {
+            $data = null;
+        }
+        if (is_array($data)) {
+            $data = array_intersect_key($data, array_flip(['open', 'status', 'ready', 'currency', 'testing']));
+            Cache::put($key, $data, 600);
+            Cache::put($key.':last', $data, 86400);
 
-        return $response->successful() && $response->json('merchant_transaction_id') === $order->payment_reference && is_string($status) ? $status : null;
+            return $data;
+        }
+        $last = (array) Cache::get($key.':last', []);
+        Cache::put($key, $last, 60);
+
+        return $last;
     }
 
-    /** Appel authentifié ; un jeton expiré ou refusé est renouvelé une fois. */
-    private function call(array $config, string $method, string $path, array $body = []): Response
+    /** Une autre licence (site relié à un autre compte) ne reprend pas l'état de la précédente. */
+    private function cacheKey(): string
     {
-        $send = fn (string $token) => Http::withToken($token)->acceptJson()->timeout(20)
-            ->send($method, $this->base($config).$path, $body ? ['json' => $body] : []);
-        $response = $send($this->token($config));
-        if ($response->status() === 401 || in_array((int) $response->json('code'), [1002, 1003], true)) {
-            $response = $send($this->token($config, true));
-        }
-
-        return $response;
-    }
-
-    private function token(array $config, bool $renew = false): string
-    {
-        $cacheKey = 'shop-cinetpay:'.hash('sha256', $config['api_key'].'|'.$config['api_password']);
-        if (! $renew && is_string($cached = Cache::get($cacheKey))) {
-            try {
-                return Crypt::decryptString($cached);
-            } catch (\Throwable) {
-                // Jeton illisible (clé de l'application changée) : on se reconnecte.
-            }
-        }
-        $response = Http::acceptJson()->timeout(20)
-            ->post($this->base($config).'/v1/oauth/login', ['api_key' => (string) $config['api_key'], 'api_password' => (string) $config['api_password']]);
-        $token = $response->json('access_token');
-        if (! $response->successful() || ! is_string($token) || $token === '') {
-            Log::warning('Boutique : CinetPay refuse la clé ou le mot de passe d’API', ['status' => $response->status(), 'code' => $response->json('code')]);
-
-            throw new GatewayException(__('Le paiement en ligne est indisponible pour le moment.'));
-        }
-        $seconds = (int) ($response->json('expires_in') ?? 300);
-        if ($seconds > 60) {
-            Cache::put($cacheKey, Crypt::encryptString($token), min($seconds, 86400) - 60);
-        }
-
-        return $token;
-    }
-
-    private function base(array $config): string
-    {
-        return str_starts_with((string) $config['api_key'], 'sk_test_') ? self::SANDBOX : self::PRODUCTION;
+        return 'shop-cinetpay-merchant:'.substr(hash('sha256', (string) PlatformClient::licenseKey()), 0, 16);
     }
 }

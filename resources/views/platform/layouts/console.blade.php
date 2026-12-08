@@ -22,6 +22,8 @@
         'console.orders.index' => \App\Platform\Models\OrderItem::query()->whereNull('fulfilled_at')->whereNotNull('error')->whereHas('order', fn ($q) => $q->where('status', 'paid'))->count(),
         'console.suppliers.index' => \App\Platform\Models\Service::query()->where('status', 'pending')->count(),
         'console.referrals.index' => \App\Platform\Models\Payout::query()->where('status', 'requested')->count(),
+        'console.merchants.index' => \App\Platform\Models\Merchant::query()->where(fn ($q) => $q->where('status', 'submitted')->orWhereNotNull('payout_pending'))->count()
+            + \App\Platform\Models\MerchantTransfer::query()->where('status', 'requested')->count(),
         'console.deployments.index' => \App\Platform\Models\Deployment::query()->where('status', 'failed')->where('updated_at', '>', now()->subDays(7))->count(),
     ], [], false);
     $groups = [
@@ -30,6 +32,7 @@
             ['console.customers.index', __('Clients'), 'users'],
             ['console.orders.index', __('Commandes'), 'receipt'],
             ['console.domains.index', __('Domaines'), 'globe'],
+            ['console.merchants.index', __('Marchands'), 'store'],
         ],
         __('Hébergement') => [
             ['console.sites.index', __('Sites hébergés'), 'globe'],

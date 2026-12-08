@@ -18,6 +18,9 @@
     $unread = $me ? $me->unreadNotifications()->count() : 0;
     $initials = $me ? collect(preg_split('/\s+/', trim($me->name)))->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('') : '?';
 
+    // Encaissement des ventes des boutiques : quand les demandes sont ouvertes, ou si le client en a une.
+    $merchantMenu = $me && (\App\Platform\Merchants\Merchants::isOpen() || $me->merchant);
+
     // Menu groupé : [route, libellé, icône, pastille ?, motif de route actif ?]
     $groups = [
         ['', array_values(array_filter([
@@ -30,10 +33,11 @@
             ['platform.customer.templates', __('Modèles'), 'layout-template'],
             ['platform.customer.credits', __('Crédits IA'), 'sparkles'],
         ]],
-        [__('Facturation'), [
+        [__('Facturation'), array_values(array_filter([
             ['platform.customer.orders', __('Mes commandes'), 'receipt', null, 'platform.customer.orders*'],
             ['platform.customer.referrals', __('Affiliation'), 'gift'],
-        ]],
+            $merchantMenu ? ['platform.customer.merchant', __('Encaissements'), 'hand-coins', null, 'platform.customer.merchant*'] : null,
+        ]))],
         [__('Compte'), [
             ['platform.customer.account', __('Mon compte'), 'user'],
             ['platform.customer.notifications.index', __('Notifications'), 'bell', $unread ?: null, 'platform.customer.notifications.*'],

@@ -83,7 +83,7 @@ final class Gateways
             return false;
         }
         $config = self::config($key);
-        if (! $config['enabled']) {
+        if (! $config['enabled'] || ($gateway instanceof ManagedGateway && ! $gateway->available())) {
             return false;
         }
         foreach (array_keys($gateway->fields()) as $field) {
@@ -126,6 +126,10 @@ final class Gateways
     /** Clés de test enregistrées : les paiements « réussissent » sans argent réel. */
     public static function testing(string $key): bool
     {
+        $gateway = self::get($key);
+        if ($gateway instanceof ManagedGateway) {
+            return $gateway->testing();
+        }
         foreach (self::config($key) as $value) {
             if (is_string($value) && preg_match('/^(sk_test_|rk_test_|FLWSECK_TEST|mr_test_)/', $value)) {
                 return true;
@@ -149,7 +153,8 @@ final class Gateways
             return;
         }
         $all = (array) Setting::read('shop_gateways', []);
-        $stored = (array) ($all[$key] ?? []);
+        // Passerelle ouverte par GeniusPress : d'anciennes clés du marchand ne sont pas gardées.
+        $stored = $gateway instanceof ManagedGateway ? [] : (array) ($all[$key] ?? []);
         $stored['enabled'] = (bool) ($input['enabled'] ?? false);
         foreach ($gateway->fields() as $field => [, $secret]) {
             $value = trim((string) ($input[$field] ?? ''));

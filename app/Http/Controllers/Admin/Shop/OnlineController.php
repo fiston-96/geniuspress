@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Shop;
 use App\Commerce\Commerce;
 use App\Commerce\Models\Location;
 use App\Commerce\Online\Gateways;
+use App\Commerce\Online\ManagedGateway;
 use App\Commerce\Online\Storefront;
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
@@ -25,6 +26,7 @@ class OnlineController extends Controller
             'locations' => Location::query()->active()->orderBy('name')->get(),
             'gateways' => collect(Gateways::all())->map(fn ($g, $key) => [
                 'gateway' => $g,
+                'progress' => $g instanceof ManagedGateway ? $g->progress() : null,
                 'values' => Gateways::display($key),
                 'ready' => Gateways::ready($key),
                 'testing' => Gateways::testing($key),

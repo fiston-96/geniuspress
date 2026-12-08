@@ -11,6 +11,7 @@ use App\Commerce\Online\Catalog;
 use App\Commerce\Online\Gateway;
 use App\Commerce\Online\GatewayException;
 use App\Commerce\Online\Gateways;
+use App\Commerce\Online\ManagedGateway;
 use App\Commerce\Online\OnsiteGateway;
 use App\Commerce\Online\Orders;
 use App\Commerce\Online\Storefront;
@@ -267,7 +268,7 @@ class StorefrontController extends Controller
         try {
             // La tentative précédente a peut-être abouti : on ne fait pas payer deux fois.
             $order->refresh();
-            if ($order->payment_reference && Gateways::ready($gateway->key())) {
+            if ($order->payment_reference && ($gateway instanceof ManagedGateway || Gateways::ready($gateway->key()))) {
                 Orders::syncGateway($order);
                 $order->refresh();
             }
@@ -377,7 +378,8 @@ class StorefrontController extends Controller
     public function webhook(Request $request, string $gateway)
     {
         $handler = Gateways::get($gateway);
-        abort_unless($handler && Gateways::ready($gateway), 404);
+        // Encaissement suspendu depuis : un paiement déjà fait doit quand même valider la commande.
+        abort_unless($handler && ($handler instanceof ManagedGateway || Gateways::ready($gateway)), 404);
         $reference = $handler->reference($request);
         $order = $reference ? Order::query()->where('payment_method', $gateway)->where('payment_reference', $reference)->first() : null;
         if ($order) {

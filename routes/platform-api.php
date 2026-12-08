@@ -17,6 +17,13 @@ Route::middleware(EnsurePlatformEnabled::class)->name('platform.api.')->group(fu
     Route::post('/connect/token', [Api\ConnectController::class, 'token'])->middleware('throttle:20,1')->name('connect.token');
     Route::delete('/license', [Api\ConnectController::class, 'disconnect'])->middleware(['throttle:20,1', AuthenticateLicense::class])->name('connect.disconnect');
 
+    // Boutiques : encaissement sur le compte CinetPay de GeniusPress, marchands acceptés seulement.
+    Route::middleware(['throttle:platform-shop', AuthenticateLicense::class])->group(function () {
+        Route::get('/merchant', [Api\ShopPaymentController::class, 'merchant'])->name('merchant');
+        Route::post('/shop-payments', [Api\ShopPaymentController::class, 'store'])->name('shop-payments.store');
+        Route::get('/shop-payments/{reference}', [Api\ShopPaymentController::class, 'show'])->where('reference', 'GPM-[A-Z0-9]{16}')->name('shop-payments.show');
+    });
+
     Route::get('/account', [Api\AccountController::class, 'show'])->middleware(['throttle:60,1', AuthenticateLicense::class])->name('account');
     Route::post('/ai/messages', [Api\RelayController::class, 'messages'])->middleware(['throttle:platform-relay', AuthenticateLicense::class])->name('ai');
     Route::get('/templates/{template}/download', [Api\AccountController::class, 'template'])->middleware(['throttle:30,1', AuthenticateLicense::class])->name('template');

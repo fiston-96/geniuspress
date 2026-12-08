@@ -10,8 +10,11 @@ use App\Platform\Models\Order;
 use App\Platform\Models\Payment;
 use App\Platform\Models\Plan;
 use App\Platform\Models\TemplatePrice;
+use App\Platform\Payments\CinetPayClient;
+use App\Platform\Payments\CinetPayGateway;
 use App\Platform\Payments\MonerailsGateway;
 use App\Platform\Payments\PaymentManager;
+use App\Platform\Payments\PaymentStart;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -105,13 +108,16 @@ class Checkout
     /**
      * Démarre le paiement d'une commande.
      *
-     * @param  array{method: string, phone?: ?string, operator?: ?string}  $details
+     * @param  array{method: string, gateway?: ?string, country?: ?string, phone?: ?string, operator?: ?string}  $details
      * @return array{payment: Payment, start: \App\Platform\Payments\PaymentStart}
      */
     public function pay(Order $order, array $details): array
     {
         if ($order->status !== 'pending') {
             throw new PlatformException(__('Cette commande n’est plus en attente de paiement.'));
+        }
+        if (($details['gateway'] ?? null) === 'cinetpay') {
+            return $this->payWithCinetPay($order, strtoupper((string) ($details['country'] ?? '')));
         }
         $gateway = $this->payments->gateway();
         $method = $details['method'] ?? '';
@@ -164,6 +170,46 @@ class Checkout
         }
 
         return ['payment' => $payment, 'start' => $start];
+    }
+
+    /**
+     * Guichet CinetPay : le client donne seulement le pays de son compte Mobile Money, la commande est
+     * convertie dans la devise de ce pays. Un guichet encore ouvert est repris au lieu d'en créer un second.
+     *
+     * @return array{payment: Payment, start: PaymentStart}
+     */
+    private function payWithCinetPay(Order $order, string $country): array
+    {
+        $currency = CinetPayGateway::enabled() ? (CinetPayClient::countries()[$country] ?? null) : null;
+        if ($currency === null) {
+            throw new PlatformException(__('Le paiement CinetPay n’est pas disponible dans ce pays.'));
+        }
+        $amount = self::localAmount($order, $currency) ?? throw new PlatformException(__('Le paiement en :currency n’est pas encore disponible. Contactez-nous.', ['currency' => $currency]));
+        /** @var CinetPayGateway $gateway */
+        $gateway = $this->payments->gateway('cinetpay');
+        $return = route('platform.customer.orders.show', $order);
+
+        // Tentatives en cours : l'une a peut-être abouti sans que le client soit revenu sur le site.
+        foreach ($order->payments()->where('gateway', 'cinetpay')->where('status', 'pending')->latest('id')->get() as $previous) {
+            $previous = $this->confirm($previous);
+            if ($previous->status === 'succeeded') {
+                return ['payment' => $previous, 'start' => new PaymentStart(redirectUrl: $return, message: __('Paiement confirmé.'))];
+            }
+            if ($previous->status === 'pending' && $previous->country === $country && $previous->amount === $amount && ($url = $gateway->openCheckout($previous))) {
+                return ['payment' => $previous, 'start' => new PaymentStart(redirectUrl: $url)];
+            }
+        }
+
+        $payment = Payment::create([
+            'order_id' => $order->id, 'gateway' => 'cinetpay', 'method' => 'mobile_money', 'country' => $country,
+            'reference' => 'GPP-'.Str::upper(Str::random(16)), 'status' => 'pending', 'amount' => $amount, 'currency' => $currency,
+        ] + ($currency !== $order->currency ? ['original_amount' => $order->total, 'original_currency' => $order->currency] : []));
+        try {
+            return ['payment' => $payment, 'start' => $gateway->start($payment, ['return_url' => $return])];
+        } catch (PlatformException $e) {
+            $payment->update(['status' => 'failed', 'failure' => mb_substr($e->getMessage(), 0, 255)]);
+            throw $e;
+        }
     }
 
     /**

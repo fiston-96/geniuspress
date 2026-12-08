@@ -169,7 +169,7 @@ final class Overview
         $integrations = route('console.integrations.index');
 
         return [
-            ['label' => __('Paiements'), 'ok' => $gateway === 'monerails' && MonerailsGateway::usable(),
+            ['label' => __('Paiements'), 'ok' => ($gateway === 'monerails' && MonerailsGateway::usable()) || \App\Platform\Payments\CinetPayGateway::enabled(),
                 'detail' => $gateway === 'monerails' ? (MonerailsGateway::mode() === 'live' ? __('production') : __('test')) : __('prestataire de test'), 'url' => route('console.payments.index')],
             ['label' => __('IA'), 'ok' => $this->safe(fn () => app(\App\Ai\LlmGateway::class)->isConfigured()), 'detail' => 'Anthropic', 'url' => $integrations.'#ia'],
             ['label' => __('E-mails'), 'ok' => ! in_array($mailer, ['log', 'array'], true), 'detail' => $mailer, 'url' => $integrations.'#email'],

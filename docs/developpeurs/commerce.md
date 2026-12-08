@@ -165,8 +165,9 @@ chiffrées dans `shop_gateways` (réglage privé).
   (`App\Commerce\Online\Gateways` : Stripe, Flutterwave, CinetPay, Monerails ; mode test et réel). Le retour
   du client et la notification de la passerelle ne sont jamais crus sur parole : la commande est
   vérifiée auprès de la passerelle avant d'être marquée payée.
-  - *CinetPay* : API REST v1 (`api.cinetpay.co`, bac à sable `api.cinetpay.net` pour une clé
-    `sk_test_…`), clé et mot de passe d'API, jeton gardé chiffré en cache. Un compte = un pays.
+  - *CinetPay* : aucune clé dans la boutique (`ManagedGateway`). Le site doit être relié à un compte
+    GeniusPress dont la demande d'encaissement est acceptée ; le guichet s'ouvre par l'API de la
+    plateforme et l'argent arrive sur le solde du marchand (`plateforme-commerciale.md`, § 11).
   - *Monerails* : pas de page hébergée (`OnsiteGateway`). Le client choisit son opérateur et donne son
     numéro sur la page de sa commande, valide sur son téléphone ou saisit un code ; la page interroge
     `/boutique-en-ligne/commande/{jeton}/etat`. Une seule demande à la fois, gardée dans

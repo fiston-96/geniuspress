@@ -65,9 +65,9 @@ Interfaces :
 - Notifications : `POST /api/platform/v1/payments/monerails/webhook`, à déclarer dans le tableau de bord Monerails (événements `collection.*`). Signature `Monerail-Signature: t=…,v1=…` (HMAC-SHA256 de `t.corps` avec le secret `whsec_…`), horodatage à ±5 minutes.
 - Clés dans le `.env` seulement : `GP_MONERAILS_KEY` (`mr_test_…` ou `mr_live_…`) et `GP_MONERAILS_WEBHOOK_SECRET`. Une clé de test est refusée en production (elle validerait des paiements sans argent réel), sauf `GP_PLATFORM_SANDBOX=true`.
 - **Limites à connaître** : Monerails n'encaisse **pas les cartes** de nos clients (ses cartes Visa virtuelles sont des cartes que nous détenons, rechargées en cryptomonnaie depuis son tableau de bord) ; en RDC, seul le **CDF** est ouvert (l'USD est « en ouverture ») : les offres vendues en RDC doivent donc avoir un prix en CDF, en francs entiers. Les opérateurs qui valident par code SMS (`requires_otp`) ne sont pas encore pris en charge. Les codes d'opérateurs sont à confirmer avec `GET /v1/operators?currency=CDF&country=CD` avant la mise en service. Monerails n'a pas de SDK PHP : l'intégration utilise le client HTTP de Laravel.
-- Pour les cartes, il faudra un second prestataire (CinetPay, Flutterwave…) ; `PaymentManager` ne gère aujourd'hui qu'un prestataire à la fois : le choix du prestataire selon le moyen de paiement est à ajouter à ce moment-là.
+- Pour les cartes : CinetPay, proposé en plus du prestataire principal, si CinetPay les a ouvertes sur le compte (voir § 11).
 
-**À décider par l'exploitant** : le prestataire des paiements par carte, et le registraire (LWS, OVH, Namecheap, ResellerClub… : API revendeur, extensions africaines comme `.cd`, `.ci`, `.sn`, `.cm`). Chaque implémentation réelle est une classe de plus derrière l'interface ; ses clés vont dans le `.env` uniquement.
+**À décider par l'exploitant** : le registraire (LWS, OVH, Namecheap, ResellerClub… : API revendeur, extensions africaines comme `.cd`, `.ci`, `.sn`, `.cm`). Chaque implémentation réelle est une classe de plus derrière l'interface ; ses clés vont dans le `.env` uniquement.
 
 ## 4. Crédits IA et règle de prix
 
@@ -131,7 +131,7 @@ Côté facturation, `activatePlan($customer, $plan)` (appelé à la livraison d'
 
 ```
 GP_PLATFORM=true                 # active la plateforme sur ce serveur
-GP_CONSOLE_DOMAIN=               # facultatif : console.geniuspress.site (console à la racine du sous-domaine, section 12)
+GP_CONSOLE_DOMAIN=               # facultatif : console.geniuspress.site (console à la racine du sous-domaine, section 13)
 GP_PLATFORM_CURRENCY=USD         # devise par défaut des offres
 GP_PAYMENT_GATEWAY=sandbox       # prestataire par défaut : sandbox | monerails (la console → Paiements l'emporte)
 GP_MONERAILS_KEY=…               # facultatif : de préférence dans la console (Paiements), chiffrée
@@ -222,7 +222,27 @@ UGX, TZS, RWF). Monerails n'encaisse ni les cartes ni l'USD.
   comparés au paiement demandé).
 - Tests : `tests/Feature/Platform/MonerailsGatewayTest.php` (Http::fake, aucune clé réelle).
 
-## 11. Messagerie : SMS de la plateforme (Africa's Talking)
+## 11. CinetPay : offres, essais du sandbox et boutiques des marchands
+
+CinetPay n'accepte que les adresses IP déclarées dans son panneau : tous les appels partent donc du serveur de la plateforme (`App\Platform\Payments\CinetPayClient`), jamais des boutiques. Un compte = un pays et sa devise ; clés chiffrées dans `platform_cinetpay_accounts` (console → Paiements). Une clé `sk_test_…` ne vend rien en production : elle ne sert qu'aux essais.
+
+Préfixe des références, lu par l'unique adresse de notification `/api/platform/v1/payments/cinetpay/webhook` : `GPP-` commande de la plateforme, `GPM-` vente d'un marchand, `GPR-` reversement ou remboursement, `GPT-` essai. Les notifications ne sont pas signées : seule la référence est lue, l'état est toujours redemandé à CinetPay.
+
+**Essais du sandbox** (`CinetPayTests`, console → Paiements → Faire les essais) : dépôts et retraits demandés avant le passage en production. La série de 5 opérations est une proposition, la liste exacte étant dans le panneau CinetPay. L'API n'a ni retrait vers une carte, ni transfert en CDF.
+
+**Marchands** (`App\Platform\Merchants`) : l'argent des boutiques arrive sur le compte CinetPay de GeniusPress.
+
+1. *Demande* (`/compte/encaissements`, `Merchants`) : informations, pièces (chiffrées sur le disque privé, consultations notées), contrat (`Contract`, textes `resources/platform/merchant-contract.*.md` modifiables dans la console). Le texte exact accepté, le nom, la date, l'adresse IP et les conditions sont gardés dans `platform_merchant_contracts`.
+2. *Examen* (console → Marchands) : accepter, demander un complément, refuser, suspendre. Les pièces d'une demande refusée sont supprimées après 90 jours.
+3. *Vente* (`MerchantPayments`) : la boutique ouvre le guichet avec sa licence (`POST /shop-payments`) et relit l'état (`GET /shop-payments/{référence}`) ; `GET /merchant` dit si l'encaissement est ouvert.
+4. *Solde* (`MerchantLedger`) : écritures immuables, une par événement ; la vente et la commission deviennent disponibles après le délai du contrat.
+5. *Envois* (`MerchantTransfers`) : le montant quitte le solde dès la demande. Un exploitant envoie par CinetPay ou à la main. Une réponse perdue laisse l'envoi « en cours » : jamais de second envoi sans vérification. Un nouveau compte de reversement est validé par un exploitant avant d'être utilisé.
+
+Tâche planifiée `geniuspress:merchants` (toutes les 10 minutes) : paiements dont la notification s'est perdue, envois en cours, pièces à supprimer.
+
+**Avant d'ouvrir les demandes** : accord écrit de CinetPay pour encaisser au nom d'autres vendeurs, contrat relu par un juriste, commission qui couvre les frais de CinetPay. La console demande de le confirmer.
+
+## 12. Messagerie : SMS de la plateforme (Africa's Talking)
 
 `App\Platform\Messaging` : les notifications importantes partent aussi par SMS (en plus de la cloche
 et de l'e-mail) quand la console l'active : paiement reçu, service prêt, site créé, fin d'essai,
@@ -239,7 +259,7 @@ retrait envoyé (`Notice::sms()`, canal `SmsChannel`, ajouté en dernier : une e
   jamais le texte.
 - Tests : `tests/Feature/Platform/MessagingTest.php` (Http::fake, aucun vrai SMS).
 
-## 12. Console d'exploitation sur son sous-domaine
+## 13. Console d'exploitation sur son sous-domaine
 
 Par défaut, la console est servie sous `/console` sur le domaine principal. Avec `GP_CONSOLE_DOMAIN`,
 elle est servie **à la racine de son propre sous-domaine** (ex. `https://console.geniuspress.site/`,
@@ -347,7 +367,7 @@ elle est servie **à la racine de son propre sous-domaine** (ex. `https://consol
 **Retour en arrière** : retirer `GP_CONSOLE_DOMAIN` du `.env` (et la ligne `fastcgi_param`), vider les caches :
 la console revient sous `/console`. Les exploitants devront se reconnecter dans les deux sens (sessions séparées).
 
-## 13. Reste à faire
+## 14. Reste à faire
 
 - `npm run build` au déploiement : les vues de la plateforme utilisent quelques classes Tailwind nouvelles.
 

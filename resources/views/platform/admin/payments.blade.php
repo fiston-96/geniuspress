@@ -66,6 +66,60 @@
         </section>
     </div>
 
+    {{-- CinetPay : en plus du prestataire principal, un compte par pays. --}}
+    <section id="cinetpay" class="mt-6 rounded-xl border border-slate-200 bg-white p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="font-semibold">CinetPay</h2>
+            <form method="POST" action="{{ route('console.payments.cinetpay') }}" class="flex flex-wrap items-center gap-3">@csrf @method('PUT')
+                <label class="flex items-center gap-2 text-sm"><input type="hidden" name="enabled" value="0"><input type="checkbox" name="enabled" value="1" @checked($cinetpay['enabled'])> {{ __('Proposer aux clients pour payer leurs commandes') }}</label>
+                <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-50">{{ __('Enregistrer') }}</button>
+            </form>
+        </div>
+        <p class="mt-1 max-w-3xl text-sm text-slate-600">{{ __('Un compte CinetPay correspond à un pays et à sa devise. Ces comptes encaissent aussi les ventes des boutiques acceptées dans Marchands.') }}</p>
+
+        @if ($cinetpay['accounts'])
+            <ul class="mt-4 divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
+                @foreach ($cinetpay['accounts'] as $code => $account)
+                    <li class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+                        <span class="min-w-40 font-medium">{{ \App\Platform\Countries::name($code) }} ({{ $account['currency'] }})</span>
+                        <span class="font-mono text-xs text-slate-500">{{ $account['hint'] }}</span>
+                        @if ($account['testing'])<span class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">{{ $account['usable'] ? __('Clé de test') : __('Clé de test : essais seulement') }}</span>
+                        @elseif ($account['usable'])<span class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">{{ __('Clé de production') }}</span>
+                        @else<span class="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">{{ __('Clé illisible : à saisir de nouveau') }}</span>@endif
+                        <span class="ml-auto flex items-center gap-1">
+                            @if ($account['testing'])<a href="{{ route('console.payments.tests', ['pays' => $code]) }}" class="rounded-lg px-2 py-1 font-medium text-brand-700 hover:bg-brand-50">{{ __('Faire les essais') }}</a>@endif
+                            <form method="POST" action="{{ route('console.payments.cinetpay.test', $code) }}">@csrf
+                                <button class="grid h-8 w-8 place-items-center rounded-lg text-slate-600 hover:bg-slate-100" title="{{ __('Tester la connexion') }}" aria-label="{{ __('Tester la connexion') }}"><x-icon name="plug" class="h-4 w-4" /></button></form>
+                            <form method="POST" action="{{ route('console.payments.cinetpay.destroy', $code) }}" onsubmit="return confirm(@js(__('Retirer ce compte ? Les paiements en cours de ce pays ne pourront plus être vérifiés.')))">@csrf @method('DELETE')
+                                <button class="grid h-8 w-8 place-items-center rounded-lg text-red-600 hover:bg-red-50" title="{{ __('Retirer ce compte') }}" aria-label="{{ __('Retirer ce compte') }}"><x-icon name="trash-2" class="h-4 w-4" /></button></form>
+                        </span>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
+        <div class="mt-5 grid gap-6 lg:grid-cols-2">
+            <form method="POST" action="{{ route('console.payments.cinetpay.store') }}" class="space-y-4" autocomplete="off">@csrf
+                <div>
+                    <label for="cinetpay_country" class="mb-1.5 block text-sm font-medium text-slate-700">{{ __('Pays du compte') }}</label>
+                    <select id="cinetpay_country" name="cinetpay_country" class="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        @foreach ($cinetpay['countries'] as $code => $name)<option value="{{ $code }}" @selected(old('cinetpay_country') === $code)>{{ $name }}</option>@endforeach
+                    </select>
+                </div>
+                <x-field name="cinetpay_key" type="password" :label="__('Clé d’API (sk_live_… ou sk_test_…)')" autocomplete="new-password" required />
+                <x-field name="cinetpay_password" type="password" :label="__('Mot de passe d’API')" autocomplete="new-password" required />
+                <button class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500">{{ __('Enregistrer le compte') }}</button>
+            </form>
+            <ol class="list-decimal space-y-2 pl-5 text-sm text-slate-700">
+                <li>{{ __('Dans votre panneau CinetPay, autorisez l’adresse IP de ce serveur :') }}
+                    <code class="mt-1 block select-all rounded bg-slate-100 px-2 py-1 text-xs">{{ config('geniuspress.platform.server_ip') ?: '—' }}</code></li>
+                <li>{{ __('Enregistrez ici la clé et le mot de passe du sandbox, puis faites les essais demandés.') }}</li>
+                <li>{{ __('Demandez la mise en production à CinetPay.') }}</li>
+                <li>{{ __('Enregistrez la clé de production pour le même pays : elle remplace la clé de test.') }}</li>
+            </ol>
+        </div>
+    </section>
+
     <section class="mt-6 rounded-xl border border-slate-200 bg-white p-6">
         <h2 class="font-semibold">{{ __('Derniers paiements') }}</h2>
         <div class="mt-3 overflow-x-auto">

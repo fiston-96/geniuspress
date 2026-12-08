@@ -60,6 +60,9 @@ class PlatformServiceProvider extends ServiceProvider
                 ->by('relay|'.substr(hash('sha256', (string) $request->bearerToken()), 0, 32)),
             Limit::perMinute(120)->by('relay-ip|'.$request->ip()),
         ]);
+        // Paiements des boutiques : par licence (les sites hébergés partagent la même adresse IP).
+        RateLimiter::for('platform-shop', fn (Request $request) => Limit::perMinute(120)
+            ->by('platform-shop|'.substr(hash('sha256', (string) $request->bearerToken()), 0, 32)));
         // Code de transfert d'un domaine (e-mail envoyé par le registraire) : 3 demandes par heure et par domaine.
         RateLimiter::for('platform-authcode', fn (Request $request) => Limit::perHour(3)
             // Le limiteur passe avant la liaison du modèle : « domain » est encore l'identifiant brut.
@@ -96,11 +99,13 @@ class PlatformServiceProvider extends ServiceProvider
 
         // Rappels de fin d'essai, chaque jour à 9 h.
         if ($this->app->runningInConsole()) {
-            $this->commands([Console\TrialRemindersCommand::class, Console\OperatorCommand::class, Console\ReferralsReleaseCommand::class, Console\SuppliersCommand::class, Console\RenewalRemindersCommand::class]);
+            $this->commands([Console\TrialRemindersCommand::class, Console\OperatorCommand::class, Console\ReferralsReleaseCommand::class, Console\SuppliersCommand::class, Console\RenewalRemindersCommand::class, Console\MerchantsCommand::class]);
         }
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
             if (config('geniuspress.platform.enabled')) {
                 $schedule->command('geniuspress:referrals-release')->hourly()->withoutOverlapping();
+                // Marchands : paiements dont la notification s'est perdue, envois en cours.
+                $schedule->command('geniuspress:merchants')->everyTenMinutes()->withoutOverlapping();
                 // Fournisseurs (sans effet tant que LWS n'est pas configuré) : solde chaque heure, coûts chaque nuit.
                 $schedule->command('geniuspress:suppliers balance')->hourly()->withoutOverlapping();
                 $schedule->command('geniuspress:suppliers sync')->dailyAt('04:00')->withoutOverlapping();
