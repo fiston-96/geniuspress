@@ -140,6 +140,8 @@ class MerchantController extends CustomerController
     {
         $merchant = $this->merchant($request);
         abort_unless($payment->merchant_id === $merchant->id, 404);
+        // L'argent part vers un numéro saisi ici : mot de passe redemandé, comme pour un reversement.
+        $request->validate(['current_password' => $this->customer($request)->password ? ['required', 'current_password:customer'] : ['nullable']], [], ['current_password' => __('mot de passe')]);
         $data = $request->validate(self::refundRules($merchant), [], self::names());
 
         return $this->run(fn () => $transfers->refund($payment, Money::parse($data['amount'], $payment->currency), self::refundDestination($data), $data['reason']),

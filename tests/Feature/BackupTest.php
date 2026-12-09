@@ -132,4 +132,76 @@ class BackupTest extends TestCase
             }
         }
     }
+
+    /** /admin : ni clients, ni exploitants, ni argent, ni réglages de la plateforme ; ils ne sont jamais remplacés. */
+    public function test_site_backups_leave_platform_data_out_and_untouched(): void
+    {
+        $customer = \App\Platform\Models\Customer::create(['name' => 'Client', 'email' => 'client@test.local', 'password' => 'secret-password-1']);
+        \App\Platform\Models\Operator::create(['name' => 'Exploitant', 'email' => 'ops@test.local', 'password' => 'secret-password-1']);
+        Setting::write(['platform_payment_gateway' => 'monerails']);
+        $customer->notify(new \App\Notifications\PasswordChanged('https://exemple.test'));
+        File::ensureDirectoryExists(storage_path('app/private/merchants/1'));
+        file_put_contents(storage_path('app/private/merchants/1/piece.enc'), 'pièce');
+        File::ensureDirectoryExists(storage_path('app/private/shop/expenses'));
+        file_put_contents(storage_path('app/private/shop/expenses/recu.pdf'), 'reçu');
+
+        $name = app(Backups::class)->create();
+        $zip = new \ZipArchive;
+        $zip->open(storage_path('app/backups/'.$name));
+        $this->assertFalse($zip->locateName('database/platform_customers.jsonl'));
+        $this->assertFalse($zip->locateName('database/platform_operators.jsonl'));
+        $this->assertStringNotContainsString('platform_', (string) $zip->getFromName('database/settings.jsonl'));
+        $this->assertSame('', trim((string) $zip->getFromName('database/notifications.jsonl')));
+        $this->assertNotFalse($zip->locateName('private/shop/expenses/recu.pdf'), 'Justificatifs sauvegardés.');
+        $this->assertFalse($zip->locateName('private/merchants/1/piece.enc'));
+        $zip->close();
+
+        // Après la sauvegarde : la plateforme change, le site aussi. La restauration ne rend que le site.
+        Setting::write(['platform_payment_gateway' => 'sandbox', 'site_name' => 'Après']);
+        \App\Platform\Models\Customer::create(['name' => 'Nouveau', 'email' => 'nouveau@test.local', 'password' => 'secret-password-1']);
+        file_put_contents(storage_path('app/private/shop/expenses/recu.pdf'), 'abîmé');
+        app(Backups::class)->restore(storage_path('app/backups/'.$name));
+        $this->assertSame('Avant', Setting::read('site_name'));
+        $this->assertSame('sandbox', Setting::read('platform_payment_gateway'));
+        $this->assertSame(2, \App\Platform\Models\Customer::count());
+        $this->assertSame(1, $customer->notifications()->count());
+        $this->assertSame('reçu', file_get_contents(storage_path('app/private/shop/expenses/recu.pdf')));
+        $this->assertSame('pièce', file_get_contents(storage_path('app/private/merchants/1/piece.enc')));
+    }
+
+    /** Sur le serveur de la plateforme : tout est sauvegardé, dans un dossier que /admin ne voit pas. */
+    public function test_server_backup_keeps_everything_apart_from_the_admin(): void
+    {
+        config(['geniuspress.platform.enabled' => true]);
+        \App\Platform\Models\Customer::create(['name' => 'Client', 'email' => 'client@test.local', 'password' => 'secret-password-1']);
+        Setting::write(['platform_payment_gateway' => 'monerails']);
+
+        $this->artisan('geniuspress:backup')->assertSuccessful();
+        $this->assertSame([], app(Backups::class)->all(), 'Rien dans la liste de l’administration.');
+        $server = app(Backups::class)->withPlatform();
+        $name = $server->all()[0]['name'];
+        $this->actingAs($this->admin)->get(route('admin.backups.download', $name))->assertNotFound();
+
+        Setting::write(['platform_payment_gateway' => 'sandbox']);
+        \App\Platform\Models\Customer::query()->delete();
+        $this->artisan('geniuspress:backup', ['--restore' => $name, '--force' => true])->assertSuccessful();
+        $this->assertSame('monerails', Setting::read('platform_payment_gateway'));
+        $this->assertSame(1, \App\Platform\Models\Customer::count());
+    }
+
+    /** Archive modifiée : refusée, et rien n'a changé (tout ou rien). */
+    public function test_a_tampered_backup_is_refused_without_touching_the_site(): void
+    {
+        Page::create(['title' => 'Page gardée', 'slug' => 'gardee', 'status' => 'published', 'locale' => 'fr']);
+        $path = storage_path('app/backups/'.app(Backups::class)->create());
+        Page::create(['title' => 'Page récente', 'slug' => 'recente', 'status' => 'published', 'locale' => 'fr']);
+
+        $zip = new \ZipArchive;
+        $zip->open($path);
+        $zip->addFromString('database/pages.jsonl', str_replace('Page gardée', 'Page piégée', (string) $zip->getFromName('database/pages.jsonl')));
+        $zip->close();
+
+        $this->actingAs($this->admin)->post(route('admin.backups.restore', basename($path)))->assertSessionHasErrors('backup');
+        $this->assertEqualsCanonicalizing(['Page gardée', 'Page récente'], Page::query()->pluck('title')->all());
+    }
 }

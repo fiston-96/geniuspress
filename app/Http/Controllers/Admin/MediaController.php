@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use App\Support\SvgSanitizer;
 use Symfony\Component\Mime\MimeTypes;
 
 class MediaController extends Controller
@@ -48,13 +49,18 @@ class MediaController extends Controller
             abort(422, __('Ce fichier JSON n’est pas une animation Lottie.'));
         }
 
-        // Les SVG peuvent contenir du JavaScript : on refuse ceux qui en contiennent.
-        if ($ext === 'svg' && preg_match('/<script|on\w+\s*=|javascript:/i', (string) file_get_contents($file->getRealPath()))) {
-            abort(422, __('Ce fichier SVG contient du code et a été refusé.'));
-        }
-
         $name = Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) ?: 'fichier';
-        $path = $file->storeAs('uploads/'.now()->format('Y/m'), $name.'-'.Str::lower(Str::random(6)).'.'.$ext, 'public');
+        $target = 'uploads/'.now()->format('Y/m').'/'.$name.'-'.Str::lower(Str::random(6)).'.'.$ext;
+        $size = $file->getSize();
+        if ($ext === 'svg') {
+            // Un SVG peut contenir du code : il est réécrit sans rien d'exécutable (App\Support\SvgSanitizer).
+            $clean = SvgSanitizer::clean((string) file_get_contents($file->getRealPath()));
+            abort_if($clean === null, 422, __('Ce fichier SVG est illisible ou contient des éléments interdits : il a été refusé.'));
+            Storage::disk('public')->put($target, $clean);
+            [$path, $size] = [$target, strlen($clean)];
+        } else {
+            $path = $file->storeAs(dirname($target), basename($target), 'public');
+        }
 
         [$w, $h] = in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true) ? (@getimagesize($file->getRealPath()) ?: [null, null]) : [null, null];
 
@@ -64,7 +70,7 @@ class MediaController extends Controller
             'path' => $path,
             'original_name' => Str::limit($file->getClientOriginalName(), 250, ''),
             'mime_type' => $file->getMimeType() ?? 'application/octet-stream',
-            'size' => $file->getSize(),
+            'size' => $size,
             'width' => $w,
             'height' => $h,
             'alt' => $request->input('alt'),

@@ -56,4 +56,14 @@ abstract class TestCase extends BaseTestCase
         File::deleteDirectory($this->sandbox);
         parent::tearDown();
     }
+
+    /** Changer de compte au milieu d'un test : comme une nouvelle connexion, sans l'empreinte du précédent (auth.session). */
+    public function actingAs(\Illuminate\Contracts\Auth\Authenticatable $user, $guard = null)
+    {
+        foreach (['web', 'customer', 'operator'] as $name) {
+            session()->forget('password_hash_'.$name);
+        }
+
+        return parent::actingAs($user, $guard);
+    }
 }

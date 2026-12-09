@@ -177,8 +177,9 @@ class SiteImporter
                 continue;
             }
             $data = (string) $zip->getFromName($entry);
-            if ($ext === 'svg' && preg_match('/<script|on\w+\s*=|javascript:/i', $data)) {
-                $report['warnings'][] = __('SVG refusé car il contient du code : :name', ['name' => $entry]);
+            // Un SVG peut contenir du code : il est réécrit sans rien d'exécutable.
+            if ($ext === 'svg' && ($data = \App\Support\SvgSanitizer::clean($data)) === null) {
+                $report['warnings'][] = __('SVG refusé car il est illisible ou contient des éléments interdits : :name', ['name' => $entry]);
                 continue;
             }
 

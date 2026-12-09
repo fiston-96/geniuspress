@@ -5,17 +5,19 @@ Your data belongs to you. GeniusPress offers two tools, under **System → Backu
 | | Full backup | Export |
 |---|---|---|
 | Used to | Put **this** site back into a saved state | Move the content to **another** installation |
-| Contains | The whole database (accounts, store and settings included) and every uploaded file | Pages, posts, media, theme and public settings |
+| Contains | The whole database (accounts, store and settings included), every uploaded file and the store's receipts | Pages, posts, media, theme and public settings |
 
 ## Full backups
 
 - **Back up now** creates a backup, kept on the server and never public. Download one from time to time: a copy on the same server does not protect you from that server failing.
 - **Automatic backup**: every day or every week, keeping as many recent ones as you choose. On a website hosted by GeniusPress, it runs daily with nothing to set up. It works without cron, thanks to visits to the site; a site with very few visits should use the secret address shown under *Scheduled tasks*.
-- **Restore** puts the whole site back into the chosen state. The current state is backed up first, then you need to sign in again.
+- **Restore** puts the whole site back into the chosen state. The current state is backed up first, then you need to sign in again. The restore happens in one block: if it fails along the way (power cut, damaged file), the site stays as it was.
+- Each backup is **signed** by your site: a backup modified after it was created is rejected. A backup from another site is still accepted.
+- On a website hosted by GeniusPress, the number of backups kept is limited (7 automatic, 3 manual), and a backup larger than your plan is not restored.
 
-A full backup contains personal data and private settings: store the file somewhere safe. Provider keys in it are encrypted with the `APP_KEY` from the `.env` file; on another server, reuse that key or enter them again.
+A full backup contains personal data and private settings: store the file somewhere safe. The `APP_KEY` from the `.env` file is **never** in it: keep it separately. Without it, the provider keys saved in the backup cannot be read on another server, and you need to enter them again.
 
-On the command line: `php artisan geniuspress:backup`.
+On the command line: `php artisan geniuspress:backup`, and to restore: `php artisan geniuspress:backup --restore=backup-name.zip`.
 
 ## What the export contains
 
@@ -67,7 +69,7 @@ For an automatic nightly export, add this command to your server's scheduler (cr
 
 The import never trusts the contents of the archive:
 - only the expected files are read, with no raw extraction and no `../`-style paths;
-- media are checked like a normal upload: allowed types, size, and SVG files containing code are rejected;
+- media are checked like a normal upload: allowed types, size, and SVG images rewritten without anything executable;
 - page content is cleaned just as in the builder: no scripts, no `javascript:` links;
 - settings are validated one by one, and an API key found in the archive is ignored;
 - links to images are rewritten to point to the new files.

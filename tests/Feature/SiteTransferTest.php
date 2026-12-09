@@ -180,9 +180,11 @@ class SiteTransferTest extends TestCase
 
         $report = app(SiteImporter::class)->import($zipPath, $this->admin);
 
-        $this->assertSame(0, Media::count());
-        $this->assertCount(4, $report['warnings']);
-        $this->assertSame([], Storage::disk('public')->allFiles());
+        // Seul le SVG est gardé, réécrit sans son code (App\Support\SvgSanitizer).
+        $this->assertSame(1, Media::count());
+        $this->assertCount(3, $report['warnings']);
+        $this->assertCount(1, $files = Storage::disk('public')->allFiles());
+        $this->assertStringNotContainsString('onload', Storage::disk('public')->get($files[0]));
 
         $page = Page::sole();
         $this->assertSame('page-admin', $page->slug);

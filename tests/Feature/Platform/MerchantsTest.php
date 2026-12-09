@@ -339,8 +339,10 @@ class MerchantsTest extends PlatformTestCase
     {
         [$customer, $key, $merchant] = $this->merchant();
         $payment = $this->sale($key);
-        $data = fn (string $amount) => ['amount' => $amount, 'refund_operator' => 'MTN_CI', 'refund_phone' => '+2250505050505', 'refund_holder' => 'Fatou Diallo', 'reason' => 'Article abîmé'];
+        $data = fn (string $amount) => ['amount' => $amount, 'refund_operator' => 'MTN_CI', 'refund_phone' => '+2250505050505', 'refund_holder' => 'Fatou Diallo', 'reason' => 'Article abîmé', 'current_password' => 'secret-password-1'];
         $refund = fn (string $amount) => $this->actingAs($customer, 'customer')->post(route('platform.customer.merchant.refund', $payment), $data($amount));
+        // L'argent part vers un numéro saisi : sans le mot de passe, rien ne part.
+        $this->actingAs($customer, 'customer')->post(route('platform.customer.merchant.refund', $payment), ['current_password' => 'faux'] + $data('10'))->assertSessionHasErrors('current_password');
         $refund('10001')->assertSessionHasErrors();
         $refund('10000')->assertSessionHasNoErrors(); // la commission reste due : solde − 550
         $refund('1')->assertSessionHasErrors();

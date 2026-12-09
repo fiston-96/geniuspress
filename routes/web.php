@@ -54,8 +54,8 @@ Route::middleware('guest')->group(function () {
 });
 Route::post('/admin/logout', [LoginController::class, 'logout'])->middleware('auth')->name('logout');
 
-// Administration
-Route::prefix('admin')->name('admin.')->middleware('auth')->group(function () {
+// Administration (auth.session : un mot de passe changé ferme les sessions ouvertes ailleurs)
+Route::prefix('admin')->name('admin.')->middleware(['auth', 'auth.session'])->group(function () {
     Route::get('/', DashboardController::class)->name('dashboard');
     Route::put('/locale', LocaleController::class)->name('locale');
     Route::get('/recherche', \App\Http\Controllers\Admin\SearchController::class)->name('search');

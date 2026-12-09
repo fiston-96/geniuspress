@@ -84,7 +84,7 @@
                     </div>
                     @if ($p->refundable() > 0)
                         <details class="mt-1"><summary class="cursor-pointer text-xs font-medium text-brand-700">{{ __('Rembourser') }}</summary>
-                            @include('platform.customer.merchant.refund-form', ['action' => route('platform.customer.merchant.refund', $p)])
+                            @include('platform.customer.merchant.refund-form', ['action' => route('platform.customer.merchant.refund', $p), 'password' => (bool) $merchant->customer->password])
                             <p class="mt-2 text-xs text-slate-500">{{ __('La commission n’est pas rendue. Annulez aussi la commande dans votre boutique.') }}</p></details>
                     @endif
                 </li>

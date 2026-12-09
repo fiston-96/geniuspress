@@ -30,14 +30,6 @@ abstract class PlatformTestCase extends TestCase
         file_put_contents(config('geniuspress.install_lock'), 'test');
     }
 
-    /** Changer de client au milieu d'un test : comme une nouvelle connexion, sans l'empreinte du précédent (auth.session). */
-    public function actingAs(\Illuminate\Contracts\Auth\Authenticatable $user, $guard = null)
-    {
-        session()->forget('password_hash_customer');
-
-        return parent::actingAs($user, $guard);
-    }
-
     protected function customer(array $attrs = []): Customer
     {
         return Customer::create($attrs + ['name' => 'Amani', 'email' => 'amani'.uniqid().'@test.local', 'password' => 'secret-password-1', 'status' => 'active']);

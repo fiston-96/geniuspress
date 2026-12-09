@@ -168,9 +168,12 @@ class AppServiceProvider extends ServiceProvider
             }
         });
 
-        RateLimiter::for('login', function (Request $request) {
-            return Limit::perMinute(5)->by(strtolower((string) $request->input('email')).'|'.$request->ip());
-        });
+        // Par adresse et machine, par adresse seule (plusieurs machines) et par machine seule (adresses au hasard).
+        RateLimiter::for('login', fn (Request $request) => [
+            Limit::perMinute(5)->by(strtolower((string) $request->input('email')).'|'.$request->ip()),
+            Limit::perHour(20)->by('login-email|'.strtolower((string) $request->input('email'))),
+            Limit::perMinute(10)->by('login-ip|'.$request->ip()),
+        ]);
 
         // Formulaires de contact : 5 envois par minute et 30 par jour par visiteur.
         RateLimiter::for('forms', fn (Request $request) => [

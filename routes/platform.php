@@ -45,7 +45,7 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
         Route::get('/confirmer/{customer}/{hash}', [Customer\EmailVerificationController::class, 'verify'])->whereNumber('customer')->where('hash', '[0-9a-f]{64}')->middleware('throttle:20,1')->name('email.verify');
 
         // auth.session : un mot de passe changé ferme les sessions ouvertes ailleurs.
-        Route::middleware(['auth:customer', 'auth.session'])->group(function () {
+        Route::middleware(['auth:customer', 'auth.session', \App\Platform\Http\Middleware\EnsureCustomerActive::class])->group(function () {
             Route::post('/confirmer', [Customer\EmailVerificationController::class, 'send'])->middleware('throttle:3,1,email-verify')->name('email.send');
             Route::post('/deconnexion', [Customer\AuthController::class, 'logout'])->name('logout');
 
@@ -149,7 +149,7 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
         Route::post('/nouveau-mot-de-passe', [PasswordResetController::class, 'update'])->defaults('audience', 'operator')->middleware('throttle:6,1')->name('password.update');
     });
 
-    $console()->name('console.')->middleware(['auth:operator', \App\Platform\Http\Middleware\EnsureOperatorActive::class])->group(function () {
+    $console()->name('console.')->middleware(['auth:operator', 'auth.session', \App\Platform\Http\Middleware\EnsureOperatorActive::class])->group(function () {
         Route::post('/deconnexion', [Console\AuthController::class, 'logout'])->name('logout');
         Route::get('/notifications', [NotificationController::class, 'index'])->defaults('audience', 'operator')->name('notifications.index');
         Route::post('/notifications/tout-lire', [NotificationController::class, 'readAll'])->defaults('audience', 'operator')->name('notifications.read');

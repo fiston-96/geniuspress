@@ -6,5 +6,6 @@
     <label>{{ __('Numéro avec l’indicatif du pays') }}<input name="refund_phone" type="tel" required placeholder="+…" class="{{ $cls }}"></label>
     <label>{{ __('Nom du client') }}<input name="refund_holder" required maxlength="120" value="{{ $p->buyer_name }}" class="{{ $cls }}"></label>
     <label>{{ __('Motif') }}<input name="reason" required maxlength="255" class="{{ $cls }}"></label>
+    @if (! empty($password))<label>{{ __('Votre mot de passe') }}<input name="current_password" type="password" required autocomplete="current-password" class="{{ $cls }}"></label>@endif
     <div class="flex items-end"><button class="rounded-lg border border-slate-300 px-4 py-1.5 font-medium hover:bg-slate-50">{{ __('Rembourser') }}</button></div>
 </form>

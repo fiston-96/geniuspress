@@ -19,11 +19,13 @@ class TokenCpanelApi implements CpanelApi
 
     public function uapi(string $module, string $function, array $params = []): mixed
     {
-        PublicAddress::resolve($this->host);
+        $ip = PublicAddress::resolve($this->host);
         $url = 'https://'.$this->host.':'.self::PORT.'/execute/'.rawurlencode($module).'/'.rawurlencode($function);
 
         try {
+            // Appel fixé sur l'adresse vérifiée : un DNS qui change entre-temps ne mène pas au réseau interne.
             $response = Http::withHeaders(['Authorization' => 'cpanel '.$this->user.':'.$this->token])
+                ->withOptions(['curl' => [CURLOPT_RESOLVE => [$this->host.':'.self::PORT.':'.$ip]], 'allow_redirects' => false])
                 ->acceptJson()->asForm()->timeout(60)->post($url, $params);
         } catch (ConnectionException) {
             throw new DeployException(__('Votre cPanel ne répond pas à l’adresse :host (port 2083). Vérifiez l’adresse de connexion à cPanel, puis réessayez.', ['host' => $this->host]));

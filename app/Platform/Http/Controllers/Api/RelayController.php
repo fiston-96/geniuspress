@@ -14,7 +14,9 @@ use App\Platform\Models\AiUsage;
 use App\Platform\Models\Customer;
 use App\Platform\Models\License;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -83,6 +85,24 @@ class RelayController extends Controller
             }
         }
 
+        // Demandes simultanées : chacune réserve son coût maximal ; le solde moins les réservations en cours
+        // doit rester positif (sinon dix appels lancés ensemble dépasseraient largement le solde).
+        $estimate = $this->pricing->billed($rate, intdiv(strlen($request->getContent()), 3), (int) ($data['max_tokens'] ?? 16000));
+        $reservation = $this->reserve($customer, $balance, $estimate);
+        if ($reservation === null) {
+            AiUsage::create($log + ['status' => 'blocked', 'error' => 'credits_reserved']);
+
+            return AuthenticateLicense::error('credits_exhausted', __('Vos crédits IA sont déjà pris par les demandes en cours. Attendez leur fin, ou rechargez vos crédits.'), 402, ['balance' => $balance]);
+        }
+        try {
+            return $this->call($llm, $customer, $rate, $data, $content, $log);
+        } finally {
+            $this->release($customer, $reservation);
+        }
+    }
+
+    private function call(LlmGateway $llm, Customer $customer, AiRate $rate, array $data, array $content, array $log)
+    {
         // Une requête HTTP = une demande : le modèle choisi par le client s'applique à cet appel.
         config(['geniuspress.ai.model' => $rate->model]);
         $started = microtime(true);
@@ -110,6 +130,34 @@ class RelayController extends Controller
             'usage' => $response['usage'],
             'model' => $billing['model'],
         ] + $billing['amounts']);
+    }
+
+    /** Réserve $estimate µ$ sur le solde ; null si les demandes en cours le prennent déjà en entier. */
+    private function reserve(Customer $customer, int $balance, int $estimate): ?string
+    {
+        return Cache::lock('relay-reserve-'.$customer->id, 10)->block(5, function () use ($customer, $balance, $estimate) {
+            $key = 'relay-reserved-'.$customer->id;
+            // Réservations oubliées (processus arrêté) : expirent après 10 minutes.
+            $held = array_filter((array) Cache::get($key, []), fn ($r) => ($r[1] ?? 0) > time());
+            if ($balance - array_sum(array_column($held, 0)) <= 0) {
+                return null;
+            }
+            $token = Str::random(16);
+            $held[$token] = [max(1, $estimate), time() + 600];
+            Cache::put($key, $held, 900);
+
+            return $token;
+        });
+    }
+
+    private function release(Customer $customer, string $token): void
+    {
+        rescue(fn () => Cache::lock('relay-reserve-'.$customer->id, 10)->block(5, function () use ($customer, $token) {
+            $key = 'relay-reserved-'.$customer->id;
+            $held = (array) Cache::get($key, []);
+            unset($held[$token]);
+            $held ? Cache::put($key, $held, 900) : Cache::forget($key);
+        }));
     }
 
     /** Débite le client selon le modèle qui a répondu (s'il a un tarif), sinon le modèle demandé. */

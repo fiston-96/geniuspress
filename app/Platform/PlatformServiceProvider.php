@@ -55,10 +55,10 @@ class PlatformServiceProvider extends ServiceProvider
             // Réglages de l'hébergement choisis dans la console (nombre de sites, délai de grâce…).
             rescue(fn () => PlatformSettings::apply(), report: false);
         }
-        // Nouvelle connexion d'un client dans le même navigateur : l'empreinte du précédent (auth.session) ne compte plus.
+        // Nouvelle connexion dans le même navigateur : l'empreinte du compte précédent (auth.session) ne compte plus.
         Event::listen(\Illuminate\Auth\Events\Login::class, function ($event) {
-            if ($event->guard === 'customer' && request()->hasSession()) {
-                request()->session()->forget('password_hash_customer');
+            if (request()->hasSession()) {
+                request()->session()->forget('password_hash_'.$event->guard);
             }
         });
         RateLimiter::for('platform-relay', fn (Request $request) => [
@@ -76,8 +76,14 @@ class PlatformServiceProvider extends ServiceProvider
         // Code de paiement Mobile Money : 10 essais par 10 minutes et par commande.
         RateLimiter::for('platform-otp', fn (Request $request) => Limit::perMinutes(10, 10)
             ->by('platform-otp|'.$request->user('customer')?->getAuthIdentifier().'|'.(string) $request->route()?->originalParameter('order')));
-        RateLimiter::for('platform-auth', fn (Request $request) => Limit::perMinute(5)
-            ->by('platform-auth|'.strtolower((string) $request->input('email')).'|'.$request->ip()));
+        // Connexion et inscription : par adresse (essais de mots de passe depuis plusieurs machines) et par
+        // machine (inscriptions en masse, ou une adresse différente à chaque essai).
+        RateLimiter::for('platform-auth', fn (Request $request) => [
+            Limit::perMinute(5)->by('platform-auth|'.strtolower((string) $request->input('email')).'|'.$request->ip()),
+            Limit::perHour(20)->by('platform-auth-email|'.strtolower((string) $request->input('email'))),
+            Limit::perMinute(10)->by('platform-auth-ip|'.$request->ip()),
+            Limit::perDay(100)->by('platform-auth-ip-day|'.$request->ip()),
+        ]);
 
         // Site d'essai prêt : l'abonnement d'essai est ouvert côté plateforme (essai marqué
         // utilisé, crédits IA d'essai offerts, site rattaché à l'abonnement).
