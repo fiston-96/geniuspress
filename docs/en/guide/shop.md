@@ -49,15 +49,15 @@ With the **Offline till** option, the till keeps selling when the Internet goes 
 
 ## Invoices, quotes and credit notes
 
-**Shop → Sales** gathers receipts, invoices, quotes and credit notes, printed on A4 or on an 80 mm receipt. A validated document can no longer be changed: you cancel it, in full or in part, with a **credit note**, which can put the items back in stock. If the customer had already paid, the **overpayment** shows on the sale with a **Refund** button, usable at any time (cash taken from the open till).
+**Shop → Sales** gathers receipts, invoices, quotes and credit notes, printed on A4 or on an 80 mm receipt, or **sent by e-mail** to the customer (a link valid for 60 days, to print or save as PDF). A validated document can no longer be changed: you cancel it, in full or in part, with a **credit note**, which can put the items back in stock. If the customer had already paid, the **overpayment** shows on the sale with a **Refund** button, usable at any time (cash taken from the open till).
 
 ## Customers and credit
 
-A customer's page shows their purchases, payments and balance. Set a **credit limit** (manager or accountant only), collect a debt, send a reminder by e-mail, print a statement or their loyalty card. Money received with no debt against it (a payment that arrived after a cancellation, a double payment) shows as an advance: **Refund the advance** gives it back to the customer.
+A customer's page shows their purchases, payments and balance. Set a **credit limit** (manager or accountant only), collect a debt, send a reminder by e-mail, print a statement or their loyalty card. Money received with no debt against it (a payment that arrived after a cancellation, a double payment) shows as an advance: **Refund the advance** gives it back to the customer. A credit note's credit first pays the customer's other debts. With the **dual currency** option, a debt can also be paid in the second currency (for example a dollar debt paid in francs), converted at the daily rate.
 
 ## Stock and purchases
 
-- **Purchases**: an order to the supplier, then a full or partial receipt that enters stock.
+- **Purchases**: an order to the supplier, then a full or partial receipt that enters stock. If the supplier will not deliver the rest, **Close without the rest** removes its value from what you owe them.
 - **Transfers** between stores, with confirmed receipt.
 - **Stock counts**: count, and the differences are worked out. The shop can stay open: what is sold or received after a product was counted is added to the counted figure. A stock keeper only sees the counts of their own store.
 - **Supplier returns** and **losses**.
@@ -66,4 +66,4 @@ Every movement is written to a journal that cannot be erased.
 
 ## Finance and reports
 
-Each account (cash, bank, Mobile Money) has its journal. Record your expenses with their attachment and your transfers between accounts. Reports give profit, sales, margin, stock value, receivables, payables, cash flow and taxes, to print or download as CSV.
+Each account (cash, bank, Mobile Money) has its journal. Record your expenses with their attachment and your transfers between accounts. Reports give profit, sales, margin, stock value, receivables, payables, cash flow and taxes, to print or download as CSV. The **Journal** lists sensitive actions (credit notes, cancellations, forced discounts, refunds, closed tills, documents sent), filtered by action, person and period.

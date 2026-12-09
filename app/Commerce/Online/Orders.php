@@ -494,7 +494,7 @@ final class Orders
         }
     }
 
-    private static function notifyStatus(Order $order, string $kind): void
+    public static function notifyStatus(Order $order, string $kind): void
     {
         if (! $order->email) {
             return;

@@ -51,7 +51,17 @@ class OrderController extends Controller
         $data = $request->validate(['serials' => ['nullable', 'array'], 'serials.*' => ['nullable', 'string', 'max:20000']]);
         $serials = array_map(fn ($v) => preg_split('/[\r\n,;]+/', (string) $v), $data['serials'] ?? []);
 
-        return $this->run(fn () => Orders::confirm($order, $request->user(), $serials), $order, __('Commande confirmée : facture émise et stock sorti.'));
+        $wasNew = $order->status === Order::NEW;
+
+        return $this->run(function () use ($order, $request, $serials, $wasNew) {
+            $order = Orders::confirm($order, $request->user(), $serials);
+            // Le client est prévenu que sa commande est confirmée (les étapes suivantes l'étaient déjà).
+            if ($wasNew && $order->status === Order::CONFIRMED) {
+                Orders::notifyStatus($order, Order::CONFIRMED);
+            }
+
+            return $order;
+        }, $order, __('Commande confirmée : facture émise et stock sorti.'));
     }
 
     public function pay(Request $request, Order $order)

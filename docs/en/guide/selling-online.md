@@ -41,7 +41,7 @@ The customer enters the code in their cart. Past orders keep their discount if y
 
 ## Handling orders
 
-A new order appears under **Online orders** and in the bell. Confirming it creates the invoice and takes the items out of stock; cancelling it afterwards creates a credit note and puts them back. At each step, the customer receives an e-mail and can follow the order through a personal link.
+A new order appears under **Online orders** and in the bell. Confirming it creates the invoice, takes the items out of stock and tells the customer; cancelling it afterwards creates a credit note and puts them back. At each step, the customer receives an e-mail and can follow the order through a personal link.
 
 No online payment is lost:
 - an order to be paid online that is still unpaid after the **payment deadline** (48 hours by default, under **Online sales**) is cancelled and its stock released;

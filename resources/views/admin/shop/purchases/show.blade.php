@@ -16,6 +16,9 @@
             @if ($purchase->status === \App\Commerce\Models\Purchase::DRAFT)
                 <form method="POST" action="{{ route('admin.shop.purchases.order', $purchase) }}">@csrf<button class="rounded-lg bg-night px-4 py-2 text-sm font-semibold text-white hover:bg-night/90">{{ __('Marquer comme commandé') }}</button></form>
             @endif
+            @if ($purchase->canClose())
+                <form method="POST" action="{{ route('admin.shop.purchases.close', $purchase) }}" onsubmit="return confirm(@js(__('Le fournisseur ne livrera pas le reste ? L’achat est clôturé et la valeur non livrée retirée de ce que vous lui devez.')))">@csrf<button class="rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-night hover:bg-paper">{{ __('Clôturer sans le reste') }}</button></form>
+            @endif
             @if ($purchase->isEditable())
                 <form method="POST" action="{{ route('admin.shop.purchases.cancel', $purchase) }}" onsubmit="return confirm(@js(__('Annuler cet achat ?')))">@csrf<button class="rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50">{{ __('Annuler l’achat') }}</button></form>
             @endif
@@ -142,6 +145,7 @@
             <h2 class="text-sm font-semibold text-night">{{ __('Paiements au fournisseur') }}</h2>
             <dl class="mt-3 space-y-1.5">
                 <div class="flex justify-between"><dt class="text-slate-500">{{ __('Total') }}</dt><dd class="tabular-nums">{{ \App\Commerce\Money::format($purchase->total) }}</dd></div>
+                @if ((float) $purchase->unreceived_total > 0)<div class="flex justify-between"><dt class="text-slate-500">{{ __('Non livré (clôturé le :date)', ['date' => $purchase->closed_at?->format('d/m/Y')]) }}</dt><dd class="tabular-nums">− {{ \App\Commerce\Money::format($purchase->unreceived_total) }}</dd></div>@endif
                 @if ((float) $purchase->returned_total > 0)<div class="flex justify-between"><dt class="text-slate-500">{{ __('Retours') }}</dt><dd class="tabular-nums">− {{ \App\Commerce\Money::format($purchase->returned_total) }}</dd></div>@endif
                 <div class="flex justify-between"><dt class="text-slate-500">{{ __('Payé') }}</dt><dd class="tabular-nums">{{ \App\Commerce\Money::format($purchase->paid_total) }}</dd></div>
                 @if ($due < 0)

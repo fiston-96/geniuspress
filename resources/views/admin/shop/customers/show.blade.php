@@ -89,6 +89,7 @@
                 <label class="block text-sm font-medium text-night">{{ __('Montant') }}
                     <input type="number" name="amount" value="{{ old('amount', $balance > 0 ? $balance : '') }}" min="0.01" step="0.01" required class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
                 </label>
+                @include('admin.shop.partials.currency-select', ['class' => 'block w-full rounded-lg border border-line px-3 py-2 text-sm'])
                 <label class="block text-sm font-medium text-night">{{ __('Mode de règlement') }}
                     <select name="method" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
                         @foreach ($methods as $key => $label)<option value="{{ $key }}" @selected(old('method') === $key)>{{ $label }}</option>@endforeach

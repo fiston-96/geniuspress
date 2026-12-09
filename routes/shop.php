@@ -86,6 +86,7 @@ Route::prefix('boutique')->name('shop.')->group(function () {
         Route::get('/ventes/nouvelle', [Shop\SaleController::class, 'create'])->name('sales.create');
         Route::post('/ventes', [Shop\SaleController::class, 'store'])->name('sales.store');
         Route::get('/ventes/{sale}', [Shop\SaleController::class, 'show'])->name('sales.show');
+        Route::post('/ventes/{sale}/envoyer', [Shop\SaleController::class, 'send'])->middleware('throttle:20,1')->name('sales.send');
         Route::get('/ventes/{sale}/modifier', [Shop\SaleController::class, 'edit'])->name('sales.edit');
         Route::put('/ventes/{sale}', [Shop\SaleController::class, 'update'])->name('sales.update');
         Route::post('/ventes/{sale}/valider', [Shop\SaleController::class, 'validateSale'])->name('sales.validate');
@@ -126,6 +127,7 @@ Route::prefix('boutique')->name('shop.')->group(function () {
     Route::middleware('can:shop.reports')->group(function () {
         Route::get('/rapports', [Shop\ReportController::class, 'index'])->name('reports.index');
         Route::get('/rapports/{report}', [Shop\ReportController::class, 'show'])->name('reports.show');
+        Route::get('/journal', [Shop\LogController::class, 'index'])->name('logs.index');
     });
 
     Route::middleware('can:shop.catalog')->group(function () {
@@ -187,6 +189,7 @@ Route::prefix('boutique')->name('shop.')->group(function () {
         Route::post('/achats/{purchase}/commander', [Shop\PurchaseController::class, 'order'])->name('purchases.order');
         Route::post('/achats/{purchase}/recevoir', [Shop\PurchaseController::class, 'receive'])->name('purchases.receive');
         Route::post('/achats/{purchase}/annuler', [Shop\PurchaseController::class, 'cancel'])->name('purchases.cancel');
+        Route::post('/achats/{purchase}/cloturer', [Shop\PurchaseController::class, 'close'])->name('purchases.close');
         Route::post('/achats/{purchase}/reglement', [Shop\PurchaseController::class, 'pay'])->name('purchases.pay');
         Route::post('/achats/{purchase}/retour', [Shop\PurchaseController::class, 'returnGoods'])->name('purchases.return');
         Route::post('/achats/{purchase}/remboursement', [Shop\PurchaseController::class, 'refund'])->name('purchases.refund');

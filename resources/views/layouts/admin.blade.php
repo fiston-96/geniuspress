@@ -44,6 +44,7 @@
             $user->can('shop.suppliers') ? ['admin.shop.suppliers.index', __('Fournisseurs'), 'warehouse', 'admin.shop.suppliers.*'] : null,
             $user->can('shop.finance') ? ['admin.shop.accounts.index', __('Finances'), 'wallet', 'admin.shop.accounts.*|admin.shop.expenses.*'] : null,
             $user->can('shop.reports') ? ['admin.shop.reports.index', __('Rapports'), 'chart-column', 'admin.shop.reports.*'] : null,
+            $user->can('shop.reports') ? ['admin.shop.logs.index', __('Journal'), 'history', 'admin.shop.logs.*'] : null,
             $user->can('shop.manage') ? ['admin.shop.settings', __('Réglages de la boutique'), 'settings-2', 'admin.shop.settings*'] : null,
         ]))];
     }

@@ -19,6 +19,18 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
             <a href="{{ route('admin.shop.sales.print', $sale) }}" target="_blank" class="{{ $btn }}" title="{{ __('Imprimer (A4)') }}" aria-label="{{ __('Imprimer (A4)') }}"><x-icon name="printer" class="h-4 w-4" /></a>
+            @if ($sale->number && in_array($sale->status, ['validated', 'converted'], true))
+                {{-- Envoi au client par e-mail : lien signé vers le document. --}}
+                <details class="relative">
+                    <summary class="{{ $btn }} cursor-pointer list-none" title="{{ __('Envoyer par e-mail') }}" aria-label="{{ __('Envoyer par e-mail') }}"><x-icon name="mail" class="h-4 w-4" /></summary>
+                    <form method="POST" action="{{ route('admin.shop.sales.send', $sale) }}" class="absolute right-0 z-20 mt-2 w-72 space-y-2 rounded-xl border border-line bg-white p-3 shadow-lg">
+                        @csrf
+                        <input type="email" name="email" value="{{ old('email', $sale->customer?->email) }}" required maxlength="190" placeholder="{{ __('Adresse e-mail du client') }}" aria-label="{{ __('Adresse e-mail du client') }}" class="block w-full rounded-lg border border-line px-3 py-2 text-sm">
+                        <textarea name="message" rows="2" maxlength="1000" placeholder="{{ __('Message (facultatif)') }}" aria-label="{{ __('Message (facultatif)') }}" class="block w-full rounded-lg border border-line px-3 py-2 text-sm"></textarea>
+                        <button class="flex w-full items-center justify-center gap-2 rounded-lg bg-night px-3 py-2 text-sm font-semibold text-white hover:bg-night/90"><x-icon name="send" class="h-4 w-4" />{{ __('Envoyer') }}</button>
+                    </form>
+                </details>
+            @endif
             @if ($sale->type === 'ticket' && ! $sale->isDraft())
                 <a href="{{ route('admin.shop.sales.print', [$sale, 'format' => 'ticket']) }}" target="_blank" class="{{ $btn }}" title="{{ __('Ticket de caisse (80 mm)') }}" aria-label="{{ __('Ticket de caisse (80 mm)') }}"><x-icon name="receipt" class="h-4 w-4" /></a>
             @endif
@@ -122,7 +134,8 @@
                             @csrf
                             <h2 class="flex items-center gap-2 font-semibold text-night"><x-icon name="hand-coins" class="h-4 w-4" />{{ __('Encaisser') }}</h2>
                             <div class="grid grid-cols-2 gap-2">
-                                <input type="number" name="amount" value="{{ old('amount', $sale->due()) }}" min="0.01" max="{{ $sale->due() }}" step="0.01" required aria-label="{{ __('Montant') }}" class="min-w-0 rounded-lg border border-line px-3 py-2 text-sm">
+                                <input type="number" name="amount" value="{{ old('amount', $sale->due()) }}" min="0.01" @unless (\App\Commerce\Commerce::secondCurrency()) max="{{ $sale->due() }}" @endunless step="0.01" required aria-label="{{ __('Montant') }}" class="min-w-0 rounded-lg border border-line px-3 py-2 text-sm">
+                                @include('admin.shop.partials.currency-select', ['class' => 'col-span-2 min-w-0 rounded-lg border border-line px-3 py-2 text-sm'])
                                 <select name="method" aria-label="{{ __('Mode de règlement') }}" class="min-w-0 rounded-lg border border-line px-3 py-2 text-sm">
                                     @foreach ($methods as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
                                 </select>

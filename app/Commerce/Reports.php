@@ -329,7 +329,7 @@ final class Reports
     private function unpaidPurchases(): Collection
     {
         return Purchase::query()->with(['supplier', 'location'])->whereIn('status', [Purchase::PARTIAL, Purchase::RECEIVED])
-            ->whereRaw('total - returned_total - paid_total > 0.004')->when($this->location, fn ($q, $id) => $q->where('location_id', $id))->get();
+            ->whereRaw('total - returned_total - unreceived_total - paid_total > 0.004')->when($this->location, fn ($q, $id) => $q->where('location_id', $id))->get();
     }
 
     private static function purchaseDue(Purchase $purchase): ?CarbonInterface
@@ -360,7 +360,7 @@ final class Reports
             return [
                 'label' => $p->number, 'supplier' => $p->supplier?->name, 'reference' => $p->supplier_reference, 'date' => $date?->format('d/m/Y'),
                 'late' => max(0, $date ? (int) $date->copy()->startOfDay()->diffInDays(today(), false) : 0),
-                'total' => round((float) $p->total - (float) $p->returned_total, 2), 'paid' => (float) $p->paid_total, 'due' => $p->due(), 'url' => route('admin.shop.purchases.show', $p),
+                'total' => $p->netTotal(), 'paid' => (float) $p->paid_total, 'due' => $p->due(), 'url' => route('admin.shop.purchases.show', $p),
             ];
         })->values();
 

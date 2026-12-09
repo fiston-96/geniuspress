@@ -45,16 +45,45 @@ final class Payments
         });
     }
 
+    /**
+     * Règlement reçu dans une devise (option « double devise ») : rend [montant dans la devise de la
+     * boutique, détails pour forSale/fromCustomer, session de caisse]. Seconde devise : convertie au taux
+     * du jour ; en espèces, elle entre dans le tiroir de cette devise si la session en a un, sinon dans
+     * le compte d'espèces de cette devise (pas dans le tiroir de la devise principale).
+     */
+    public static function inCurrency(float $amount, ?string $currency, string $method, ?RegisterSession $session): array
+    {
+        if (! $currency || $currency === Commerce::currency()) {
+            return [Money::round($amount), [], $session];
+        }
+        $second = Commerce::secondCurrency();
+        if ($currency !== $second) {
+            throw new SaleException(__('Cette devise n’est pas acceptée (option « double devise » et taux du jour à régler).'));
+        }
+        $rate = Commerce::exchangeRate();
+        $foreign = Money::round($amount, $second);
+        $extra = ['currency' => $second, 'foreign_amount' => $foreign, 'rate' => $rate];
+        if ($method === Payment::CASH) {
+            if ($session && $session->foreign_currency === $second) {
+                $extra += ['cash_main' => 0.0, 'cash_foreign' => $foreign];
+            } else {
+                $session = null;
+            }
+        }
+
+        return [Money::round($foreign / $rate), $extra, $session];
+    }
+
     /** Règlement d'un client sans document précis : imputé sur ses dettes, de la plus ancienne à la plus récente. */
-    public static function fromCustomer(Customer $customer, float $amount, string $method, ?User $user, ?RegisterSession $session = null, ?string $reference = null, ?string $note = null, ?Account $account = null): Payment
+    public static function fromCustomer(Customer $customer, float $amount, string $method, ?User $user, ?RegisterSession $session = null, ?string $reference = null, ?string $note = null, ?Account $account = null, array $extra = []): Payment
     {
         self::check($amount, $method);
 
-        return DB::transaction(function () use ($customer, $amount, $method, $user, $session, $reference, $note, $account) {
+        return DB::transaction(function () use ($customer, $amount, $method, $user, $session, $reference, $note, $account, $extra) {
             $payment = Payment::create([
                 'direction' => Payment::IN, 'method' => $method, 'amount' => Money::round($amount), 'customer_id' => $customer->id,
                 'register_session_id' => $session?->id, 'user_id' => $user?->id, 'reference' => $reference, 'note' => $note, 'paid_at' => now(),
-            ]);
+            ] + array_intersect_key($extra, array_flip(['currency', 'foreign_amount', 'rate', 'cash_main', 'cash_foreign'])));
             Accounts::post($payment, self::chosen($account, $session));
             self::allocate($customer);
 
@@ -71,9 +100,6 @@ final class Payments
         DB::transaction(function () use ($customer) {
             $free = Payment::query()->where('customer_id', $customer->id)->whereNull('sale_id')->where('direction', Payment::IN)
                 ->whereNull('cancelled_at')->orderBy('id')->lockForUpdate()->get();
-            if ($free->isEmpty()) {
-                return;
-            }
             // Avances déjà remboursées (refundAdvance) : les plus anciennes, elles ne s'imputent plus sur rien.
             $refunded = Money::round((float) Payment::query()->where('customer_id', $customer->id)->whereNull('sale_id')
                 ->where('direction', Payment::OUT)->whereNull('cancelled_at')->sum('amount'));
@@ -94,9 +120,44 @@ final class Payments
 
                 return $rest;
             })->filter()->values();
-            $sales = Sale::query()->where('customer_id', $customer->id)->where('status', Sale::VALIDATED)
-                ->whereIn('type', [Sale::TICKET, Sale::INVOICE])->orderBy('issued_at')->orderBy('id')->lockForUpdate()->get()
-                ->filter(fn (Sale $s) => $s->due() > 0)->values();
+            $validated = Sale::query()->where('customer_id', $customer->id)->where('status', Sale::VALIDATED)
+                ->whereIn('type', [Sale::TICKET, Sale::INVOICE])->orderBy('issued_at')->orderBy('id')->lockForUpdate()->get();
+            $sales = $validated->filter(fn (Sale $s) => $s->due() > 0)->values();
+            // Avoir sur une vente déjà payée : le trop-perçu resté sur cette vente paie les dettes suivantes
+            // (le solde du client le compte déjà). Seulement ce qu'il faut ; le reste reste remboursable.
+            $needed = Money::round($sales->sum(fn (Sale $s) => $s->due()) - $free->sum(fn (Payment $p) => (float) $p->amount));
+            foreach ($validated as $source) {
+                if ($needed <= 0.004) {
+                    break;
+                }
+                $part = Money::round(min(Sales::refundable($source), $needed));
+                if ($part <= 0.004) {
+                    continue;
+                }
+                $needed = Money::round($needed - $part);
+                $source->paid_total = Money::round((float) $source->paid_total - $part);
+                $source->save();
+                foreach (Payment::query()->where('sale_id', $source->id)->where('direction', Payment::IN)->whereNull('cancelled_at')->orderByDesc('id')->lockForUpdate()->get() as $payment) {
+                    $take = Money::round(min($part, (float) $payment->amount));
+                    if ($take >= (float) $payment->amount - 0.004) {
+                        $payment->update(['sale_id' => null]);
+                        $free->push($payment);
+                    } else {
+                        $payment->update(['amount' => Money::round((float) $payment->amount - $take)]);
+                        $moved = $payment->replicate()->fill(['amount' => $take, 'sale_id' => null]);
+                        $moved->save();
+                        $free->push($moved);
+                    }
+                    $part = Money::round($part - $take);
+                    if ($part <= 0.004) {
+                        break;
+                    }
+                }
+                ShopLog::record('sale.credit_applied', $source, ['customer' => $customer->name]);
+            }
+            if ($free->isEmpty() || $sales->isEmpty()) {
+                return;
+            }
             foreach ($free as $payment) {
                 foreach ($sales as $sale) {
                     $left = (float) $payment->amount;

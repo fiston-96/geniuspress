@@ -6,6 +6,7 @@ use App\Commerce\Models\Location;
 use App\Commerce\Models\Lot;
 use App\Commerce\Models\Product;
 use App\Commerce\Models\Purchase;
+use App\Commerce\Models\ShopLog;
 use App\Commerce\Models\Stock as StockRow;
 use App\Commerce\Models\StockCount;
 use App\Commerce\Models\StockMovement;
@@ -121,6 +122,31 @@ final class Stock
             }
             $complete = $purchase->lines()->get()->every(fn ($l) => $l->remaining() <= 0);
             $purchase->update(['status' => $complete ? Purchase::RECEIVED : Purchase::PARTIAL, 'received_at' => now()]);
+        });
+    }
+
+    /**
+     * Clôture un achat livré en partie : le reste ne viendra pas. Sa valeur (hors taxe + taxe, comme
+     * un retour) est retirée de la dette envers le fournisseur ; le stock ne bouge pas. Rend ce montant.
+     */
+    public static function closePurchase(Purchase $purchase): float
+    {
+        return DB::transaction(function () use ($purchase) {
+            $purchase = Purchase::query()->lockForUpdate()->findOrFail($purchase->id);
+            if (! $purchase->canClose()) {
+                throw new StockException(__('Seul un achat livré en partie peut être clôturé.'));
+            }
+            $subtotal = $tax = 0.0;
+            foreach ($purchase->lines()->get() as $line) {
+                $total = Money::round($line->remaining() * (float) $line->unit_cost);
+                $subtotal += $total;
+                $tax += $total * (float) $line->tax_rate / 100;
+            }
+            $value = Money::round(Money::round($subtotal) + Money::round($tax));
+            $purchase->update(['status' => Purchase::RECEIVED, 'closed_at' => now(), 'unreceived_total' => $value]);
+            ShopLog::record('purchase.closed', $purchase, ['unreceived' => $value]);
+
+            return $value;
         });
     }
 

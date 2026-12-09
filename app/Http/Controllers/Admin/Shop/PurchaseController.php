@@ -137,6 +137,20 @@ class PurchaseController extends Controller
         return back()->with('status', __('Achat annulé.'));
     }
 
+    /** Achat livré en partie, le fournisseur ne livrera plus le reste : clôturé, dette réduite d'autant. */
+    public function close(Request $request, Purchase $purchase)
+    {
+        $forced = Commerce::locationOf($request->user());
+        abort_if($forced && $forced !== $purchase->location_id, 403);
+        try {
+            $value = Stock::closePurchase($purchase);
+        } catch (StockException $e) {
+            return back()->withErrors(['receive' => $e->getMessage()]);
+        }
+
+        return back()->with('status', __('Achat clôturé : :amount non livrés retirés de la dette du fournisseur.', ['amount' => Money::format($value)]));
+    }
+
     /** Paiement du fournisseur (acompte compris) : le reste dû de l'achat diminue. */
     public function pay(Request $request, Purchase $purchase)
     {

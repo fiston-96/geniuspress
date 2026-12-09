@@ -41,6 +41,9 @@ class ShopLog extends Model
             'sale.offline_total' => __('Vendu hors ligne : total recalculé'),
             'order.confirmed' => __('Commande en ligne confirmée'), 'order.paid' => __('Commande en ligne payée'),
             'order.status' => __('Commande en ligne : statut changé'), 'order.cancelled' => __('Commande en ligne annulée'),
+            'order.expired' => __('Commande en ligne impayée annulée'), 'order.extra_payment' => __('Paiement à rembourser reçu'),
+            'customer.refund' => __('Avance remboursée au client'), 'sale.credit_applied' => __('Avoir imputé sur d’autres dettes'),
+            'sale.sent' => __('Document envoyé par e-mail'), 'purchase.returned' => __('Retour au fournisseur'), 'purchase.closed' => __('Achat clôturé sans le reste'),
         ];
     }
 

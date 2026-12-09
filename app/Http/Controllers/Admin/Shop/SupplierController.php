@@ -18,7 +18,7 @@ class SupplierController extends Controller
             'suppliers' => Supplier::query()
                 ->when($term !== '', fn ($q) => $q->where(fn ($w) => $w->where('name', 'like', "%{$term}%")->orWhere('phone', 'like', "%{$term}%")->orWhere('contact_name', 'like', "%{$term}%")))
                 ->withCount('purchases')
-                ->addSelect(['due' => Purchase::query()->selectRaw('COALESCE(SUM(total - returned_total - paid_total), 0)')->whereColumn('supplier_id', 'shop_suppliers.id')
+                ->addSelect(['due' => Purchase::query()->selectRaw('COALESCE(SUM(total - returned_total - unreceived_total - paid_total), 0)')->whereColumn('supplier_id', 'shop_suppliers.id')
                     ->whereIn('status', [Purchase::PARTIAL, Purchase::RECEIVED])])
                 ->orderByDesc('is_active')->orderBy('name')->paginate(30)->withQueryString(),
         ]);

@@ -41,7 +41,7 @@ Le client saisit le code dans son panier. Les commandes passées gardent leur re
 
 ## Traiter les commandes
 
-Une nouvelle commande apparaît dans **Commandes en ligne** et dans la cloche. La confirmer crée la facture et sort les articles du stock ; l'annuler ensuite crée un avoir et les remet en stock. À chaque étape, le client reçoit un e-mail et peut suivre sa commande par un lien personnel.
+Une nouvelle commande apparaît dans **Commandes en ligne** et dans la cloche. La confirmer crée la facture, sort les articles du stock et prévient le client ; l'annuler ensuite crée un avoir et les remet en stock. À chaque étape, le client reçoit un e-mail et peut suivre sa commande par un lien personnel.
 
 Aucun paiement en ligne n'est perdu :
 - une commande à payer en ligne, toujours impayée après le **délai de paiement** (48 heures par défaut, dans **Vente en ligne**), est annulée et son stock libéré ;

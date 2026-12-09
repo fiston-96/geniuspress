@@ -128,16 +128,40 @@ class SaleController extends Controller
             'method' => ['required', Rule::in(Payment::METHODS)],
             'reference' => ['nullable', 'string', 'max:80'],
             'paid_at' => ['nullable', 'date', 'before_or_equal:today'],
+            'currency' => ['nullable', 'string', 'size:3'],
         ] + \App\Commerce\Models\Account::choiceRules($request->user()));
         $session = $data['method'] === Payment::CASH ? Registers::current($request->user()) : null;
         try {
-            Payments::forSale($sale, (float) $data['amount'], $data['method'], $request->user(), $session, $data['reference'] ?? null, null,
-                isset($data['paid_at']) && ! now()->isSameDay($data['paid_at']) ? $data['paid_at'] : null, [], \App\Commerce\Models\Account::find($data['account_id'] ?? null));
+            [$amount, $extra, $session] = Payments::inCurrency((float) $data['amount'], $data['currency'] ?? null, $data['method'], $session);
+            Payments::forSale($sale, $amount, $data['method'], $request->user(), $session, $data['reference'] ?? null, null,
+                isset($data['paid_at']) && ! now()->isSameDay($data['paid_at']) ? $data['paid_at'] : null, $extra, \App\Commerce\Models\Account::find($data['account_id'] ?? null));
         } catch (SaleException $e) {
             return back()->withErrors(['amount' => $e->getMessage()]);
         }
 
         return back()->with('status', __('Règlement enregistré.'));
+    }
+
+    /** Envoie le document au client par e-mail (lien signé, 60 jours) ; l'adresse peut être corrigée. */
+    public function send(Request $request, Sale $sale)
+    {
+        $this->authorizeSale($request->user(), $sale);
+        abort_unless($sale->number && in_array($sale->status, [Sale::VALIDATED, Sale::CONVERTED], true), 422);
+        $data = $request->validate(['email' => ['required', 'email', 'max:190'], 'message' => ['nullable', 'string', 'max:1000']]);
+        $url = \Illuminate\Support\Facades\URL::temporarySignedRoute('shop.document', now()->addDays(60), ['sale' => $sale->id]);
+        try {
+            \Illuminate\Support\Facades\Notification::route('mail', $data['email'])->notify(new \App\Notifications\ShopDocument($sale->load('customer'), $url, trim((string) ($data['message'] ?? '')) ?: null));
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Boutique : document non envoyé', ['sale' => $sale->number, 'error' => $e->getMessage()]);
+
+            return back()->withErrors(['email' => __('Le document n’a pas pu être envoyé. Vérifiez les réglages d’envoi des e-mails.')]);
+        }
+        ShopLog::record('sale.sent', $sale, ['email' => $data['email']]);
+        if ($sale->customer && ! $sale->customer->email) {
+            $sale->customer->update(['email' => $data['email']]);
+        }
+
+        return back()->with('status', __(':number envoyé à :email.', ['number' => $sale->number, 'email' => $data['email']]));
     }
 
     public function convert(Request $request, Sale $sale)

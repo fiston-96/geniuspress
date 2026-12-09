@@ -273,6 +273,7 @@ Route::post('/boutique-en-ligne/panier', [\App\Http\Controllers\StorefrontContro
 Route::post('/boutique-en-ligne/listes', [\App\Http\Controllers\StorefrontController::class, 'lists'])->middleware('throttle:60,1')->name('shop.lists');
 Route::post('/boutique-en-ligne/code-promo', [\App\Http\Controllers\StorefrontController::class, 'coupon'])->middleware('throttle:10,1')->name('shop.coupon');
 Route::post('/boutique-en-ligne/commande', [\App\Http\Controllers\StorefrontController::class, 'checkout'])->middleware('throttle:forms')->name('shop.checkout');
+Route::get('/boutique-en-ligne/document/{sale}', [\App\Http\Controllers\ShopDocumentController::class, 'show'])->whereNumber('sale')->middleware(['signed', 'throttle:30,1'])->name('shop.document');
 Route::post('/boutique-en-ligne/commande/{token}/payer', [\App\Http\Controllers\StorefrontController::class, 'pay'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('shop.pay');
 Route::post('/boutique-en-ligne/commande/{token}/code', [\App\Http\Controllers\StorefrontController::class, 'authorizePayment'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('shop.authorize');
 Route::get('/boutique-en-ligne/commande/{token}/etat', [\App\Http\Controllers\StorefrontController::class, 'paymentState'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:30,1')->name('shop.payment-state');

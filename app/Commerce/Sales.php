@@ -460,6 +460,10 @@ final class Sales
                     Payments::refund($credit, $amount, $refund['method'] ?? 'cash', $user, $session, $refund['reference'] ?? null);
                 }
             }
+            // Ce qui n'est pas rendu paie d'abord les autres dettes du client.
+            if ($sale->customer) {
+                Payments::allocate($sale->customer);
+            }
 
             return $credit->refresh();
         });

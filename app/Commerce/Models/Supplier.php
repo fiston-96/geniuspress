@@ -24,6 +24,6 @@ class Supplier extends Model
 
     public function balance(): float
     {
-        return (float) $this->purchases()->whereIn('status', [Purchase::PARTIAL, Purchase::RECEIVED])->selectRaw('COALESCE(SUM(total - returned_total - paid_total), 0) as due')->value('due');
+        return (float) $this->purchases()->whereIn('status', [Purchase::PARTIAL, Purchase::RECEIVED])->selectRaw('COALESCE(SUM(total - returned_total - unreceived_total - paid_total), 0) as due')->value('due');
     }
 }
