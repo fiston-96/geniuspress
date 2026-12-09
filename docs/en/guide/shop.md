@@ -49,17 +49,17 @@ With the **Offline till** option, the till keeps selling when the Internet goes 
 
 ## Invoices, quotes and credit notes
 
-**Shop → Sales** gathers receipts, invoices, quotes and credit notes, printed on A4 or on an 80 mm receipt. A validated document can no longer be changed: you cancel it, in full or in part, with a **credit note**, which can put the items back in stock.
+**Shop → Sales** gathers receipts, invoices, quotes and credit notes, printed on A4 or on an 80 mm receipt. A validated document can no longer be changed: you cancel it, in full or in part, with a **credit note**, which can put the items back in stock. If the customer had already paid, the **overpayment** shows on the sale with a **Refund** button, usable at any time (cash taken from the open till).
 
 ## Customers and credit
 
-A customer's page shows their purchases, payments and balance. Set a **credit limit**, collect a debt, send a reminder by e-mail, print a statement or their loyalty card.
+A customer's page shows their purchases, payments and balance. Set a **credit limit** (manager or accountant only), collect a debt, send a reminder by e-mail, print a statement or their loyalty card. Money received with no debt against it (a payment that arrived after a cancellation, a double payment) shows as an advance: **Refund the advance** gives it back to the customer.
 
 ## Stock and purchases
 
 - **Purchases**: an order to the supplier, then a full or partial receipt that enters stock.
 - **Transfers** between stores, with confirmed receipt.
-- **Stock counts**: count, and the differences are worked out.
+- **Stock counts**: count, and the differences are worked out. The shop can stay open: what is sold or received after a product was counted is added to the counted figure. A stock keeper only sees the counts of their own store.
 - **Supplier returns** and **losses**.
 
 Every movement is written to a journal that cannot be erased.

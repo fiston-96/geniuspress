@@ -35,6 +35,8 @@ final class Storefront
             'delivery' => (bool) ($stored['delivery'] ?? true),
             'delivery_methods' => array_values((array) ($stored['delivery_methods'] ?? [])),
             'min_order' => max(0, (float) ($stored['min_order'] ?? 0)),
+            // Commande à payer en ligne, toujours impayée après ce délai : annulée, son stock est libéré.
+            'unpaid_hours' => max(1, min(720, (int) ($stored['unpaid_hours'] ?? 48))),
             'cod' => (bool) ($stored['cod'] ?? true),
             'manual' => (bool) ($stored['manual'] ?? false),
             'manual_instructions' => (string) ($stored['manual_instructions'] ?? ''),
@@ -170,6 +172,7 @@ final class Storefront
             'delivery' => (bool) ($input['delivery'] ?? false),
             'delivery_methods' => $methods,
             'min_order' => round(max(0, (float) ($input['min_order'] ?? 0)), 2),
+            'unpaid_hours' => max(1, min(720, (int) ($input['unpaid_hours'] ?? 48))),
             'cod' => (bool) ($input['cod'] ?? false),
             'manual' => (bool) ($input['manual'] ?? false),
             'manual_instructions' => trim(mb_substr((string) ($input['manual_instructions'] ?? ''), 0, 1000)),

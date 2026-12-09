@@ -133,6 +133,21 @@
                             <button class="w-full rounded-lg bg-brand-600 px-4 py-2.5 font-semibold text-white hover:bg-brand-700">{{ __('Enregistrer le règlement') }}</button>
                         </form>
                     @endif
+                    {{-- Trop-perçu après un avoir ou une annulation : rendu au client (droit « avoirs »). --}}
+                    @if ($refundable > 0 && auth()->user()->can('shop.refunds') && $sale->children->contains(fn ($c) => $c->type === 'credit_note' && $c->status === 'validated'))
+                        <form method="POST" action="{{ route('admin.shop.sales.refund', $sale) }}" class="mt-5 space-y-3 border-t border-line pt-5" onsubmit="return confirm(@js(__('Rembourser ce montant au client ?')))">
+                            @csrf
+                            <h2 class="flex items-center gap-2 font-semibold text-night"><x-icon name="rotate-ccw" class="h-4 w-4" />{{ __('Rembourser le client') }}</h2>
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="number" name="amount" value="{{ $refundable }}" min="0.01" max="{{ $refundable }}" step="0.01" required aria-label="{{ __('Montant') }}" class="min-w-0 rounded-lg border border-line px-3 py-2 text-sm">
+                                <select name="method" aria-label="{{ __('Mode de règlement') }}" class="min-w-0 rounded-lg border border-line px-3 py-2 text-sm">
+                                    @foreach ($methods as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
+                                </select>
+                                <input name="reference" maxlength="80" placeholder="{{ __('Référence') }}" aria-label="{{ __('Référence') }}" class="col-span-2 min-w-0 rounded-lg border border-line px-3 py-2 text-sm">
+                            </div>
+                            <button class="w-full rounded-lg border border-line px-4 py-2.5 font-semibold text-night hover:bg-paper">{{ __('Rembourser') }}</button>
+                        </form>
+                    @endif
                 </section>
             @endif
 

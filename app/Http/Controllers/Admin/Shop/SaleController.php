@@ -207,6 +207,25 @@ class SaleController extends Controller
         return redirect()->route('admin.shop.sales.show', $credit)->with('status', __('Avoir :number émis.', ['number' => $credit->number]));
     }
 
+    /** Rend au client le trop-perçu d'une vente (après un avoir ou une annulation). */
+    public function refund(Request $request, Sale $sale)
+    {
+        $user = $request->user();
+        $this->authorizeSale($user, $sale);
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'gt:0', 'max:9999999999'],
+            'method' => ['required', Rule::in(Payment::METHODS)],
+            'reference' => ['nullable', 'string', 'max:80'],
+        ]);
+        try {
+            Payments::refundSale($sale, (float) $data['amount'], $data['method'], $user, $data['method'] === Payment::CASH ? Registers::current($user) : null, $data['reference'] ?? null);
+        } catch (SaleException $e) {
+            return back()->withErrors(['amount' => $e->getMessage()]);
+        }
+
+        return back()->with('status', __('Remboursement enregistré.'));
+    }
+
     /** Impression : A4 (facture, devis, avoir, ticket), ticket 80 mm, bon de livraison (sans prix). */
     public function print(Request $request, Sale $sale)
     {

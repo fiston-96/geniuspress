@@ -18,3 +18,7 @@ Artisan::command('inspire', function () {
 // Nouvelle version de GeniusPress : une recherche par jour.
 \Illuminate\Support\Facades\Schedule::command('geniuspress:update-check')->everyMinute()
     ->when(fn () => \Illuminate\Support\Facades\Cache::add('gp-tick-update', 1, 86100));
+
+// Boutique en ligne : commandes impayées après le délai annulées (stock libéré), une fois par heure.
+\Illuminate\Support\Facades\Schedule::command('geniuspress:shop-orders')->everyMinute()->withoutOverlapping(30)
+    ->when(fn () => \Illuminate\Support\Facades\Cache::add('gp-tick-shop-orders', 1, 3540));

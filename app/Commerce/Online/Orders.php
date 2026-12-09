@@ -239,9 +239,10 @@ final class Orders
      * Sans facture encore, la commande est confirmée d'abord ; si elle attend des numéros de
      * série, le paiement est gardé comme acompte du client.
      */
-    public static function markPaid(Order $order, string $method, ?User $user, ?string $reference = null): Order
+    public static function markPaid(Order $order, string $method, ?User $user, ?string $reference = null, ?\App\Commerce\Models\RegisterSession $session = null): Order
     {
-        $order = DB::transaction(function () use ($order, $method, $user, $reference) {
+        $problem = null;
+        $order = DB::transaction(function () use ($order, $method, $user, $reference, $session, &$problem) {
             $order = Order::query()->lockForUpdate()->with('lines.product')->findOrFail($order->id);
             if ($order->isPaid()) {
                 return $order;
@@ -251,49 +252,194 @@ final class Orders
             }
             $order->forceFill(['payment_status' => Order::PAID, 'paid_at' => now()])->save();
             if (! $order->sale_id && ! self::needsSerials($order)) {
-                $order = self::confirm($order, $user);
+                try {
+                    $order = self::confirm($order, $user);
+                } catch (SaleException|\App\Commerce\StockException $e) {
+                    // Article vendu entre-temps (en caisse…) : l'argent est gardé en acompte du client, le gérant décide.
+                    $problem = $e->getMessage();
+                }
             }
             $note = __('Commande en ligne :number', ['number' => $order->number]);
             if ($order->sale_id) {
                 $sale = Sale::query()->findOrFail($order->sale_id);
                 $due = $sale->due();
                 if ($due > 0.004) {
-                    Payments::forSale($sale, $due, $method, $user, null, $reference, $note);
+                    Payments::forSale($sale, $due, $method, $user, $session, $reference, $note);
                 }
             } elseif ($order->customer) {
-                Payments::fromCustomer($order->customer, (float) $order->total, $method, $user, null, $reference, $note);
+                Payments::fromCustomer($order->customer, (float) $order->total, $method, $user, $session, $reference, $note);
             }
-            ShopLog::record('order.paid', $order, ['method' => $method, 'amount' => (float) $order->total]);
+            ShopLog::record('order.paid', $order, ['method' => $method, 'amount' => (float) $order->total] + ($problem ? ['problem' => $problem] : []));
 
             return $order;
         });
         self::notifyStatus($order, 'paid');
+        if ($problem) {
+            self::alertManagers($order, 'La commande :number est payée mais n’a pas pu être confirmée (stock insuffisant ?). L’argent est au crédit du client : complétez le stock puis confirmez-la, ou annulez-la et remboursez.');
+        }
 
         return $order;
     }
 
-    /** Paiement en ligne vérifié auprès de la passerelle : PAID → commande payée. */
+    /**
+     * Argent reçu pour une commande annulée, ou déjà réglée autrement (facture, autre tentative) :
+     * enregistré au crédit du client (une fois par référence de la passerelle) et signalé au gérant
+     * pour remboursement. Jamais ignoré.
+     */
+    public static function receiveExtra(Order $order, string $method, string $reference): void
+    {
+        $order = DB::transaction(function () use ($order, $method, $reference) {
+            $order = Order::query()->lockForUpdate()->findOrFail($order->id);
+            if (! $order->customer || self::recorded($reference)) {
+                return null;
+            }
+            $cancelled = $order->status === Order::CANCELLED;
+            Payments::fromCustomer($order->customer, (float) $order->total, $method, null, null, $reference,
+                $cancelled ? __('Paiement reçu après l’annulation de la commande :number : à rembourser', ['number' => $order->number])
+                    : __('Second paiement de la commande :number : à rembourser', ['number' => $order->number]));
+            if (! $order->isPaid()) {
+                $order->forceFill(['payment_status' => Order::PAID, 'paid_at' => now()])->save();
+            }
+            ShopLog::record('order.extra_payment', $order, ['reference' => $reference, 'amount' => (float) $order->total, 'cancelled' => $cancelled]);
+
+            return $order;
+        });
+        if ($order) {
+            self::alertManagers($order, $order->status === Order::CANCELLED
+                ? 'Un paiement est arrivé pour la commande annulée :number. Il est au crédit du client (imputé sur ses dettes s’il en a) : remboursez-le depuis sa fiche.'
+                : 'La commande :number a été payée deux fois. Le second paiement est au crédit du client (imputé sur ses dettes s’il en a) : remboursez-le depuis sa fiche.');
+        }
+    }
+
+    /**
+     * Commande réglée depuis sa facture (encaissement par le marchand) : elle passe « payée », pour que
+     * le client ne paie pas une seconde fois en ligne.
+     */
+    public static function settledBySale(Sale $sale): void
+    {
+        if ($sale->due() > 0.004) {
+            return;
+        }
+        $order = Order::query()->where('sale_id', $sale->id)->where('payment_status', '!=', Order::PAID)->first();
+        if (! $order) {
+            return;
+        }
+        $order->forceFill(['payment_status' => Order::PAID, 'paid_at' => now()])->save();
+        ShopLog::record('order.paid', $order, ['method' => 'invoice', 'amount' => (float) $order->total]);
+        DB::afterCommit(fn () => self::notifyStatus($order, 'paid'));
+    }
+
+    /** Ce paiement de la passerelle (sa référence) est-il déjà enregistré ? */
+    private static function recorded(string $reference): bool
+    {
+        return Payment::query()->where('reference', $reference)->where('direction', Payment::IN)->whereNull('cancelled_at')->exists();
+    }
+
+    private static function alertManagers(Order $order, string $reason): void
+    {
+        try {
+            $managers = User::query()->where(fn ($q) => $q->where('role', User::ROLE_ADMIN)->orWhere('shop_role', Commerce::MANAGER))->get();
+            Notification::send($managers, new \App\Notifications\ShopPaymentIssue($order, $reason));
+        } catch (\Throwable $e) {
+            Log::warning('Boutique : alerte de paiement non envoyée', ['order' => $order->number, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Paiements en ligne vérifiés auprès de la passerelle : la tentative en cours et les précédentes
+     * (encore récentes), car un client peut payer sur une ancienne page. Chaque paiement trouvé est
+     * enregistré une fois : sur la commande, ou au crédit du client si elle est annulée ou déjà réglée.
+     */
     public static function syncGateway(Order $order): string
     {
         $gateway = Gateways::get($order->payment_method);
-        if (! $gateway || $order->isPaid() || $order->status === Order::CANCELLED) {
+        if (! $gateway) {
             return $order->isPaid() ? Gateway::PAID : Gateway::PENDING;
         }
-        try {
-            $state = $gateway->verify($order, Gateways::config($gateway->key()));
-        } catch (\Throwable $e) {
-            Log::warning('Boutique : vérification du paiement impossible', ['order' => $order->number, 'error' => $e->getMessage()]);
-
-            return Gateway::PENDING;
+        $attempts = $order->payment_reference ? [[$order->payment_reference, null]] : [];
+        foreach (array_reverse((array) $order->payment_history) as $old) {
+            if (! empty($old['reference']) && now()->subDays(3)->lte($old['at'] ?? '2000-01-01')) {
+                $attempts[] = [(string) $old['reference'], (array) ($old['data'] ?? [])];
+            }
         }
-        if ($state === Gateway::PAID) {
-            self::markPaid($order, self::paymentMethodFor($order), null, Str::limit($gateway->name().' · '.$order->payment_reference, 76));
-        } elseif ($state === Gateway::FAILED && $order->paymentPending()) {
-            // Demande refusée ou expirée : le client peut en envoyer une autre.
-            $order->forceFill(['payment_data' => ['state' => 'failed'] + $order->payment_data])->save();
+        $result = $order->isPaid() ? Gateway::PAID : Gateway::PENDING;
+        foreach ($attempts as [$reference, $data]) {
+            $label = Str::limit($gateway->name().' · '.$reference, 76);
+            if (self::recorded($label)) {
+                continue;
+            }
+            $current = $data === null;
+            try {
+                $state = $gateway->verify($current ? $order : self::probe($order, $reference, $data), Gateways::config($gateway->key()));
+            } catch (\Throwable $e) {
+                Log::warning('Boutique : vérification du paiement impossible', ['order' => $order->number, 'error' => $e->getMessage()]);
+
+                continue;
+            }
+            if ($state === Gateway::PAID) {
+                $order->refresh();
+                if ($order->isPaid() || $order->status === Order::CANCELLED) {
+                    self::receiveExtra($order, self::paymentMethodFor($order), $label);
+                } else {
+                    self::markPaid($order, self::paymentMethodFor($order), null, $label);
+                }
+                $result = Gateway::PAID;
+            } elseif ($current && $state === Gateway::FAILED && $order->paymentPending()) {
+                // Demande refusée ou expirée : le client peut en envoyer une autre.
+                $order->forceFill(['payment_data' => ['state' => 'failed'] + $order->payment_data])->save();
+                $result = $state;
+            } elseif ($current && $result !== Gateway::PAID) {
+                $result = $state;
+            }
         }
 
-        return $state;
+        return $result;
+    }
+
+    /** Copie de la commande avec une ancienne tentative, pour interroger la passerelle ; jamais enregistrée. */
+    private static function probe(Order $order, string $reference, array $data): Order
+    {
+        $copy = clone $order;
+        $copy->probe = true;
+        $copy->payment_reference = $reference;
+        $copy->payment_data = $data;
+
+        return $copy;
+    }
+
+    /**
+     * Commandes à payer en ligne restées impayées après le délai de la boutique : le paiement est
+     * revérifié auprès de la passerelle, puis la commande est annulée et son stock libéré. Les
+     * paiements à la livraison ou par virement restent au marchand. Rend le nombre d'annulations.
+     */
+    public static function expireUnpaid(): int
+    {
+        $hours = Storefront::config()['unpaid_hours'];
+        $expired = 0;
+        Order::query()->where('status', Order::NEW)->whereNull('sale_id')->where('payment_status', '!=', Order::PAID)
+            ->whereIn('payment_method', array_keys(Gateways::CLASSES))->where('created_at', '<', now()->subHours($hours))
+            ->orderBy('id')->limit(200)->get()
+            ->each(function (Order $order) use (&$expired) {
+                if ($order->payment_reference || $order->payment_history) {
+                    self::syncGateway($order);
+                }
+                $done = DB::transaction(function () use ($order) {
+                    $order = Order::query()->lockForUpdate()->find($order->id);
+                    if (! $order || $order->isPaid() || $order->sale_id || $order->status !== Order::NEW || $order->paymentPending()) {
+                        return null;
+                    }
+                    $order->forceFill(['status' => Order::CANCELLED, 'cancelled_at' => now()])->save();
+                    ShopLog::record('order.expired', $order, []);
+
+                    return $order;
+                });
+                if ($done) {
+                    $expired++;
+                    self::notifyStatus($done, Order::CANCELLED);
+                }
+            });
+
+        return $expired;
     }
 
     /** Avance la commande : prête / expédiée, puis terminée (la facture est créée au besoin). */

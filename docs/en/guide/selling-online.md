@@ -42,3 +42,9 @@ The customer enters the code in their cart. Past orders keep their discount if y
 ## Handling orders
 
 A new order appears under **Online orders** and in the bell. Confirming it creates the invoice and takes the items out of stock; cancelling it afterwards creates a credit note and puts them back. At each step, the customer receives an e-mail and can follow the order through a personal link.
+
+No online payment is lost:
+- an order to be paid online that is still unpaid after the **payment deadline** (48 hours by default, under **Online sales**) is cancelled and its stock released;
+- a payment that arrives after a cancellation, twice, or on an old payment page is recorded as credit for the customer, and you are told so you can refund it from their record;
+- if the last item was sold at the till while the customer was paying, the money is kept and you are told: restock then confirm, or cancel and refund;
+- an order paid from its invoice becomes "paid": the customer can no longer pay it a second time online. Cash received for an order counts in your open till.

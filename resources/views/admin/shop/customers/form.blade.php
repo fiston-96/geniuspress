@@ -24,10 +24,14 @@
             <label class="block text-sm font-medium text-night">{{ __('Numéro fiscal (NIF, RCCM…)') }}
                 <input name="tax_id" value="{{ old('tax_id', $customer->tax_id) }}" maxlength="60" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
             </label>
+            @can('shop.finance')
             <label class="block text-sm font-medium text-night">{{ __('Plafond de crédit') }}
                 <input type="number" name="credit_limit" value="{{ old('credit_limit', $customer->credit_limit) }}" min="0" step="0.01" placeholder="{{ __('Sans plafond') }}" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
                 <span class="mt-1 block text-xs font-normal text-slate-500">{{ __('Vide : sans plafond. 0 : jamais à crédit. Au-delà, seul un gérant peut accepter la vente.') }}</span>
             </label>
+            @else
+                <p class="text-sm font-medium text-night">{{ __('Plafond de crédit') }}<span class="mt-1 block font-normal text-slate-600">{{ $customer->credit_limit === null ? __('Sans plafond') : \App\Commerce\Money::format($customer->credit_limit) }}</span><span class="mt-1 block text-xs font-normal text-slate-500">{{ __('Fixé par un gérant ou un comptable.') }}</span></p>
+            @endcan
             @if ($priceLists)
                 <label class="block text-sm font-medium text-night">{{ __('Tarif') }}
                     <select name="price_list_id" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">

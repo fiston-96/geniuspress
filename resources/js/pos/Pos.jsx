@@ -231,20 +231,36 @@ export default function Pos({ boot }) {
     };
 
     // Lecteur de code-barres ou « Entrée » : code exact (produit ou conditionnement), sinon résultat unique.
-    const onSearchKey = (e) => {
+    // Produit dont le code-barres (ou celui d'un conditionnement) ou la référence est exactement « code ».
+    const exactMatch = (source, code) => {
+        for (const p of source) {
+            const pack = p.packagings.find((k) => k.barcode && k.barcode === code);
+            if (pack) return [p, pack];
+            if ((p.barcode && p.barcode === code) || (p.sku && p.sku.toLowerCase() === code.toLowerCase())) return [p, null];
+        }
+        return null;
+    };
+
+    const onSearchKey = async (e) => {
         if (e.key !== 'Enter') return;
         e.preventDefault();
         const code = query.trim();
         if (!code) return;
         const card = cardCode(loyalty, code);
         if (card) { scanCard(card); return; }
-        const source = remote ?? catalog;
-        for (const p of source) {
-            const pack = p.packagings.find((k) => k.barcode && k.barcode === code);
-            if (pack) { addProduct(p, pack); setQuery(''); return; }
-            if ((p.barcode && p.barcode === code) || (p.sku && p.sku.toLowerCase() === code.toLowerCase())) { addProduct(p); setQuery(''); return; }
-        }
+        const found = exactMatch(remote ?? catalog, code) ?? (remote ? exactMatch(catalog, code) : null);
+        if (found) { addProduct(found[0], found[1]); setQuery(''); return; }
         if (visible.length === 1) { addProduct(visible[0]); setQuery(''); return; }
+        // Grand catalogue : la caisse n'en garde qu'une partie. Le lecteur tape plus vite que la recherche
+        // différée : le code est demandé tout de suite au serveur avant de répondre « aucun produit ».
+        if (big) {
+            try {
+                const url = new URL(urls.products, window.location.origin);
+                url.searchParams.set('q', code);
+                const match = exactMatch(await request(url), code);
+                if (match) { addProduct(match[0], match[1]); setQuery(''); return; }
+            } catch (err) { notify(err.message); return; }
+        }
         notify(t('Aucun produit pour « :code ».', { code }));
     };
 

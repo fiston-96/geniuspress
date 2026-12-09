@@ -39,6 +39,10 @@
             <label class="block text-sm font-medium text-night">{{ __('Commande minimale (:currency)', ['currency' => $currency]) }}
                 <input type="number" name="min_order" value="{{ old('min_order', $config['min_order'] ?: '') }}" min="0" step="0.01" class="{{ $input }}">
             </label>
+            <label class="block text-sm font-medium text-night">{{ __('Délai de paiement en ligne (heures)') }}
+                <input type="number" name="unpaid_hours" value="{{ old('unpaid_hours', $config['unpaid_hours']) }}" min="1" max="720" class="{{ $input }}">
+                <span class="mt-1 block text-xs font-normal text-slate-500">{{ __('Une commande à payer en ligne, toujours impayée après ce délai, est annulée et son stock libéré. Un paiement arrivé plus tard reste au crédit du client.') }}</span>
+            </label>
             <label class="block text-sm font-medium text-night">{{ __('Produits par page') }}
                 <input type="number" name="per_page" value="{{ old('per_page', $config['per_page']) }}" min="4" max="48" class="{{ $input }}">
             </label>

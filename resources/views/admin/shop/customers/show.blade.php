@@ -101,6 +101,26 @@
                 @unless ($session)<p class="text-xs text-amber-700">{{ __('Aucune caisse ouverte : un règlement en espèces ne sera compté dans aucune caisse.') }}</p>@endunless
                 <button class="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Enregistrer le règlement') }}</button>
             </form>
+            {{-- Avance du client (paiement après annulation, en double, acompte) : rendue, jamais oubliée. --}}
+            @if ($refundableAdvance > 0 && auth()->user()->can('shop.refunds'))
+                <form method="POST" action="{{ route('admin.shop.customers.refund', $customer) }}" class="space-y-3 rounded-2xl border border-line bg-white p-6" onsubmit="return confirm(@js(__('Rembourser ce montant au client ?')))">
+                    @csrf
+                    <h2 class="flex items-center gap-2 text-sm font-semibold text-night"><x-icon name="rotate-ccw" class="h-4 w-4" />{{ __('Rembourser l’avance') }}</h2>
+                    <p class="text-xs text-slate-500">{{ __('Argent reçu sans dette en face : :amount au plus.', ['amount' => \App\Commerce\Money::format($refundableAdvance)]) }}</p>
+                    <label class="block text-sm font-medium text-night">{{ __('Montant') }}
+                        <input type="number" name="amount" value="{{ $refundableAdvance }}" min="0.01" max="{{ $refundableAdvance }}" step="0.01" required class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
+                    </label>
+                    <label class="block text-sm font-medium text-night">{{ __('Mode de règlement') }}
+                        <select name="method" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
+                            @foreach ($methods as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
+                        </select>
+                    </label>
+                    <label class="block text-sm font-medium text-night">{{ __('Référence') }}
+                        <input name="reference" maxlength="80" class="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal">
+                    </label>
+                    <button class="w-full rounded-lg border border-line px-4 py-2.5 text-sm font-semibold text-night hover:bg-paper">{{ __('Rembourser') }}</button>
+                </form>
+            @endif
 
             <section class="rounded-2xl border border-line bg-white p-6">
                 <h2 class="text-sm font-semibold text-night">{{ __('Règlements') }}</h2>

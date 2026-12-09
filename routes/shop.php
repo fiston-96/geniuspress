@@ -98,6 +98,8 @@ Route::prefix('boutique')->name('shop.')->group(function () {
     Route::middleware('can:shop.refunds')->group(function () {
         Route::get('/ventes/{sale}/avoir', [Shop\SaleController::class, 'creditForm'])->name('sales.credit');
         Route::post('/ventes/{sale}/avoir', [Shop\SaleController::class, 'credit'])->name('sales.credit.store');
+        Route::post('/ventes/{sale}/remboursement', [Shop\SaleController::class, 'refund'])->name('sales.refund');
+        Route::post('/clients/{customer}/remboursement', [Shop\CustomerController::class, 'refund'])->name('customers.refund');
     });
 
     // Finances : comptes et leur journal, dépenses.

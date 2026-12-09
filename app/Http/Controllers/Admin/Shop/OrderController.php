@@ -59,7 +59,10 @@ class OrderController extends Controller
         $this->authorizeLocation($request, $order);
         $data = $request->validate(['method' => ['required', Rule::in(Payment::METHODS)], 'reference' => ['nullable', 'string', 'max:80']]);
 
-        return $this->run(fn () => Orders::markPaid($order, $data['method'], $request->user(), $data['reference'] ?? null), $order, __('Paiement enregistré.'));
+        // Espèces reçues par le marchand (paiement à la livraison…) : comptées dans sa caisse ouverte.
+        $session = $data['method'] === Payment::CASH ? \App\Commerce\Registers::current($request->user()) : null;
+
+        return $this->run(fn () => Orders::markPaid($order, $data['method'], $request->user(), $data['reference'] ?? null, $session), $order, __('Paiement enregistré.'));
     }
 
     public function status(Request $request, Order $order)

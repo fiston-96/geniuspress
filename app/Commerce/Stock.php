@@ -162,8 +162,14 @@ final class Stock
                     continue;
                 }
                 $current = (float) (StockRow::query()->where(['product_id' => $line->product_id, 'location_id' => $count->location_id])->value('quantity') ?? 0);
-                $line->update(['expected' => $current]);
-                if (self::set($line->product, $count->location_id, (float) $line->counted, StockMovement::ADJUSTMENT, $count, __('Inventaire :number', ['number' => $count->number]))) {
+                // Boutique ouverte pendant l'inventaire : ventes et réceptions faites après le comptage
+                // de la ligne s'ajoutent au chiffre compté (elles ne sont pas effacées).
+                $since = $line->counted_at ?? $count->created_at;
+                $after = $since ? (float) StockMovement::query()->where(['product_id' => $line->product_id, 'location_id' => $count->location_id])
+                    ->where('created_at', '>', $since)->sum('quantity') : 0.0;
+                $target = round((float) $line->counted + $after, 3);
+                $line->update(['expected' => round($current - $after, 3)]);
+                if (self::set($line->product, $count->location_id, $target, StockMovement::ADJUSTMENT, $count, __('Inventaire :number', ['number' => $count->number]))) {
                     $changed++;
                 }
             }

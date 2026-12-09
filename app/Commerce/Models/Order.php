@@ -41,6 +41,25 @@ class Order extends Model
 
     protected $guarded = ['id'];
 
+    /** Copie servant seulement à interroger une passerelle sur une ancienne tentative : jamais enregistrée. */
+    public bool $probe = false;
+
+    protected static function booted(): void
+    {
+        static::saving(function (Order $order) {
+            if ($order->probe) {
+                return false;
+            }
+            // Nouvelle tentative de paiement : l'ancienne est gardée, elle peut encore aboutir (ancienne page).
+            $previous = $order->getOriginal('payment_reference');
+            if ($order->exists && $order->isDirty('payment_reference') && $previous) {
+                $history = (array) $order->payment_history;
+                $history[] = ['reference' => $previous, 'data' => (array) $order->getOriginal('payment_data'), 'at' => now()->toIso8601String()];
+                $order->payment_history = array_slice($history, -10);
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [
@@ -51,6 +70,7 @@ class Order extends Model
             'shipping_fee' => 'decimal:2',
             'total' => 'decimal:2',
             'payment_data' => 'array',
+            'payment_history' => 'array',
             'paid_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];

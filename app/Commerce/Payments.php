@@ -39,6 +39,7 @@ final class Payments
             ] + array_intersect_key($extra, array_flip(['currency', 'foreign_amount', 'rate', 'cash_main', 'cash_foreign'])));
             Accounts::post($payment, self::chosen($account, $session));
             $sale->update(['paid_total' => Money::round((float) $sale->paid_total + $amount)]);
+            Online\Orders::settledBySale($sale);
 
             return $payment;
         });
@@ -73,6 +74,26 @@ final class Payments
             if ($free->isEmpty()) {
                 return;
             }
+            // Avances déjà remboursées (refundAdvance) : les plus anciennes, elles ne s'imputent plus sur rien.
+            $refunded = Money::round((float) Payment::query()->where('customer_id', $customer->id)->whereNull('sale_id')
+                ->where('direction', Payment::OUT)->whereNull('cancelled_at')->sum('amount'));
+            $free = $free->map(function (Payment $payment) use (&$refunded) {
+                if ($refunded <= 0.004) {
+                    return $payment;
+                }
+                if ((float) $payment->amount <= $refunded + 0.004) {
+                    $refunded = Money::round($refunded - (float) $payment->amount);
+
+                    return null;
+                }
+                // Avance remboursée en partie : la part remboursée reste à part, le reste peut servir.
+                $rest = $payment->replicate()->fill(['amount' => Money::round((float) $payment->amount - $refunded)]);
+                $payment->update(['amount' => $refunded]);
+                $rest->save();
+                $refunded = 0;
+
+                return $rest;
+            })->filter()->values();
             $sales = Sale::query()->where('customer_id', $customer->id)->where('status', Sale::VALIDATED)
                 ->whereIn('type', [Sale::TICKET, Sale::INVOICE])->orderBy('issued_at')->orderBy('id')->lockForUpdate()->get()
                 ->filter(fn (Sale $s) => $s->due() > 0)->values();
@@ -94,11 +115,73 @@ final class Payments
                     }
                     $sale->paid_total = Money::round((float) $sale->paid_total + $take);
                     $sale->save();
+                    Online\Orders::settledBySale($sale);
                     if ($payment->sale_id) {
                         break;
                     }
                 }
             }
+        });
+    }
+
+    /**
+     * Rembourse l'avance d'un client (argent reçu sans dette en face : commande annulée après paiement,
+     * paiement en double, acompte non utilisé). Ne dépasse jamais l'avance ; l'argent remboursé ne
+     * sera plus imputé sur une vente (allocate).
+     */
+    public static function refundAdvance(Customer $customer, float $amount, string $method, User $user, ?RegisterSession $session = null, ?string $reference = null, ?Account $account = null): Payment
+    {
+        self::check($amount, $method);
+
+        return DB::transaction(function () use ($customer, $amount, $method, $user, $session, $reference, $account) {
+            $customer = Customer::query()->lockForUpdate()->findOrFail($customer->id);
+            $amount = Money::round($amount);
+            $max = self::refundableAdvance($customer);
+            if ($amount > $max + 0.004) {
+                throw new SaleException(__('Le remboursement (:amount) dépasse l’avance remboursable ici (:advance). L’argent rendu par un avoir se rembourse depuis la vente.', ['amount' => Money::format($amount), 'advance' => Money::format($max)]));
+            }
+            $payment = Payment::create([
+                'direction' => Payment::OUT, 'method' => $method, 'amount' => $amount, 'customer_id' => $customer->id,
+                'register_session_id' => $session?->id, 'user_id' => $user->id, 'reference' => $reference,
+                'note' => __('Remboursement de l’avance du client'), 'paid_at' => now(),
+            ]);
+            Accounts::post($payment, self::chosen($account, $session));
+            \App\Commerce\Models\ShopLog::record('customer.refund', $customer, ['amount' => $amount, 'method' => $method]);
+
+            return $payment;
+        });
+    }
+
+    /**
+     * Avance remboursable depuis la fiche client : l'argent reçu sans dette en face (règlements non
+     * imputés, moins ce qui en a déjà été rendu), dans la limite de l'avance du client.
+     */
+    public static function refundableAdvance(Customer $customer): float
+    {
+        $free = (float) Payment::query()->where('customer_id', $customer->id)->whereNull('sale_id')->whereNull('cancelled_at')
+            ->selectRaw("COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0) as v")->value('v');
+
+        return max(0.0, Money::round(min($free, -$customer->balance())));
+    }
+
+    /**
+     * Rend le trop-perçu d'une vente (après un avoir ou une annulation) : remboursement imputé sur son
+     * dernier avoir, jamais plus que Sales::refundable.
+     */
+    public static function refundSale(Sale $sale, float $amount, string $method, User $user, ?RegisterSession $session = null, ?string $reference = null): Payment
+    {
+        return DB::transaction(function () use ($sale, $amount, $method, $user, $session, $reference) {
+            $sale = Sale::query()->lockForUpdate()->findOrFail($sale->id);
+            $refundable = Sales::refundable($sale);
+            $credit = $sale->children()->where('type', Sale::CREDIT_NOTE)->where('status', Sale::VALIDATED)->latest('id')->first();
+            if (! $credit || $refundable <= 0) {
+                throw new SaleException(__('Rien à rembourser sur cette vente.'));
+            }
+            if (Money::round($amount) > $refundable + 0.004) {
+                throw new SaleException(__('Le remboursement (:amount) dépasse le trop-perçu (:due).', ['amount' => Money::format($amount), 'due' => Money::format($refundable)]));
+            }
+
+            return self::refund($credit, $amount, $method, $user, $session, $reference);
         });
     }
 

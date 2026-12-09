@@ -49,17 +49,17 @@ Avec l'option **Caisse hors ligne**, la caisse continue de vendre quand Internet
 
 ## Factures, devis et avoirs
 
-**Boutique → Ventes** réunit tickets, factures, devis et avoirs, à imprimer en A4 ou en ticket de 80 mm. Un document validé ne se modifie plus : on l'annule, en tout ou en partie, par un **avoir**, qui peut remettre les articles en stock.
+**Boutique → Ventes** réunit tickets, factures, devis et avoirs, à imprimer en A4 ou en ticket de 80 mm. Un document validé ne se modifie plus : on l'annule, en tout ou en partie, par un **avoir**, qui peut remettre les articles en stock. Si le client avait déjà payé, le **trop-perçu** s'affiche sur la vente avec un bouton **Rembourser**, utilisable à tout moment (espèces sorties de la caisse ouverte).
 
 ## Clients et crédit
 
-La fiche d'un client montre ses achats, ses règlements et son solde. Fixez un **plafond de crédit**, encaissez une dette, envoyez une relance par e-mail, imprimez un relevé ou sa carte de fidélité.
+La fiche d'un client montre ses achats, ses règlements et son solde. Fixez un **plafond de crédit** (gérant ou comptable seulement), encaissez une dette, envoyez une relance par e-mail, imprimez un relevé ou sa carte de fidélité. De l'argent reçu sans dette en face (paiement arrivé après une annulation, paiement en double) apparaît comme une avance : **Rembourser l'avance** le rend au client.
 
 ## Stock et achats
 
 - **Achats** : commande au fournisseur, puis réception, totale ou partielle, qui entre en stock.
 - **Transferts** entre magasins, avec réception confirmée.
-- **Inventaires** : comptez, les écarts sont calculés.
+- **Inventaires** : comptez, les écarts sont calculés. La boutique peut rester ouverte : ce qui est vendu ou reçu après le comptage d'un produit s'ajoute au chiffre compté. Un magasinier ne voit que les inventaires de son magasin.
 - **Retours fournisseurs** et **pertes**.
 
 Chaque mouvement est inscrit dans un journal qui ne s'efface pas.

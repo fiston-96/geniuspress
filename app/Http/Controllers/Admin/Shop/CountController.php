@@ -57,8 +57,9 @@ class CountController extends Controller
         return redirect()->route('admin.shop.counts.edit', $count);
     }
 
-    public function edit(StockCount $count)
+    public function edit(Request $request, StockCount $count)
     {
+        $this->authorizeLocation($request, $count);
         $count->load(['location', 'user', 'lines.product.unit']);
 
         return view('admin.shop.counts.edit', ['count' => $count]);
@@ -67,12 +68,17 @@ class CountController extends Controller
     /** Enregistre les quantités comptées ; « apply » valide l'inventaire. */
     public function update(Request $request, StockCount $count)
     {
+        $this->authorizeLocation($request, $count);
         abort_unless($count->status === StockCount::DRAFT, 422);
         $data = $request->validate(['counted' => ['nullable', 'array'], 'counted.*' => ['nullable', 'numeric', 'min:0', 'max:100000000']]);
         foreach ($count->lines as $line) {
             if (array_key_exists($line->id, $data['counted'] ?? [])) {
                 $value = $data['counted'][$line->id];
-                $line->update(['counted' => $value === null || $value === '' ? null : round((float) $value, 3)]);
+                $value = $value === null || $value === '' ? null : round((float) $value, 3);
+                // Heure du comptage : seulement quand le chiffre change (un nouvel enregistrement ne la décale pas).
+                if ($value === null || $line->counted === null || abs((float) $line->counted - $value) > 0.0005) {
+                    $line->update(['counted' => $value, 'counted_at' => $value === null ? null : now()]);
+                }
             }
         }
         if ($request->boolean('apply')) {
@@ -86,5 +92,12 @@ class CountController extends Controller
         }
 
         return back()->with('status', __('Quantités enregistrées.'));
+    }
+
+    /** Un utilisateur rattaché à un magasin ne voit ni ne valide l'inventaire d'un autre magasin. */
+    private function authorizeLocation(Request $request, StockCount $count): void
+    {
+        $forced = Commerce::locationOf($request->user());
+        abort_if($forced && $forced !== (int) $count->location_id, 403);
     }
 }

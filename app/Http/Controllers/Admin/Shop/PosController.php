@@ -127,7 +127,10 @@ class PosController extends Controller
         $location = $session->register->location_id;
         $products = Product::query()->active()->sellable()->with(['unit', 'packagings', 'media'])
             ->withSum(['stocks as on_hand' => fn ($q) => $q->where('location_id', $location)], 'quantity')
-            ->search($request->query('q'))->orderBy('name')->limit($request->filled('q') ? 50 : (Commerce::feature('offline') ? self::CATALOG_OFFLINE : self::CATALOG))->get();
+            ->search($request->query('q'))
+            // Code-barres ou référence exacts d'abord : un lecteur ne doit jamais tomber sur « aucun produit ».
+            ->when($request->filled('q'), fn ($q) => $q->orderByRaw('CASE WHEN barcode = ? OR sku = ? THEN 0 ELSE 1 END', [trim((string) $request->query('q')), trim((string) $request->query('q'))]))
+            ->orderBy('name')->limit($request->filled('q') ? 50 : (Commerce::feature('offline') ? self::CATALOG_OFFLINE : self::CATALOG))->get();
 
         return response()->json($products->map(fn (Product $p) => [
             'id' => $p->id, 'parent_id' => $p->parent_id, 'name' => $p->name, 'sku' => $p->sku, 'barcode' => $p->barcode, 'category_id' => $p->category_id,

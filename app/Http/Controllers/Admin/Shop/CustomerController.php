@@ -70,6 +70,7 @@ class CustomerController extends Controller
         return view('admin.shop.customers.show', [
             'customer' => $customer,
             'balance' => $customer->balance(),
+            'refundableAdvance' => Payments::refundableAdvance($customer),
             'sales' => $sales,
             'open' => $open,
             'payments' => $customer->payments()->with(['sale', 'user'])->limit(50)->get(),
@@ -119,6 +120,24 @@ class CustomerController extends Controller
         return back()->with('status', $balance < 0
             ? __('Règlement enregistré. Le client a maintenant une avance de :amount.', ['amount' => Money::format(-$balance)])
             : __('Règlement enregistré. Reste dû : :amount.', ['amount' => Money::format($balance)]));
+    }
+
+    /** Rembourse l'avance du client (droit « avoirs ») ; les espèces sortent de la caisse ouverte. */
+    public function refund(Request $request, Customer $customer)
+    {
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'gt:0', 'max:9999999999'],
+            'method' => ['required', Rule::in(Payment::METHODS)],
+            'reference' => ['nullable', 'string', 'max:80'],
+        ]);
+        $session = $data['method'] === Payment::CASH ? Registers::current($request->user()) : null;
+        try {
+            Payments::refundAdvance($customer, (float) $data['amount'], $data['method'], $request->user(), $session, $data['reference'] ?? null);
+        } catch (SaleException $e) {
+            return back()->withErrors(['amount' => $e->getMessage()]);
+        }
+
+        return back()->with('status', __('Remboursement enregistré.'));
     }
 
     /** Relance par e-mail : liste des documents non soldés. Une erreur d'envoi n'interrompt rien. */
@@ -304,6 +323,10 @@ class CustomerController extends Controller
         ]);
         $data = array_map(fn ($v) => is_string($v) ? (trim($v) ?: null) : $v, $data);
         $data['credit_limit'] = isset($data['credit_limit']) && $data['credit_limit'] !== '' ? Money::round((float) $data['credit_limit']) : null;
+        // Le plafond de crédit engage l'argent de la boutique : gérant ou comptable seulement.
+        if (! $request->user()->can('shop.finance')) {
+            unset($data['credit_limit']);
+        }
         // Le tarif d'un client change ses prix : seul un gérant le choisit.
         if (Commerce::feature('price_lists') && $request->user()->can('shop.manage') && $request->has('price_list_id')) {
             $data += $request->validate(['price_list_id' => ['nullable', 'integer', Rule::exists('shop_price_lists', 'id')]]);
