@@ -26,6 +26,10 @@ final class SiteResponder
         } finally {
             app()->setLocale($interface);
         }
+        // Statistiques intégrées, sans cookie (App\Site\Analytics).
+        if ($status === 200) {
+            Analytics::record(request(), $site);
+        }
         // Page protégée : ni cache partagé, ni indexation (même une fois déverrouillée).
         if ($site->page?->isProtected()) {
             $response->headers->set('Cache-Control', 'private, no-store');
@@ -86,7 +90,13 @@ final class SiteResponder
         // Gabarit du thème ; la recherche se rabat sur le gabarit d'archive.
         $layout = $this->layouts->find($type, $site) ?? ($type === 'search' ? $this->layouts->find('archive', $site) : null);
         if ($layout) {
-            return $this->renderer->render($layout->content, null, $site, 'layout:'.$layout->id);
+            $rendered = $this->renderer->render($layout->content, null, $site, 'layout:'.$layout->id);
+            // Recherche mise en page par le thème : les pages trouvées passent avant.
+            if ($site->kind === SiteContext::SEARCH && $site->pageResults?->isNotEmpty()) {
+                $rendered['html'] = view('public.partials.search-pages', ['site' => $site])->render().$rendered['html'];
+            }
+
+            return $rendered;
         }
 
         // Affichage par défaut.

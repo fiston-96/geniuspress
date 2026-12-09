@@ -1451,3 +1451,21 @@ html.gp-offcanvas-lock { overflow: hidden; }
     .gp-shop-field-row { grid-template-columns: 1fr; }
     .gp-shop-steps { font-size: .8rem; }
 }
+
+/* Recherche : pages trouvées, avant les articles. */
+.gp-search-pages { max-width: 760px; margin: 0 auto 2.5rem; }
+.gp-search-pages__title { margin: 0 0 .75rem; font-size: 1.25rem; }
+.gp-search-pages__list { margin: 0; padding: 0; list-style: none; display: grid; gap: 1rem; }
+.gp-search-pages__item { padding: 1rem 1.25rem; border: 1px solid rgba(15, 23, 42, .1); border-radius: 12px; }
+.gp-search-pages__link { font-weight: 600; font-size: 1.1rem; color: var(--gp-primary); text-decoration: none; }
+.gp-search-pages__link:hover { text-decoration: underline; }
+.gp-search-pages__excerpt { margin: .35rem 0 0; color: var(--gp-color-doux, #475569); font-size: .95rem; }
+
+/* Bannière de consentement aux cookies (codes de suivi externes seulement). */
+.gp-consent { position: fixed; z-index: 1000; left: 1rem; right: 1rem; bottom: 1rem; max-width: 640px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; padding: 1rem 1.25rem; border-radius: 14px; background: #fff; color: #0f172a; box-shadow: 0 12px 40px rgba(15, 23, 42, .18); font-size: .95rem; }
+.gp-consent[hidden] { display: none; }
+.gp-consent__text { flex: 1 1 280px; margin: 0; line-height: 1.5; }
+.gp-consent__link { margin-left: .25rem; color: var(--gp-primary); }
+.gp-consent__actions { display: flex; gap: .5rem; }
+.gp-consent__btn { cursor: pointer; border: 1px solid var(--gp-primary); border-radius: 10px; padding: .55rem 1rem; background: var(--gp-primary); color: #fff; font: inherit; font-weight: 600; }
+.gp-consent__btn--ghost { background: transparent; color: var(--gp-primary); }

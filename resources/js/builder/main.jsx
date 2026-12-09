@@ -48,6 +48,8 @@ document.addEventListener('DOMContentLoaded', () => {
         status: boot.page.status,
         hasDraft: boot.page.has_draft,
         revisions: boot.revisions,
+        // Version connue du serveur : un enregistrement qui part d'une version dépassée est signalé (EditGuard).
+        savedAt: boot.editing?.savedAt ?? null,
         // Articles, menu et catégories du site, pour l'aperçu des widgets dynamiques.
         sample: boot.sample,
     });

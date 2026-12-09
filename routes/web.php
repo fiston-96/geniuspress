@@ -89,6 +89,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'auth.session'])->gr
 
     // Builder : « Mes blocs », éléments réutilisables sur toutes les pages.
     Route::get('/builder/blocks', [\App\Http\Controllers\Admin\BuilderBlockController::class, 'index'])->name('builder.blocks.index');
+    Route::post('/builder/presence', [\App\Http\Controllers\Admin\BuilderPresenceController::class, '__invoke'])->middleware('throttle:20,1')->name('builder.presence');
     Route::post('/builder/blocks', [\App\Http\Controllers\Admin\BuilderBlockController::class, 'store'])->middleware('throttle:30,1')->name('builder.blocks.store');
     Route::delete('/builder/blocks/{block}', [\App\Http\Controllers\Admin\BuilderBlockController::class, 'destroy'])->name('builder.blocks.destroy');
     // Builder : sections globales (gabarits « block »), créées par les administrateurs.
@@ -163,6 +164,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'auth.session'])->gr
         Route::get('/templates/fill', [TemplateController::class, 'fill'])->name('templates.fill');
 
         Route::get('/messages', [MessageController::class, 'index'])->name('messages.index');
+        Route::get('/messages/export', [MessageController::class, 'export'])->name('messages.export');
         Route::get('/messages/{message}', [MessageController::class, 'show'])->name('messages.show');
         Route::delete('/messages/{message}', [MessageController::class, 'destroy'])->name('messages.destroy');
 
@@ -170,6 +172,15 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'auth.session'])->gr
         Route::get('/commentaires', [\App\Http\Controllers\Admin\CommentController::class, 'index'])->name('comments.index');
         Route::put('/commentaires/{comment}', [\App\Http\Controllers\Admin\CommentController::class, 'update'])->name('comments.update');
         Route::delete('/commentaires/{comment}', [\App\Http\Controllers\Admin\CommentController::class, 'destroy'])->name('comments.destroy');
+
+        // Statistiques sans cookie, codes de suivi avec consentement.
+        Route::get('/statistiques', [\App\Http\Controllers\Admin\StatsController::class, 'index'])->name('stats.index');
+        Route::put('/statistiques/reglages', [\App\Http\Controllers\Admin\StatsController::class, 'settings'])->name('stats.settings');
+
+        // Redirections 301 (anciennes adresses).
+        Route::get('/redirections', [\App\Http\Controllers\Admin\RedirectController::class, 'index'])->name('redirects.index');
+        Route::post('/redirections', [\App\Http\Controllers\Admin\RedirectController::class, 'store'])->name('redirects.store');
+        Route::delete('/redirections/{redirect}', [\App\Http\Controllers\Admin\RedirectController::class, 'destroy'])->name('redirects.destroy');
 
         // Newsletter : abonnés et campagnes (données personnelles : administrateurs seulement).
         Route::prefix('newsletter')->name('newsletter.')->group(function () {

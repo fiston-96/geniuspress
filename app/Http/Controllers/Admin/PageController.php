@@ -56,7 +56,7 @@ class PageController extends Controller
 
     public function edit(Page $page)
     {
-        return view('admin.pages.form', ['page' => $page, 'locales' => $this->locales()]);
+        return view('admin.pages.form', ['page' => $page, 'locales' => $this->locales(), 'translationChoices' => \App\Site\Translations::choices($page, $this->locales())]);
     }
 
     public function update(Request $request, Page $page)
@@ -85,6 +85,9 @@ class PageController extends Controller
                 $page->published_at = now();
             }
             $page->save();
+            if (is_array($request->input('translations'))) {
+                \App\Site\Translations::link($page, $request->input('translations'));
+            }
         });
 
         return back()->with('status', __('Page enregistrée.'));
@@ -106,7 +109,12 @@ class PageController extends Controller
         $request->validate([
             'content' => ['required', 'array'],
             'publish' => ['sometimes', 'boolean'],
+            'auto' => ['sometimes', 'boolean'],
         ]);
+        // Enregistrée par quelqu'un d'autre depuis l'ouverture du builder : rien n'est écrasé sans le demander.
+        if ($conflict = \App\Builder\EditGuard::conflict($page, $request)) {
+            return $conflict;
+        }
 
         $content = $sanitizer->sanitize($request->input('content'));
 
@@ -128,12 +136,8 @@ class PageController extends Controller
             }
             $page->save();
 
-            PageRevision::create([
-                'page_id' => $page->id,
-                'user_id' => $request->user()->id,
-                'content' => $content,
-                'note' => $request->boolean('publish') ? 'Publication' : 'Enregistrement',
-            ]);
+            \App\Builder\DocumentSaver::revision($page->revisions(), $request->user()->id, $content,
+                $request->boolean('publish') ? 'Publication' : ($request->boolean('auto') ? \App\Builder\DocumentSaver::AUTO_NOTE : 'Enregistrement'));
 
             // On ne garde que les N dernières révisions.
             $keep = $page->revisions()->limit(self::MAX_REVISIONS)->pluck('id');

@@ -35,6 +35,8 @@ Choisissez un appareil dans la barre du haut : les réglages qui le permettent (
 
 Sur une page en ligne, *Enregistrer* garde vos modifications dans un **brouillon** : les visiteurs voient toujours l'ancienne version, jusqu'à *Mettre à jour*. L'onglet **Historique** permet de revenir à une version précédente. L'*Aperçu* montre la page avec l'en-tête et le pied de page du thème, comme les visiteurs la verront.
 
+Le builder s'enregistre aussi tout seul, une minute après votre dernière modification (sur une page en ligne, dans le brouillon : rien n'est publié sans vous). Si quelqu'un d'autre a la même page ouverte, un bandeau l'indique ; si cette personne enregistre avant vous, le builder vous prévient au lieu d'écraser sa version.
+
 La page d'accueil reste toujours publiée : pour en changer, cochez *Page d'accueil du site* dans les réglages d'une autre page.
 
 ## Corbeille
@@ -45,9 +47,11 @@ Une page ou un article supprimé va dans la **Corbeille** (onglet de la liste de
 
 **Contenu → Médias** et la fenêtre de choix du builder donnent accès à tous les fichiers, page par page, avec une recherche par nom ou texte alternatif. Un fichier utilisé (logo, icône, image d'une page, d'un article ou d'un gabarit) ne peut pas être supprimé : remplacez-le d'abord. Un auteur ne supprime que ses propres fichiers.
 
+Les photos sont préparées à l'envoi : une photo très grande est ramenée à 2 400 pixels de large, et des versions plus légères sont créées pour les téléphones et les tablettes. Chaque visiteur reçoit la taille utile à son écran.
+
 ## Plusieurs langues
 
-Cochez les langues du site dans **Réglages → Langues**. Chaque page a une langue ; ses traductions sont des pages reliées entre elles, et le visiteur passe de l'une à l'autre. La langue par défaut doit avoir sa page d'accueil.
+Cochez les langues du site dans **Réglages → Langues**. Chaque page a une langue ; ses traductions sont des pages reliées entre elles, et le visiteur passe de l'une à l'autre. La langue par défaut doit avoir sa page d'accueil. Pour relier une page déjà écrite à sa traduction, choisissez-la dans la rubrique **Traductions** des réglages de la page (ou de l'article).
 
 ## Fenêtres surgissantes et menus
 
@@ -58,7 +62,9 @@ Dans **Design → Thème** :
 
 ## Formulaires
 
-Le *formulaire de contact* suffit souvent. Le *formulaire avancé* accepte les champs de votre choix. Les réponses arrivent dans **Contenu → Messages** et par e-mail.
+Le *formulaire de contact* suffit souvent. Le *formulaire avancé* accepte les champs de votre choix. Les réponses arrivent dans **Contenu → Messages** et par e-mail. On peut y chercher dans toutes les réponses, filtrer par formulaire et les exporter (CSV, à ouvrir dans un tableur).
+
+La recherche du site trouve les pages (leur titre et leur texte) en plus des articles ; les pages protégées par mot de passe et les brouillons n'y apparaissent jamais.
 
 ## L'assistant IA
 

@@ -144,9 +144,12 @@ class LayoutController extends Controller
 
     public function saveContent(Request $request, Layout $layout, DocumentSaver $saver)
     {
-        $request->validate(['content' => ['required', 'array'], 'publish' => ['sometimes', 'boolean']]);
+        $request->validate(['content' => ['required', 'array'], 'publish' => ['sometimes', 'boolean'], 'auto' => ['sometimes', 'boolean']]);
+        if ($conflict = \App\Builder\EditGuard::conflict($layout, $request)) {
+            return $conflict;
+        }
 
-        return response()->json($saver->save($layout, $request->input('content'), $request->boolean('publish'), $request->user()));
+        return response()->json($saver->save($layout, $request->input('content'), $request->boolean('publish'), $request->user(), $request->boolean('auto')));
     }
 
     /**

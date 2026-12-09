@@ -11,7 +11,7 @@ Open `/admin` after your site's address and sign in. The menu on the left is gro
 | Content | Pages, posts, media, messages received, comments |
 | Shop | Till, sales, products, stock… (if the shop is enabled, see [Running your shop](shop.md)) |
 | Design | Site templates, theme (header, footer…), appearance |
-| Marketing | Newsletter |
+| Marketing | Statistics, newsletter, redirects |
 | System | Plugins, backup, updates, users, settings |
 
 Everyone only sees what their role allows.
@@ -51,4 +51,14 @@ A shop role (manager, cashier, stock keeper, accountant) can be added.
 2. Send yourself a message with the contact form: it should arrive in **Messages** and in your mailbox (if not, see **Settings → E-mails**).
 3. Fill in the title and description of each page (**SEO settings** in the builder).
 4. Make a first [backup](backup.md) and choose an automatic backup.
+
+## Statistics and cookies
+
+**Marketing → Statistics** shows the site's audience (page views, visitors, most viewed pages, sources, devices) over 7, 30 or 90 days. It is measured without cookies or personal data: no banner is needed. Your own visits, while signed in, and robots are not counted.
+
+You can add Google Analytics (its `G-…` ID) or another tracking code (advertising pixel…). These tools set cookies: a consent banner then appears by itself, and they only load after "Accept". Enter your privacy page; a link to `#cookies`, in the footer for example, lets visitors change their mind.
+
+## Redirects
+
+When a live page or post changes address, the old address automatically leads to the new one (301 redirect): links already shared keep working. **Marketing → Redirects** lists them and lets you add more (addresses from an old site, a printed link…).
 5. Turn maintenance mode off and allow indexing.

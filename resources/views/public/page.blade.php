@@ -78,6 +78,7 @@
         @include('public.partials.footer')
     @endif
     @include('public.partials.popups', ['popups' => $themePopups])
+    @include('public.partials.consent')
     @foreach ($plugins->assets('site_js') as $src)<script src="{{ $src }}" defer></script>@endforeach
     {!! \App\Plugins\Hooks::filter('page.body_end', '', $page, $site) !!}
 </body>

@@ -178,4 +178,164 @@ class CmsSafetyTest extends TestCase
         $this->actingAs($author)->deleteJson(route('admin.media.destroy', $other))->assertForbidden();
         $this->deleteJson(route('admin.media.destroy', $own))->assertNoContent();
     }
+    public function test_site_search_finds_pages_by_their_visible_text(): void
+    {
+        $this->page('services', ['content' => ['version' => 2, 'elements' => [['id' => 'wsrv000001', 'type' => 'heading', 'settings' => ['text' => 'Formation des enseignants', 'tag' => 'h2']]]]]);
+        $this->page('secret', ['content' => ['version' => 2, 'elements' => [['id' => 'wsrv000002', 'type' => 'heading', 'settings' => ['text' => 'Formation interne', 'tag' => 'h2']]]]])
+            ->forceFill(['password' => Hash::make('code-1234')])->save();
+        $this->page('brouillon', ['status' => 'draft', 'content' => ['version' => 2, 'elements' => [['id' => 'wsrv000003', 'type' => 'heading', 'settings' => ['text' => 'Formation à venir', 'tag' => 'h2']]]]]);
+
+        $this->get('/?s=formation enseignants')->assertOk()->assertSee('Services')->assertSee('Formation des enseignants');
+        $html = $this->get('/?s=formation')->assertOk()->getContent();
+        $this->assertStringNotContainsString('/secret', $html, 'Jamais une page protégée.');
+        $this->assertStringNotContainsString('/brouillon', $html, 'Jamais un brouillon.');
+        // Les noms de réglages (« heading », « tag »…) ne sont pas du texte.
+        $this->assertStringNotContainsString('gp-search-pages', $this->get('/?s=heading')->getContent());
+    }
+
+    public function test_a_moved_page_redirects_from_its_old_address(): void
+    {
+        $page = $this->page('equipe');
+        $form = ['title' => 'Équipe', 'locale' => 'fr', 'status' => 'published'];
+        $this->actingAs($this->admin)->put(route('admin.pages.update', $page), $form + ['slug' => 'notre-equipe'])->assertSessionHasNoErrors();
+        $this->put(route('admin.pages.update', $page), $form + ['slug' => 'qui-sommes-nous'])->assertSessionHasNoErrors();
+
+        auth()->logout();
+        // Pas de chaîne : les deux anciennes adresses mènent directement à la dernière.
+        $this->get('/equipe?ref=lettre')->assertRedirect(url('/qui-sommes-nous').'?ref=lettre')->assertStatus(301);
+        $this->get('/notre-equipe')->assertRedirect(url('/qui-sommes-nous'));
+        $this->get('/qui-sommes-nous')->assertOk();
+        $this->assertSame(1, \App\Models\Redirect::query()->where('from_path', '/equipe')->value('hits'));
+
+        // Une nouvelle page qui reprend une ancienne adresse l'emporte sur la redirection.
+        $this->page('equipe', ['title' => 'Nouvelle équipe']);
+        $this->get('/equipe')->assertOk()->assertSee('Nouvelle équipe');
+
+        // Redirection ajoutée à la main.
+        $this->actingAs($this->admin)->post(route('admin.redirects.store'), ['from_path' => '/ancien-site/contact.html', 'to_path' => '/qui-sommes-nous'])->assertSessionHasNoErrors();
+        $this->get(route('admin.redirects.index'))->assertOk()->assertSee('/ancien-site/contact.html');
+        auth()->logout();
+        $this->get('/ancien-site/contact.html')->assertRedirect(url('/qui-sommes-nous'));
+    }
+
+    public function test_translations_are_linked_by_hand(): void
+    {
+        Setting::write(['locales' => ['fr', 'en']]);
+        $fr = $this->page('a-propos', ['title' => 'À propos']);
+        $en = Page::create(['title' => 'About us', 'slug' => 'about', 'locale' => 'en', 'status' => 'published', 'content' => ['version' => 2, 'elements' => []]]);
+        $this->assertNotSame($fr->translation_group, $en->translation_group);
+
+        $this->actingAs($this->admin)->get(route('admin.pages.edit', $fr))->assertOk()->assertSee('name="translations[en]"', false)->assertSee('About us');
+        $this->put(route('admin.pages.update', $fr), ['title' => 'À propos', 'slug' => 'a-propos', 'locale' => 'fr', 'status' => 'published', 'translations' => ['en' => $en->id]])->assertSessionHasNoErrors();
+        $this->assertSame($fr->translation_group, $en->fresh()->translation_group);
+
+        // Retirée : l'anglaise repart seule.
+        $this->put(route('admin.pages.update', $fr), ['title' => 'À propos', 'slug' => 'a-propos', 'locale' => 'fr', 'status' => 'published', 'translations' => ['en' => '']]);
+        $this->assertNotSame($fr->translation_group, $en->fresh()->translation_group);
+    }
+    public function test_form_answers_can_be_searched_and_exported(): void
+    {
+        $fields = [['name' => 'nom', 'label' => 'Nom', 'type' => 'text'], ['name' => 'ville', 'label' => 'Ville', 'type' => 'text']];
+        \App\Models\FormSubmission::create(['widget_id' => 'wform00001', 'form_name' => 'Inscription', 'data' => ['nom' => 'Amani', 'ville' => 'Bukavu', '_fields' => $fields]]);
+        \App\Models\FormSubmission::create(['widget_id' => 'wform00001', 'form_name' => 'Inscription', 'data' => ['nom' => 'Zoé', 'ville' => 'Goma', '_fields' => $fields]]);
+        \App\Models\FormSubmission::create(['widget_id' => 'wform00001', 'form_name' => 'Contact', 'data' => ['name' => 'Paul', 'email' => 'paul@test.local', 'message' => 'Bonjour']]);
+
+        $this->actingAs($this->admin);
+        $this->get(route('admin.messages.index', ['q' => 'Bukavu']))->assertOk()->assertSee('Amani')->assertDontSee('Zoé')->assertDontSee('Paul');
+        $this->get(route('admin.messages.index', ['q' => 'Zoé']))->assertSee('Zoé')->assertDontSee('Amani');
+        $this->get(route('admin.messages.index', ['form' => 'Contact']))->assertSee('Paul')->assertDontSee('Amani');
+
+        $csv = $this->get(route('admin.messages.export', ['form' => 'Inscription']))->assertOk()->streamedContent();
+        $this->assertStringContainsString('"Reçu le";Formulaire;Page;Nom;Ville', $csv);
+        $this->assertStringContainsString('Inscription;—;Zoé;Goma', $csv);
+        $this->assertStringNotContainsString('Paul', $csv);
+
+        // Données personnelles : administrateurs seulement.
+        $editor = User::create(['name' => 'Éditeur', 'email' => 'editeur@test.local', 'password' => 'secret-password-1', 'role' => 'editor']);
+        $this->actingAs($editor)->get(route('admin.messages.export'))->assertForbidden();
+    }
+    public function test_large_photos_get_smaller_versions_used_by_pages(): void
+    {
+        if (! function_exists('imagewebp')) {
+            $this->markTestSkipped('GD sans WebP.');
+        }
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $file = \Illuminate\Http\UploadedFile::fake()->image('paysage.jpg', 3000, 1500);
+        $this->actingAs($this->admin)->postJson(route('admin.media.store'), ['file' => $file])->assertCreated();
+        $media = \App\Models\Media::query()->latest('id')->firstOrFail();
+
+        // Original ramené à 2 400 px, trois versions WebP à côté.
+        $this->assertSame(2400, $media->width);
+        $this->assertSame(['480', '960', '1600'], array_map('strval', array_keys($media->variants)));
+        foreach ($media->variants as $path) {
+            \Illuminate\Support\Facades\Storage::disk('public')->assertExists($path);
+        }
+
+        $page = $this->page('galerie', ['content' => ['version' => 2, 'elements' => [['id' => 'wimg000001', 'type' => 'image', 'settings' => ['media_id' => $media->id, 'alt' => 'Paysage']]]]]);
+        $this->get('/galerie')->assertOk()->assertSee('-960.webp 960w', false)->assertSee('sizes="', false);
+
+        // Utilisée par la page : gardée. Une fois la page supprimée, les versions partent avec l'original.
+        $this->deleteJson(route('admin.media.destroy', $media))->assertStatus(422);
+        $page->forceDelete();
+        $this->deleteJson(route('admin.media.destroy', $media))->assertNoContent();
+        \Illuminate\Support\Facades\Storage::disk('public')->assertMissing($media->variants['480']);
+    }
+    public function test_two_editors_do_not_overwrite_each_other_silently(): void
+    {
+        $page = $this->page('contact', ['status' => 'draft']);
+        $base = \App\Builder\EditGuard::stamp($page);
+        $content = fn (string $text) => ['version' => 2, 'elements' => [['id' => 'wtxt000001', 'type' => 'heading', 'settings' => ['text' => $text, 'tag' => 'h2']]]];
+        $editor = User::create(['name' => 'Marie', 'email' => 'marie@test.local', 'password' => 'secret-password-1', 'role' => 'editor']);
+
+        // Présence : chacun voit l'autre.
+        $this->actingAs($this->admin)->postJson(route('admin.builder.presence'), ['type' => 'page', 'id' => $page->id])->assertJsonPath('others', []);
+        $this->actingAs($editor)->postJson(route('admin.builder.presence'), ['type' => 'page', 'id' => $page->id])->assertJsonPath('others', ['Admin']);
+
+        // Marie enregistre ; l'administrateur, parti de l'ancienne version, est arrêté.
+        $this->travel(5)->seconds();
+        $this->putJson(route('admin.pages.content', $page), ['content' => $content('Version de Marie'), 'base' => $base])->assertOk();
+        $this->actingAs($this->admin)->putJson(route('admin.pages.content', $page), ['content' => $content('Version admin'), 'base' => $base])
+            ->assertStatus(409)->assertJsonPath('conflict', true)->assertJson(fn ($json) => $json->where('message', fn ($m) => str_contains($m, 'Marie'))->etc());
+        $this->assertStringContainsString('Version de Marie', json_encode($page->fresh()->content));
+        // Il choisit de remplacer : enregistré.
+        $this->putJson(route('admin.pages.content', $page), ['content' => $content('Version admin'), 'base' => $base, 'force' => true])->assertOk();
+
+        // Enregistrements automatiques successifs : une seule version « automatique » dans l'historique.
+        $revisions = $page->revisions()->count();
+        $stamp = \App\Builder\EditGuard::stamp($page->fresh());
+        $saved = $this->putJson(route('admin.pages.content', $page), ['content' => $content('Auto 1'), 'base' => $stamp, 'auto' => true])->assertOk()->json('saved_at');
+        $this->putJson(route('admin.pages.content', $page), ['content' => $content('Auto 2'), 'base' => $saved, 'auto' => true])->assertOk();
+        $this->assertSame($revisions + 1, $page->revisions()->count());
+        $this->assertStringContainsString('Auto 2', json_encode($page->revisions()->first()->content));
+    }
+    public function test_visits_are_counted_without_cookies_and_trackers_wait_for_consent(): void
+    {
+        $this->page('tarifs');
+        $visitor = ['HTTP_USER_AGENT' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Mobile', 'HTTP_REFERER' => 'https://www.google.com/search'];
+        $this->withServerVariables($visitor)->get('/tarifs')->assertOk()->assertCookieMissing('gp_consent');
+        $this->withServerVariables($visitor)->get('/')->assertOk();
+        $this->withServerVariables(['HTTP_USER_AGENT' => 'Googlebot/2.1'])->get('/tarifs');
+        $this->actingAs($this->admin)->get('/tarifs');
+
+        $report = \App\Site\Analytics::report(7);
+        $this->assertSame(2, $report['views'], 'Ni le robot ni l’administrateur connecté.');
+        $this->assertSame(1, $report['visitors']);
+        $this->assertSame(['label' => 'google.com', 'total' => 2], $report['sources'][0]);
+        $this->assertSame('mobile', $report['devices'][0]['label']);
+        $this->get(route('admin.stats.index'))->assertOk()->assertSee('/tarifs')->assertSee('google.com');
+
+        // Sans code de suivi : pas de bannière.
+        auth()->logout();
+        $this->get('/tarifs')->assertDontSee('data-gp-consent', false);
+
+        // Avec Google Analytics : chargé seulement depuis la bannière, après acceptation.
+        $this->actingAs($this->admin)->put(route('admin.stats.settings'), ['analytics_enabled' => '1', 'tracking_ga' => 'g-ab12cd34ef'])->assertSessionHasNoErrors();
+        auth()->logout();
+        $html = $this->get('/tarifs')->assertOk()->getContent();
+        $this->assertStringContainsString('data-gp-consent', $html);
+        $this->assertMatchesRegularExpression('#<template id="gp-consent-scripts"><script async src="https://www.googletagmanager.com/gtag/js\?id=G-AB12CD34EF">#', $html);
+        $this->assertSame(1, substr_count($html, 'googletagmanager.com'), 'Seulement dans le modèle inerte.');
+
+        $this->actingAs($this->admin)->put(route('admin.stats.settings'), ['tracking_ga' => 'UA-123'])->assertSessionHasErrors('tracking_ga');
+    }
 }

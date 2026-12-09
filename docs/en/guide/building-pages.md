@@ -35,6 +35,8 @@ Choose a device in the top bar: settings that allow it (sizes, margins, alignmen
 
 On a live page, *Save* keeps your changes in a **draft**: visitors still see the previous version until you click *Update*. The **History** tab lets you go back to an earlier version. *Preview* shows the page with the theme's header and footer, as visitors will see it.
 
+The builder also saves by itself, one minute after your last change (on a live page, into the draft: nothing is published without you). If someone else has the same page open, a banner says so; if they save before you, the builder warns you instead of overwriting their version.
+
 The home page always stays published: to change it, tick *Site home page* in the settings of another page.
 
 ## Trash
@@ -45,9 +47,11 @@ A deleted page or post goes to the **Trash** (tab of the page list, filter of th
 
 **Content → Media** and the builder's picker give access to every file, page by page, with a search by name or alternative text. A file in use (logo, icon, image of a page, post or template) cannot be deleted: replace it first. An author can only delete their own files.
 
+Photos are prepared on upload: a very large photo is scaled down to 2,400 pixels wide, and lighter versions are created for phones and tablets. Each visitor gets the size their screen needs.
+
 ## Several languages
 
-Tick the site's languages under **Settings → Languages**. Each page has one language; its translations are pages linked together, and visitors switch between them. The default language must have its home page.
+Tick the site's languages under **Settings → Languages**. Each page has one language; its translations are pages linked together, and visitors switch between them. The default language must have its home page. To link a page you already wrote to its translation, choose it under **Translations** in the page (or post) settings.
 
 ## Popups and menus
 
@@ -58,7 +62,9 @@ Under **Design → Theme**:
 
 ## Forms
 
-The *contact form* is often enough. The *advanced form* takes the fields you choose. Answers arrive in **Content → Messages** and by e-mail.
+The *contact form* is often enough. The *advanced form* takes the fields you choose. Answers arrive in **Content → Messages** and by e-mail. There you can search all answers, filter by form and export them (CSV, to open in a spreadsheet).
+
+The site search finds pages (their title and text) as well as posts; password-protected pages and drafts never appear in it.
 
 ## The AI assistant
 

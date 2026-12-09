@@ -43,6 +43,8 @@
                 </div>
             </fieldset>
 
+            @include('admin.partials.translations', ['choices' => $translationChoices ?? []])
+
             <fieldset class="space-y-4 border-t border-slate-100 pt-5">
                 <legend class="text-sm font-semibold text-slate-900">{{ __('Accès') }}</legend>
                 <x-field name="access_password" type="password" :label="$page->isProtected() ? __('Nouveau mot de passe de la page') : __('Mot de passe de la page (facultatif)')" autocomplete="new-password" maxlength="100"

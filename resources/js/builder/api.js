@@ -15,7 +15,10 @@ export async function api(url, { method = 'GET', body, form } = {}) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
         const msg = data?.message || (data?.errors && Object.values(data.errors)[0]?.[0]) || t('Erreur :status', { status: res.status });
-        throw new Error(res.status === 419 ? t('Session expirée : rechargez la page.') : msg);
+        const error = new Error(res.status === 419 ? t('Session expirée : rechargez la page.') : msg);
+        error.status = res.status;
+        error.data = data;
+        throw error;
     }
     return data;
 }

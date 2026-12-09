@@ -116,6 +116,10 @@ class PublicPageController extends Controller
             $query->whereHas('terms', fn ($q) => $q->whereKey($site->term->id));
         }
         if ($site->search !== null) {
+            // Les pages d'abord (première page des résultats seulement).
+            if ($request->integer('page', 1) <= 1) {
+                $site->pageResults = \App\Site\PageSearch::find($site->locale, $site->search);
+            }
             $words = array_filter(preg_split('/\s+/u', $site->search));
             foreach (array_slice($words, 0, 6) as $word) {
                 $like = '%'.addcslashes($word, '%_\\').'%';
@@ -136,6 +140,13 @@ class PublicPageController extends Controller
 
     private function notFound(SiteResponder $responder, string $locale)
     {
+        // Ancienne adresse d'une page ou d'un article déplacé (ou redirection ajoutée à la main).
+        if ($redirect = rescue(fn () => \App\Models\Redirect::match(request()->path()), null, false)) {
+            $target = str_starts_with($redirect->to_path, 'http') ? $redirect->to_path : url($redirect->to_path);
+
+            return redirect()->to($target.(request()->getQueryString() ? '?'.request()->getQueryString() : ''), 301);
+        }
+
         return $responder->respond(new SiteContext(SiteContext::NOT_FOUND, $locale), 404);
     }
 

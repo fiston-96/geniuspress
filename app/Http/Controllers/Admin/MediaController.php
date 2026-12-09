@@ -70,7 +70,13 @@ class MediaController extends Controller
         $like = '%'.$needle.'%';
         foreach ([[\App\Models\Page::class, __('la page « :title »')], [\App\Models\Post::class, __('l’article « :title »')], [\App\Models\Layout::class, __('le gabarit « :title »')]] as [$model, $label]) {
             $column = $model === \App\Models\Layout::class ? 'name' : 'title';
+            // Par son nom de fichier, ou par son identifiant (« media_id », « cover_media_id »… ; MySQL ajoute une espace après « : »).
+            $byId = [];
+            foreach (['":'.$media->id.',', '":'.$media->id.'}', '": '.$media->id.',', '": '.$media->id.'}'] as $end) {
+                $byId[] = '%media_id'.$end.'%';
+            }
             $found = $model::query()->where(fn ($q) => $q->where('content', 'like', $like)->orWhere('draft_content', 'like', $like)
+                ->orWhere(fn ($w) => array_map(fn ($p) => $w->orWhere('content', 'like', $p)->orWhere('draft_content', 'like', $p), $byId))
                 ->when($model === \App\Models\Post::class, fn ($w) => $w->orWhere('featured_media_id', $media->id)))->limit(3)->pluck($column);
             foreach ($found as $title) {
                 $uses[] = str_replace(':title', (string) $title, $label);

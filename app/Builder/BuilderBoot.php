@@ -18,8 +18,12 @@ final class BuilderBoot
 {
     public static function make(string $document, array $page, $revisions, array $urls, array $settings, array $extra = []): array
     {
+        $model = isset($page['id'], EditGuard::TYPES[$document]) ? EditGuard::TYPES[$document]::query()->withoutContent()->find($page['id']) : null;
+
         return $extra + [
             'document' => $document,
+            // Plusieurs personnes sur le même document (App\Builder\EditGuard).
+            'editing' => ['type' => $document, 'id' => $page['id'] ?? null, 'savedAt' => $model ? EditGuard::stamp($model) : null],
             'page' => $page,
             'revisions' => $revisions,
             'settings' => $settings,
@@ -38,6 +42,7 @@ final class BuilderBoot
             'i18n' => app('translator')->getLoader()->load(app()->getLocale(), '*', '*'),
             'urls' => $urls + [
                 'media' => route('admin.media.index'),
+                'presence' => route('admin.builder.presence'),
                 'blocks' => route('admin.builder.blocks.index'),
                 'blockDelete' => route('admin.builder.blocks.destroy', ['block' => '__ID__']),
                 'sections' => route('admin.builder.sections.index'),

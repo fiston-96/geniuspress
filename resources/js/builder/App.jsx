@@ -45,23 +45,59 @@ export default function App({ boot }) {
     const canUndo = useStore((s) => s.past.length > 0);
     const canRedo = useStore((s) => s.future.length > 0);
     const toastMsg = useStore((s) => s.toast);
+    const autoSavedAt = useStore((s) => s.autoSavedAt);
+    const conflict = useStore((s) => s.conflict);
+    const [others, setOthers] = useState([]);
 
-    const save = useCallback(async (publish = false) => {
+    // auto : enregistrement automatique (silencieux) ; force : remplacer une version enregistrée entre-temps.
+    const save = useCallback(async (publish = false, { auto = false, force = false } = {}) => {
         if (getState().saving) return;
+        if (auto && getState().conflict) return;
         setState({ saving: true });
         try {
             const sent = getState().content;
-            const r = await api(urls.content, { method: 'PUT', body: { content: sent, publish } });
+            const r = await api(urls.content, { method: 'PUT', body: { content: sent, publish, auto, force, base: getState().savedAt } });
             // On garde le contenu local pour ne pas perdre la sélection. Une modification faite
             // pendant l'envoi reste « non enregistrée ».
-            setState({ dirty: getState().content !== sent, status: r.status, hasDraft: r.has_draft, savedAt: r.saved_at, revisions: r.revisions });
-            toast(publish ? t('Page publiée ✔') : r.has_draft ? t('Brouillon enregistré : publiez pour le mettre en ligne') : t('Modifications enregistrées ✔'), 'success');
+            setState({ dirty: getState().content !== sent, status: r.status, hasDraft: r.has_draft, savedAt: r.saved_at, revisions: r.revisions, conflict: null, autoSavedAt: auto ? new Date() : null });
+            if (!auto) toast(publish ? t('Page publiée ✔') : r.has_draft ? t('Brouillon enregistré : publiez pour le mettre en ligne') : t('Modifications enregistrées ✔'), 'success');
         } catch (e) {
-            toast(e.message, 'error');
+            if (e.status === 409) {
+                // Quelqu'un a enregistré depuis l'ouverture : rien n'est écrasé sans le demander.
+                setState({ conflict: e.message, saving: false });
+                if (!auto && confirm(`${e.message}\n\n${t('Enregistrer quand même votre version ?')}`)) {
+                    return await save(publish, { force: true });
+                }
+            } else if (!auto) {
+                toast(e.message, 'error');
+            }
         } finally {
             setState({ saving: false });
         }
     }, [urls.content]);
+
+    // Enregistrement automatique : une minute après la dernière modification (le brouillon d'une page en ligne
+    // reste un brouillon : rien n'est publié).
+    const content = useStore((s) => s.content);
+    useEffect(() => {
+        if (!dirty) return undefined;
+        const timer = setTimeout(() => { if (getState().dirty) save(false, { auto: true }); }, 60000);
+        return () => clearTimeout(timer);
+    }, [content, dirty, save]);
+
+    // Présence : qui d'autre a ce document ouvert dans le builder (signalé toutes les 30 s).
+    useEffect(() => {
+        const editing = boot.editing;
+        if (!urls.presence || !editing?.id) return undefined;
+        const ping = () => api(urls.presence, { method: 'POST', body: { type: editing.type, id: editing.id } })
+            .then((r) => setOthers(r.others ?? []))
+            .catch(() => {});
+        ping();
+        const timer = setInterval(ping, 30000);
+        const leave = () => navigator.sendBeacon?.(urls.presence, new Blob([JSON.stringify({ type: editing.type, id: editing.id, leave: true, _token: boot.csrf })], { type: 'application/json' }));
+        window.addEventListener('pagehide', leave);
+        return () => { clearInterval(timer); window.removeEventListener('pagehide', leave); };
+    }, [urls.presence]);
 
     const preview = () => {
         const form = document.createElement('form');
@@ -134,7 +170,8 @@ export default function App({ boot }) {
                         <p className="truncate text-xs text-slate-500">
                             {status === 'published' ? <span className="text-emerald-600">{t('● Publiée')}</span> : <span className="text-amber-600">{t('● Brouillon')}</span>}
                             {dirty ? <span className="ml-2">{t('· modifications non enregistrées')}</span>
-                                : hasDraft && status === 'published' && <span className="ml-2">{t('· brouillon non publié')}</span>}
+                                : autoSavedAt ? <span className="ml-2">{t('· enregistré automatiquement à :time', { time: autoSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })}</span>
+                                    : hasDraft && status === 'published' && <span className="ml-2">{t('· brouillon non publié')}</span>}
                         </p>
                     </div>
                 </div>
@@ -173,6 +210,22 @@ export default function App({ boot }) {
                     </button>
                 </div>
             </header>
+
+            {/* Plusieurs personnes sur le même document : qui d'autre l'a ouvert, et version enregistrée entre-temps. */}
+            {(others.length > 0 || conflict) && (
+                <div className="flex shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800" role="status">
+                    <UiIcon name="triangle-alert" className="h-4 w-4 shrink-0" />
+                    <p className="min-w-0 flex-1">
+                        {conflict || t(':names modifie aussi ce document en ce moment : enregistrez souvent, la dernière version enregistrée l’emporte.', { names: others.join(', ') })}
+                    </p>
+                    {conflict && (
+                        <button className="shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-1 text-xs font-semibold hover:bg-amber-100"
+                            onClick={() => { setState({ dirty: false }); window.location.reload(); }}>
+                            {t('Recharger sa version')}
+                        </button>
+                    )}
+                </div>
+            )}
 
             <div className="flex min-h-0 flex-1">
                 <Panel boot={boot} />

@@ -11,7 +11,7 @@ Ouvrez `/admin` à la suite de l'adresse de votre site et connectez-vous. Le men
 | Contenu | Pages, articles, médias, messages reçus, commentaires |
 | Boutique | Caisse, ventes, produits, stock… (si la boutique est activée, voir [Gérer sa boutique](boutique.md)) |
 | Design | Modèles de sites, thème (en-tête, pied de page…), apparence |
-| Marketing | Newsletter |
+| Marketing | Statistiques, newsletter, redirections |
 | Système | Plugins, sauvegarde, mises à jour, utilisateurs, réglages |
 
 Chacun ne voit que ce que son rôle permet.
@@ -51,4 +51,14 @@ Un rôle de boutique (gérant, caissier, magasinier, comptable) peut s'y ajouter
 2. Envoyez-vous un message avec le formulaire de contact : il doit arriver dans **Messages** et dans votre boîte e-mail (sinon, voyez **Réglages → E-mails**).
 3. Remplissez le titre et la description de chaque page (**Réglages SEO** dans le builder).
 4. Faites une première [sauvegarde](sauvegarde.md) et choisissez une sauvegarde automatique.
+
+## Statistiques et cookies
+
+**Marketing → Statistiques** montre l'audience du site (pages vues, visiteurs, pages les plus vues, sources, appareils) sur 7, 30 ou 90 jours. Elle est mesurée sans cookie ni donnée personnelle : aucune bannière n'est nécessaire. Vos propres visites, quand vous êtes connecté, et les robots ne sont pas comptés.
+
+Vous pouvez y ajouter Google Analytics (son identifiant `G-…`) ou un autre code de suivi (pixel publicitaire…). Ces outils déposent des cookies : une bannière de consentement apparaît alors d'elle-même, et ils ne se chargent qu'après « Accepter ». Indiquez votre page de confidentialité ; un lien vers `#cookies`, dans le pied de page par exemple, permet au visiteur de changer d'avis.
+
+## Redirections
+
+Quand une page ou un article en ligne change d'adresse, l'ancienne adresse mène automatiquement à la nouvelle (redirection 301) : les liens déjà partagés continuent de marcher. **Marketing → Redirections** les liste et permet d'en ajouter (adresses d'un ancien site, lien imprimé…).
 5. Retirez le mode maintenance et autorisez l'indexation.

@@ -16,6 +16,7 @@
             @include('public.partials.search-form', ['value' => $site->search])
         @endif
     </header>
+    @include('public.partials.search-pages')
     @if ($posts && $posts->count())
         <div class="gp-post-grid">
             @foreach ($posts as $post)
@@ -24,6 +25,6 @@
         </div>
         @include('public.partials.pagination', ['paginator' => $posts])
     @else
-        <p class="gp-archive__empty">{{ $site->kind === \App\Site\SiteContext::SEARCH ? __('Aucun article ne correspond à votre recherche.', [], $locale) : __('Aucun article pour le moment.', [], $locale) }}</p>
+        <p class="gp-archive__empty">{{ $site->kind === \App\Site\SiteContext::SEARCH ? ($site->pageResults?->isNotEmpty() ? '' : __('Aucun article ne correspond à votre recherche.', [], $locale)) : __('Aucun article pour le moment.', [], $locale) }}</p>
     @endif
 </section>

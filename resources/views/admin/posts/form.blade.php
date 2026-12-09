@@ -44,6 +44,7 @@
                     <p class="mt-1 text-xs text-slate-500">{{ __('Par défaut : le résumé.') }}</p>
                 </div>
             </fieldset>
+            @include('admin.partials.translations', ['choices' => $translationChoices])
         </div>
 
         <aside class="space-y-5">

@@ -48,6 +48,9 @@ final class SiteContext
     /** Page protégée par mot de passe, pas encore déverrouillée : on affiche le formulaire d'accès. */
     public bool $locked = false;
 
+    /** Recherche : pages trouvées (App\Site\PageSearch), affichées avant les articles. */
+    public ?\Illuminate\Support\Collection $pageResults = null;
+
     /**
      * Boutique en ligne : produit affiché, catégorie, commande, recherche, liste paginée des
      * produits (« products »), etc. Vide ailleurs.

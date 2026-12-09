@@ -30,9 +30,37 @@ class Renderer
         $ctx->taken = $taken;
         $ctx->scope = $scope;
 
-        $html = $this->children($tree['elements'] ?? [], null, 0, $ctx);
+        $html = self::responsiveImages($this->children($tree['elements'] ?? [], null, 0, $ctx), $ctx->mediaItems());
 
         return ['html' => $html, 'css' => $ctx->stylesheet(), 'fonts' => $ctx->fonts(), 'ids' => array_keys($ctx->used)];
+    }
+
+    /**
+     * Images de la médiathèque qui ont des versions réduites (App\Support\ImageVariants) :
+     * « srcset » ajouté, le navigateur télécharge la taille utile à l'écran.
+     *
+     * @param  array<int, Media>  $media
+     */
+    public static function responsiveImages(string $html, array $media): string
+    {
+        $sets = [];
+        foreach ($media as $item) {
+            if ($set = $item->srcset()) {
+                $sets[e($item->url)] = $set;
+            }
+        }
+        if (! $sets || ! str_contains($html, '<img')) {
+            return $html;
+        }
+
+        return preg_replace_callback('/<img\b[^>]*>/i', function ($m) use ($sets) {
+            $tag = $m[0];
+            if (str_contains($tag, 'srcset=') || ! preg_match('/\ssrc="([^"]+)"/', $tag, $src) || ! isset($sets[$src[1]])) {
+                return $tag;
+            }
+
+            return substr($tag, 0, 4).' srcset="'.e($sets[$src[1]]).'" sizes="(max-width: 768px) 100vw, 75vw"'.substr($tag, 4);
+        }, $html);
     }
 
     /** Parcourt tous les éléments de l'arbre, conteneurs compris. */

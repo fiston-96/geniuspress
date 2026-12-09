@@ -55,7 +55,9 @@
             ['admin.appearance.edit', __('Apparence'), 'palette'],
         ]];
         $groups[] = [__('Marketing'), [
+            ['admin.stats.index', __('Statistiques'), 'chart-column'],
             ['admin.newsletter.index', __('Newsletter'), 'mail'],
+            ['admin.redirects.index', __('Redirections'), 'link'],
         ]];
         $groups[] = [__('Système'), array_values(array_filter([
             ['admin.plugins.index', __('Plugins'), 'puzzle'],

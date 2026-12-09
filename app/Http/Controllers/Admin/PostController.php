@@ -103,6 +103,9 @@ class PostController extends Controller
         }
         $post->save();
         $this->syncTerms($post, $data);
+        if (is_array($request->input('translations'))) {
+            \App\Site\Translations::link($post, $request->input('translations'));
+        }
         Hooks::dispatch('post.saved', $post);
 
         return back()->with('status', $post->isScheduled() ? __('Article programmé.') : __('Article enregistré.'));
@@ -160,8 +163,11 @@ class PostController extends Controller
     public function saveContent(Request $request, Post $post, DocumentSaver $saver)
     {
         \Illuminate\Support\Facades\Gate::authorize('edit-post', $post);
-        $request->validate(['content' => ['required', 'array'], 'publish' => ['sometimes', 'boolean']]);
-        $result = $saver->save($post, $request->input('content'), $request->boolean('publish'), $request->user());
+        $request->validate(['content' => ['required', 'array'], 'publish' => ['sometimes', 'boolean'], 'auto' => ['sometimes', 'boolean']]);
+        if ($conflict = \App\Builder\EditGuard::conflict($post, $request)) {
+            return $conflict;
+        }
+        $result = $saver->save($post, $request->input('content'), $request->boolean('publish'), $request->user(), $request->boolean('auto'));
         Hooks::dispatch('post.saved', $post);
         if ($request->boolean('publish')) {
             Hooks::dispatch('post.published', $post);
@@ -196,6 +202,7 @@ class PostController extends Controller
             'locales' => $this->locales(),
             'categories' => Term::query()->where('taxonomy', Term::CATEGORY)->orderBy('name')->get()->groupBy('locale'),
             'images' => Media::query()->where('mime_type', 'like', 'image/%')->latest('id')->limit(60)->get(),
+            'translationChoices' => $post->exists ? \App\Site\Translations::choices($post, $this->locales()) : [],
         ]);
     }
 

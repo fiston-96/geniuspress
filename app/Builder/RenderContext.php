@@ -265,6 +265,12 @@ class RenderContext
         return $id ? ($this->media[$id] ?? null) : null;
     }
 
+    /** @return array<int, Media> médias préchargés pour ce rendu */
+    public function mediaItems(): array
+    {
+        return $this->media;
+    }
+
     /** Remplace #gp-{id} par #{ancre} dans les règles déjà collectées. */
     public function renameId(string $id, string $htmlId): void
     {

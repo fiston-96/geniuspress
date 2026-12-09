@@ -1015,3 +1015,49 @@ document.querySelectorAll('[data-gp-payment-wait]').forEach((box) => {
     };
     setTimeout(check, 6000);
 });
+
+// Consentement aux cookies (App\Site\Consent) : les codes de suivi ne sont chargés qu'après « Accepter ».
+// Choix gardé 6 mois (cookie « gp_consent ») ; un lien « #cookies » rouvre la bannière.
+(() => {
+    const banner = document.querySelector('[data-gp-consent]');
+    const scripts = document.getElementById('gp-consent-scripts');
+    if (!banner || !scripts) return;
+    const choice = (document.cookie.match(/(?:^|;\s*)gp_consent=(yes|no)/) || [])[1];
+    let loaded = false;
+    const load = () => {
+        if (loaded) return;
+        loaded = true;
+        // Un script inséré depuis un <template> ne s'exécute pas : on le recrée.
+        scripts.content.childNodes.forEach((node) => {
+            if (node.nodeName === 'SCRIPT') {
+                const s = document.createElement('script');
+                [...node.attributes].forEach((a) => s.setAttribute(a.name, a.value));
+                s.textContent = node.textContent;
+                document.head.appendChild(s);
+            } else {
+                document.body.appendChild(node.cloneNode(true));
+            }
+        });
+    };
+    const remember = (value) => {
+        document.cookie = `gp_consent=${value}; max-age=${60 * 60 * 24 * 182}; path=/; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
+    };
+    if (choice === 'yes') load();
+    else if (!choice) banner.hidden = false;
+    banner.addEventListener('click', (e) => {
+        const button = e.target.closest('[data-gp-consent-choice]');
+        if (!button) return;
+        const value = button.dataset.gpConsentChoice;
+        remember(value);
+        banner.hidden = true;
+        if (value === 'yes') load();
+        // Refus après une acceptation : les scripts déjà chargés partent au prochain affichage.
+        else if (loaded) location.reload();
+    });
+    document.addEventListener('click', (e) => {
+        if (e.target.closest('a[href$="#cookies"]')) {
+            e.preventDefault();
+            banner.hidden = false;
+        }
+    });
+})();
