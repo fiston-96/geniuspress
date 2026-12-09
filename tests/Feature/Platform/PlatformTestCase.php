@@ -25,6 +25,8 @@ abstract class PlatformTestCase extends TestCase
             'geniuspress.platform.payment_gateway' => 'sandbox',
             'geniuspress.platform.domain_registrar' => 'sandbox',
             'geniuspress.license.key' => null,
+            // Double authentification des exploitants : testée à part (OperatorTwoFactorTest).
+            'geniuspress.platform.operator_two_factor' => false,
         ]);
         // Site installé (verrou du bac à sable des tests).
         file_put_contents(config('geniuspress.install_lock'), 'test');

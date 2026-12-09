@@ -141,6 +141,7 @@
                             <p class="truncate px-3 py-2 text-xs text-slate-500">{{ $operator?->email }}</p>
                             <a href="{{ route('console.notifications.index') }}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-night hover:bg-cream"><x-icon name="bell" class="h-4 w-4" />{{ __('Notifications') }}</a>
                             <a href="{{ route('console.integrations.index') }}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-night hover:bg-cream"><x-icon name="plug" class="h-4 w-4" />{{ __('Intégrations') }}</a>
+                            <a href="{{ route('console.two-factor.show') }}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-night hover:bg-cream"><x-icon name="shield-check" class="h-4 w-4" />{{ __('Double authentification') }}</a>
                             <form method="POST" action="{{ route('console.logout') }}" class="mt-1 border-t border-line pt-1">@csrf
                                 <button class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-red-700 hover:bg-red-50"><x-icon name="log-out" class="h-4 w-4" />{{ __('Se déconnecter') }}</button>
                             </form>

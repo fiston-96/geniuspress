@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
 class OperatorCommand extends Command
 {
     protected $signature = 'geniuspress:operator
-        {action : create, password, disable, enable ou list}
+        {action : create, password, disable, enable, reset-2fa ou list}
         {email? : adresse e-mail de l’exploitant}
         {--name= : nom affiché}
         {--password= : mot de passe (10 caractères minimum)}
@@ -30,7 +30,8 @@ class OperatorCommand extends Command
             'password' => $this->changePassword(),
             'disable', 'enable' => $this->toggle($this->argument('action') === 'enable'),
             'list' => $this->listOperators(),
-            default => $this->fail(__('Action inconnue : create, password, disable, enable ou list.')),
+            'reset-2fa' => $this->resetTwoFactor(),
+            default => $this->fail(__('Action inconnue : create, password, disable, enable, reset-2fa ou list.')),
         };
     }
 
@@ -65,6 +66,22 @@ class OperatorCommand extends Command
         } else {
             $this->info(__('Exploitant créé.'));
         }
+
+        return self::SUCCESS;
+    }
+
+    /** Téléphone perdu, plus aucun code de secours ni autre exploitant : la double authentification est à refaire. */
+    private function resetTwoFactor(): int
+    {
+        $operator = Operator::query()->where('email', Str::lower(trim((string) $this->argument('email'))))->first();
+        if (! $operator) {
+            $this->error(__('Exploitant introuvable.'));
+
+            return self::FAILURE;
+        }
+        $operator->disableTwoFactor();
+        $operator->forceFill(['remember_token' => Str::random(60)])->save();
+        $this->info(__('Double authentification réinitialisée : elle sera demandée de nouveau à la prochaine connexion.'));
 
         return self::SUCCESS;
     }

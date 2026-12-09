@@ -17,10 +17,16 @@
                             <span class="block truncate text-xs text-slate-500">{{ $operator->email }} · {{ $operator->last_login_at ? __('dernière connexion :date', ['date' => $operator->last_login_at->diffForHumans()]) : __('jamais connecté') }}</span>
                         </span>
                         <span @class(['inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold', 'bg-emerald-50 text-emerald-700' => $operator->isActive(), 'bg-slate-100 text-slate-500' => ! $operator->isActive()])><span class="h-1.5 w-1.5 rounded-full bg-current"></span>{{ $operator->isActive() ? __('Actif') : __('Désactivé') }}</span>
+                        <span @class(['grid h-6 w-6 place-items-center rounded-full', 'bg-emerald-50 text-emerald-700' => $operator->hasTwoFactor(), 'bg-amber-50 text-amber-700' => ! $operator->hasTwoFactor()]) title="{{ $operator->hasTwoFactor() ? __('Double authentification activée') : __('Double authentification pas encore configurée') }}" aria-label="{{ $operator->hasTwoFactor() ? __('Double authentification activée') : __('Double authentification pas encore configurée') }}"><x-icon :name="$operator->hasTwoFactor() ? 'shield-check' : 'lock-open'" class="h-3.5 w-3.5" /></span>
                         <div class="flex items-center gap-1">
                             @if ($operator->isActive())
                                 <form method="POST" action="{{ route('console.operators.resend', $operator) }}">@csrf
                                     <button class="grid h-8 w-8 place-items-center rounded-lg text-slate-600 hover:bg-cream hover:text-night" title="{{ __('Envoyer un lien pour choisir un mot de passe') }}" aria-label="{{ __('Envoyer un lien pour choisir un mot de passe') }}"><x-icon name="send" class="h-4 w-4" /></button>
+                                </form>
+                            @endif
+                            @if ($operator->hasTwoFactor() && ! $operator->is(auth('operator')->user()))
+                                <form method="POST" action="{{ route('console.operators.two-factor', $operator) }}">@csrf @method('PUT')
+                                    <button class="grid h-8 w-8 place-items-center rounded-lg text-slate-600 hover:bg-cream hover:text-night" title="{{ __('Réinitialiser la double authentification (téléphone perdu)') }}" aria-label="{{ __('Réinitialiser la double authentification (téléphone perdu)') }}" onclick="return confirm(@js(__('Réinitialiser la double authentification de cet exploitant ? Il devra la configurer de nouveau.')))"><x-icon name="rotate-ccw" class="h-4 w-4" /></button>
                                 </form>
                             @endif
                             @unless ($operator->is(auth('operator')->user()))

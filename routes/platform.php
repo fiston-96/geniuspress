@@ -143,14 +143,21 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
     $console()->name('console.')->middleware('guest:operator')->group(function () {
         Route::get('/connexion', [Console\AuthController::class, 'show'])->name('login');
         Route::post('/connexion', [Console\AuthController::class, 'login'])->middleware('throttle:platform-auth');
+        Route::get('/connexion/code', [Console\AuthController::class, 'challenge'])->name('two-factor.challenge');
+        Route::post('/connexion/code', [Console\AuthController::class, 'verify'])->middleware('throttle:5,1');
         Route::get('/mot-de-passe-oublie', [PasswordResetController::class, 'request'])->defaults('audience', 'operator')->name('password.request');
         Route::post('/mot-de-passe-oublie', [PasswordResetController::class, 'email'])->defaults('audience', 'operator')->middleware('throttle:6,1')->name('password.email');
         Route::get('/nouveau-mot-de-passe/{token}', [PasswordResetController::class, 'edit'])->defaults('audience', 'operator')->name('password.reset');
         Route::post('/nouveau-mot-de-passe', [PasswordResetController::class, 'update'])->defaults('audience', 'operator')->middleware('throttle:6,1')->name('password.update');
     });
 
-    $console()->name('console.')->middleware(['auth:operator', 'auth.session', \App\Platform\Http\Middleware\EnsureOperatorActive::class])->group(function () {
+    $console()->name('console.')->middleware(['auth:operator', 'auth.session', \App\Platform\Http\Middleware\EnsureOperatorActive::class, \App\Platform\Http\Middleware\EnsureOperatorTwoFactor::class])->group(function () {
         Route::post('/deconnexion', [Console\AuthController::class, 'logout'])->name('logout');
+        // Double authentification (obligatoire : tant qu'elle n'est pas configurée, la console mène ici).
+        Route::get('/securite', [Console\TwoFactorController::class, 'show'])->name('two-factor.show');
+        Route::post('/securite', [Console\TwoFactorController::class, 'confirm'])->middleware('throttle:10,1')->name('two-factor.confirm');
+        Route::post('/securite/codes-de-secours', [Console\TwoFactorController::class, 'recovery'])->middleware('throttle:10,1')->name('two-factor.recovery');
+        Route::put('/exploitants/{operator}/double-authentification', [Console\TwoFactorController::class, 'reset'])->name('operators.two-factor');
         Route::get('/notifications', [NotificationController::class, 'index'])->defaults('audience', 'operator')->name('notifications.index');
         Route::post('/notifications/tout-lire', [NotificationController::class, 'readAll'])->defaults('audience', 'operator')->name('notifications.read');
         Route::get('/notifications/{id}', [NotificationController::class, 'open'])->defaults('audience', 'operator')->whereUuid('id')->name('notifications.open');
