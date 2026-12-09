@@ -204,6 +204,29 @@
                     @endforeach
                 </div>
             </div>
+            {{-- Fuseau horaire : heures affichées, journées de vente, publications programmées. --}}
+            @php($timezone = \App\Support\SiteTimezone::current())
+            <label class="block text-sm font-medium text-slate-700">{{ __('Fuseau horaire') }}
+                <select name="timezone" id="site-timezone" data-chosen="{{ \App\Support\SiteTimezone::valid($settings['timezone'] ?? null) ? '1' : '' }}" class="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    @foreach (\App\Support\SiteTimezone::options() as $region => $zones)
+                        <optgroup label="{{ $region }}">
+                            @foreach ($zones as $zone)<option value="{{ $zone }}" @selected(old('timezone', $timezone) === $zone)>{{ str_replace('_', ' ', $zone) }}</option>@endforeach
+                        </optgroup>
+                    @endforeach
+                </select>
+                <span class="mt-1 block text-xs font-normal text-slate-500">{{ __('Heure actuelle : :time (:offset). Sert aux heures des ventes, aux journées des rapports et aux publications programmées.', ['time' => now()->format('H:i'), 'offset' => \App\Support\SiteTimezone::offset($timezone)]) }}</span>
+                <span id="site-timezone-hint" class="mt-1 hidden text-xs font-normal text-amber-700">{{ __('Proposé d’après cet appareil : vérifiez, puis enregistrez.') }}</span>
+            </label>
+            <script>
+                // Aucun fuseau choisi : celui de l'appareil est proposé (rien n'est enregistré sans « Enregistrer »).
+                (() => {
+                    const select = document.getElementById('site-timezone');
+                    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+                    if (select.dataset.chosen || !zone || zone === select.value || !select.querySelector(`option[value="${CSS.escape(zone)}"]`)) return;
+                    select.value = zone;
+                    document.getElementById('site-timezone-hint').classList.remove('hidden');
+                })();
+            </script>
         </section>
 
         <section id="ia" class="scroll-mt-20 space-y-4 rounded-xl border border-slate-200 bg-white p-6">

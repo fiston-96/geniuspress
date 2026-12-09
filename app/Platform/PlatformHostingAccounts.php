@@ -89,7 +89,7 @@ class PlatformHostingAccounts implements HostingAccounts
 
         // Jamais l'empreinte du mot de passe du client : un autre administrateur de son site pourrait la lire
         // (sauvegarde) et chercher le mot de passe de son compte. Il entre dans son site en un clic depuis son espace.
-        return $customer ? new SiteOwner($accountId, $customer->name, $customer->email, null, $customer->locale) : null;
+        return $customer ? new SiteOwner($accountId, $customer->name, $customer->email, null, $customer->locale, $customer->country) : null;
     }
 
     /**

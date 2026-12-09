@@ -14,5 +14,6 @@ final class SiteOwner
         public readonly string $email,
         public readonly ?string $passwordHash = null,
         public readonly ?string $locale = null,
+        public readonly ?string $country = null,
     ) {}
 }

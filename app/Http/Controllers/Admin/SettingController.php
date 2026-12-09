@@ -58,6 +58,7 @@ class SettingController extends Controller
             'locales' => ['required', 'array', 'min:1'],
             'locales.*' => ['in:'.implode(',', array_keys(self::AVAILABLE_LOCALES))],
             'default_locale' => ['required', 'in:'.implode(',', array_keys(self::AVAILABLE_LOCALES))],
+            'timezone' => ['nullable', 'string', 'timezone:all'],
             'organization_description' => ['nullable', 'string', 'max:3000'],
             'forms_email' => ['nullable', 'email', 'max:190'],
             'anthropic_api_key' => ['nullable', 'string', 'max:300', 'regex:/^sk-ant-[A-Za-z0-9_\-]+$/'],

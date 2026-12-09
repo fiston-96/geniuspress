@@ -24,7 +24,7 @@ Vous pouvez aussi commencer d'une page vide, ou demander une première version �
 
 ## Régler l'identité du site
 
-- **Système → Réglages** : nom, slogan, logo, couleurs, polices, style des titres, des liens et des boutons, langues, référencement, adresse qui reçoit les messages des formulaires. Une couleur changée ici change partout où elle est utilisée.
+- **Système → Réglages** : nom, slogan, logo, couleurs, polices, style des titres, des liens et des boutons, langues, **fuseau horaire**, référencement, adresse qui reçoit les messages des formulaires. Une couleur changée ici change partout où elle est utilisée. Le fuseau horaire (proposé d'après votre appareil, ou d'après votre pays sur un site hébergé) règle l'heure des ventes, les journées des rapports et les publications programmées.
 - **Design → Apparence** : menus, icône du site, en-tête et pied de page simples.
 - **Design → Thème** : en-tête et pied de page construits dans le builder, présentation des articles, page introuvable, fenêtres surgissantes.
 

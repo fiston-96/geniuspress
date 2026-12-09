@@ -67,6 +67,8 @@ class LocalSiteProvisioner implements SiteProvisioner
             file_put_contents($setup, json_encode([
                 'site_name' => $site->name,
                 'locale' => $owner->locale && $owner->locale === 'en' ? 'en' : 'fr',
+                // Fuseau horaire du pays du client, modifiable dans les réglages du site.
+                'timezone' => \App\Support\SiteTimezone::forCountry($owner->country),
                 'owner' => ['name' => $owner->name, 'email' => $owner->email, 'password_hash' => $owner->passwordHash, 'locale' => $owner->locale],
             ]));
             @chmod($setup, 0600);

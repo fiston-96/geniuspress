@@ -24,7 +24,7 @@ You can also start from an empty page, or ask the AI assistant for a first versi
 
 ## Setting the site's identity
 
-- **System → Settings**: name, tagline, logo, colors, fonts, style of headings, links and buttons, languages, search engines, address that receives form messages. A color changed here changes everywhere it is used.
+- **System → Settings**: name, tagline, logo, colors, fonts, style of headings, links and buttons, languages, **time zone**, search engines, address that receives form messages. A color changed here changes everywhere it is used. The time zone (suggested from your device, or from your country on a hosted site) sets the time of sales, the days of reports and scheduled publishing.
 - **Design → Appearance**: menus, site icon, simple header and footer.
 - **Design → Theme**: header and footer built in the builder, post layout, page not found, popups.
 

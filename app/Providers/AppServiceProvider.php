@@ -154,6 +154,11 @@ class AppServiceProvider extends ServiceProvider
             $this->app->make(InstallState::class)->prepare();
         }
 
+        // Fuseau horaire du site (réglage) : heures, journées de vente, programmation.
+        if ($this->app->runningUnitTests() || $this->app->make(InstallState::class)->isInstalled()) {
+            rescue(fn () => \App\Support\SiteTimezone::apply(), report: false);
+        }
+
         Gate::define('admin', fn (User $user) => $user->isAdmin());
         // Pages, catégories, gabarits d'articles des autres : administrateurs et éditeurs (pas les auteurs).
         Gate::define('pages', fn (User $user) => $user->canEditSite());

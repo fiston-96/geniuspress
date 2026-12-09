@@ -5549,5 +5549,8 @@
     "Avoir imputé sur d’autres dettes": "Credit note applied to other debts",
     "Document envoyé par e-mail": "Document sent by e-mail",
     "Retour au fournisseur": "Return to supplier",
-    "Achat clôturé sans le reste": "Purchase closed without the rest"
+    "Achat clôturé sans le reste": "Purchase closed without the rest",
+    "Fuseau horaire": "Time zone",
+    "Heure actuelle : :time (:offset). Sert aux heures des ventes, aux journées des rapports et aux publications programmées.": "Current time: :time (:offset). Used for the time of sales, the days of reports and scheduled publishing.",
+    "Proposé d’après cet appareil : vérifiez, puis enregistrez.": "Suggested from this device: check it, then save."
 }

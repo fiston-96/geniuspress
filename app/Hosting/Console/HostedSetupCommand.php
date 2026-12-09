@@ -63,7 +63,8 @@ class HostedSetupCommand extends Command
             ]);
 
             $locale = $setup['locale'] ?? 'fr';
-            Setting::write(['site_name' => $setup['site_name'], 'locales' => [$locale]]);
+            Setting::write(['site_name' => $setup['site_name'], 'locales' => [$locale]]
+                + (\App\Support\SiteTimezone::valid($setup['timezone'] ?? null) ? ['timezone' => $setup['timezone']] : []));
             Page::create([
                 'title' => $locale === 'en' ? 'Home' : 'Accueil',
                 'slug' => $locale === 'en' ? 'home' : 'accueil',
