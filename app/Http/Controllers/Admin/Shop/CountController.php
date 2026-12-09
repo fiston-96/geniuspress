@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Shop;
 use App\Commerce\Commerce;
 use App\Commerce\Models\Location;
 use App\Commerce\Models\Product;
+use App\Commerce\Models\ShopLog;
 use App\Commerce\Models\Stock as StockRow;
 use App\Commerce\Models\StockCount;
 use App\Commerce\Sequence;
@@ -84,6 +85,7 @@ class CountController extends Controller
         if ($request->boolean('apply')) {
             try {
                 $changed = Stock::applyCount($count);
+                ShopLog::record('stock.counted', $count, ['number' => $count->number, 'adjusted' => $changed]);
             } catch (StockException $e) {
                 return back()->withErrors(['count' => $e->getMessage()]);
             }

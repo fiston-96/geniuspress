@@ -285,6 +285,65 @@ class CommerceCatalogTest extends TestCase
         $this->assertSame(17.0, $rice->stockAt($main->id));
         $this->assertSame(8.0, $oil->stockAt($main->id), 'Un produit non compté garde son stock.');
         $this->actingAs($admin)->put(route('admin.shop.counts.update', $count), ['counted' => []])->assertStatus(422);
+        $this->assertDatabaseHas('shop_logs', ['action' => 'stock.counted', 'subject_type' => 'StockCount', 'subject_id' => $count->id]);
+    }
+
+    public function test_manual_stock_corrections_are_written_to_the_shop_log(): void
+    {
+        $main = $this->shop();
+        $admin = $this->user();
+        $honey = $this->product(['name' => 'Miel de fleurs']);
+        Stock::move($honey, $main->id, 40, StockMovement::INITIAL);
+
+        $this->actingAs($admin)->post(route('admin.shop.stock.adjust', $honey), ['location_id' => $main->id, 'mode' => 'remove', 'quantity' => 1, 'reason' => 'loss', 'note' => 'Pot tombé'])->assertRedirect();
+        $log = \App\Commerce\Models\ShopLog::query()->where('action', 'stock.adjusted')->sole();
+        $this->assertSame($admin->id, $log->user_id);
+        $this->assertSame(['product' => 'Miel de fleurs', 'location' => $main->name, 'reason' => 'Perte ou casse', 'quantity' => -1, 'balance' => 39, 'note' => 'Pot tombé'], $log->data);
+        $this->actingAs($admin)->get(route('admin.shop.logs.index'))->assertOk()->assertSee('Stock ajusté à la main')->assertSee(route('admin.shop.products.edit', $honey), false);
+
+        // Rien ne change : pas de mouvement, rien au journal.
+        $this->actingAs($admin)->post(route('admin.shop.stock.adjust', $honey), ['location_id' => $main->id, 'mode' => 'set', 'quantity' => 39, 'reason' => 'adjustment'])->assertRedirect();
+        $this->assertSame(1, \App\Commerce\Models\ShopLog::query()->where('action', 'stock.adjusted')->count());
+    }
+
+    public function test_the_purchases_report_counts_received_goods_by_supplier_and_product(): void
+    {
+        $main = $this->shop();
+        $admin = $this->user();
+        $rucher = Supplier::create(['name' => 'Rucher des Collines', 'is_active' => true]);
+        $grossiste = Supplier::create(['name' => 'Grossiste du Marché', 'is_active' => true]);
+        $honey = $this->product(['name' => 'Miel de fleurs']);
+        $rice = $this->product(['name' => 'Riz parfumé']);
+        $order = function (Supplier $supplier, array $lines, bool $receive) use ($admin, $main) {
+            $this->actingAs($admin)->post(route('admin.shop.purchases.store'), ['supplier_id' => $supplier->id, 'location_id' => $main->id, 'then' => 'order', 'lines' => $lines])->assertRedirect();
+            $purchase = Purchase::query()->latest('id')->firstOrFail();
+            if ($receive) {
+                $this->actingAs($admin)->post(route('admin.shop.purchases.receive', $purchase), ['all' => '1'])->assertRedirect();
+            }
+
+            return $purchase;
+        };
+        $order($rucher, [['product_id' => $honey->id, 'quantity' => '24', 'unit_cost' => '7.20', 'tax_rate' => '0']], true);
+        $order($grossiste, [['product_id' => $rice->id, 'quantity' => '10', 'unit_cost' => '3', 'tax_rate' => '10'], ['product_id' => $honey->id, 'quantity' => '6', 'unit_cost' => '7', 'tax_rate' => '0']], true);
+        $order($grossiste, [['product_id' => $rice->id, 'quantity' => '99', 'unit_cost' => '3', 'tax_rate' => '0']], false); // commandé, pas reçu
+
+        $reports = new \App\Commerce\Reports(\App\Commerce\Period::fromRequest(request()));
+        $bySupplier = collect($reports->purchases('fournisseur')['rows'])->keyBy('label');
+        $this->assertSame(172.8, $bySupplier['Rucher des Collines']['ht']);
+        $this->assertSame(72.0, $bySupplier['Grossiste du Marché']['ht']);
+        $this->assertSame(3.0, $bySupplier['Grossiste du Marché']['tax']);
+        $this->assertSame(1, $bySupplier['Grossiste du Marché']['documents'], 'L’achat pas encore reçu n’est pas compté.');
+        $byProduct = collect($reports->purchases('produit')['rows'])->keyBy('label');
+        $this->assertSame(30.0, $byProduct['Miel de fleurs']['quantity']);
+        $this->assertSame(214.8, $byProduct['Miel de fleurs']['ht']);
+        $this->assertSame(247.8, $reports->purchases('jour')['totals']['ttc']);
+
+        $this->actingAs($admin)->get(route('admin.shop.reports.index'))->assertOk()->assertSee(route('admin.shop.reports.show', 'achats'), false);
+        $this->actingAs($admin)->get(route('admin.shop.reports.show', ['report' => 'achats', 'par' => 'fournisseur']))->assertOk()->assertSee('Rucher des Collines')->assertSee('Fournisseur');
+        $csv = $this->actingAs($admin)->get(route('admin.shop.reports.show', ['report' => 'achats', 'par' => 'produit', 'format' => 'csv']));
+        $csv->assertOk();
+        $this->assertStringContainsString('rapport-achats-produit-', (string) $csv->headers->get('content-disposition'));
+        $this->assertStringContainsString('Miel de fleurs', $csv->streamedContent());
     }
 
     public function test_document_numbers_follow_each_other_per_kind_and_year(): void

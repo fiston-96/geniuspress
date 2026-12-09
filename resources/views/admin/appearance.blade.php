@@ -39,9 +39,7 @@
                     </select>
                 </label>
             </div>
-            <label class="block text-sm font-medium text-slate-700">{{ __('Icône du site (favicon)') }}
-                <input name="favicon_url" value="{{ $faviconUrl }}" placeholder="{{ __('Adresse d’une image carrée depuis la médiathèque') }}" class="mt-1.5 {{ $input }}">
-            </label>
+            <x-media-field name="favicon_url" :label="__('Icône du site (favicon)')" :value="$faviconUrl" :hint="__('Une image carrée, affichée dans l’onglet du navigateur.')" />
         </section>
 
         @foreach ($locales as $code => $name)

@@ -18,6 +18,7 @@ class LogController extends Controller
     private const LINKS = [
         'Sale' => 'admin.shop.sales.show', 'Order' => 'admin.shop.orders.show', 'Customer' => 'admin.shop.customers.show',
         'Purchase' => 'admin.shop.purchases.show', 'Account' => 'admin.shop.accounts.show',
+        'Product' => 'admin.shop.products.edit', 'StockCount' => 'admin.shop.counts.edit',
     ];
 
     public function index(Request $request)

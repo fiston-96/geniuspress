@@ -32,7 +32,7 @@ class ReportController extends Controller
         $catalog = Reports::catalog();
         abort_unless(isset($catalog[$report]), 404);
         $reports = $this->reports($request);
-        $by = in_array($request->query('par'), Reports::GROUPS, true) ? $request->query('par') : 'jour';
+        $by = array_key_exists((string) $request->query('par'), Reports::groupsOf($report)) ? $request->query('par') : 'jour';
         $table = $reports->table($report, ['par' => $by, 'bas' => $request->boolean('bas')]);
 
         if ($request->query('format') === 'csv') {
@@ -41,7 +41,7 @@ class ReportController extends Controller
             $rows[] = array_map(fn ($k, $i) => $i === 0 ? __('Total') : ($table['totals'][$k] ?? ''), $keys, array_keys($keys));
             $name = Reports::isSnapshot($report) ? now()->toDateString() : $reports->period->from->toDateString().'-'.$reports->period->to->toDateString();
 
-            return Csv::download('rapport-'.$report.($report === 'ventes' ? '-'.$by : '').'-'.$name, array_column($table['columns'], 0), $rows);
+            return Csv::download('rapport-'.$report.(Reports::groupsOf($report) ? '-'.$by : '').'-'.$name, array_column($table['columns'], 0), $rows);
         }
 
         return view('admin.shop.reports.show', $this->filters($request, $reports) + [

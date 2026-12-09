@@ -28,6 +28,9 @@ final class Reports
     /** Regroupements du rapport des ventes. */
     public const GROUPS = ['jour', 'mois', 'produit', 'categorie', 'vendeur', 'magasin', 'client'];
 
+    /** Regroupements du rapport des achats. */
+    public const PURCHASE_GROUPS = ['jour', 'mois', 'fournisseur', 'produit', 'categorie', 'magasin'];
+
     /** Tranches d'ancienneté d'une dette, en jours de retard. */
     private const AGES = ['current' => 0, 'd30' => 30, 'd60' => 60, 'd90' => 90, 'older' => PHP_INT_MAX];
 
@@ -38,6 +41,7 @@ final class Reports
     {
         return array_filter([
             'ventes' => [__('Ventes et marge'), __('Par jour, produit, catégorie, vendeur, magasin ou client.'), 'chart-column'],
+            'achats' => [__('Achats'), __('Marchandise reçue des fournisseurs, par jour, fournisseur, produit ou catégorie.'), 'package'],
             'stock' => [__('Stock valorisé'), __('Quantités, valeur au coût et au prix de vente, produits sous le seuil.'), 'boxes'],
             'creances' => [__('Créances clients'), __('Ce que les clients doivent, par ancienneté du retard.'), 'hand-coins'],
             'dettes' => [__('Dettes fournisseurs'), __('Ce que vous devez, par ancienneté du retard.'), 'truck'],
@@ -56,6 +60,18 @@ final class Reports
         return in_array($report, ['stock', 'creances', 'dettes', 'echeances'], true);
     }
 
+    /** Regroupements proposés pour un rapport (ventes ou achats). */
+    public static function groupsOf(string $report): array
+    {
+        $labels = self::groupLabels() + ['fournisseur' => __('Fournisseur')];
+
+        return match ($report) {
+            'ventes' => array_intersect_key($labels, array_flip(self::GROUPS)),
+            'achats' => array_merge(array_flip(self::PURCHASE_GROUPS), array_intersect_key($labels, array_flip(self::PURCHASE_GROUPS))),
+            default => [],
+        };
+    }
+
     public static function groupLabels(): array
     {
         return [
@@ -69,6 +85,7 @@ final class Reports
     {
         return match ($report) {
             'ventes' => $this->sales($options['par'] ?? 'jour'),
+            'achats' => $this->purchases($options['par'] ?? 'jour'),
             'stock' => $this->stock((bool) ($options['bas'] ?? false)),
             'creances' => $this->receivables(),
             'dettes' => $this->payables(),
@@ -182,6 +199,82 @@ final class Reports
         unset($totals['quantity'], $totals['basket']); // des pièces et des kilos ne s'additionnent pas
 
         return ['columns' => $columns, 'rows' => $rows->values()->all(), 'totals' => $totals, 'note' => __('Avoirs déduits à leur date. La marge est calculée sur le coût moyen du produit au moment de la vente.')];
+    }
+
+    /**
+     * Achats de la période : marchandise reçue (quantité reçue × coût hors taxe de la ligne), datée de
+     * la dernière réception de l'achat ; retours au fournisseur déduits à leur date. Rien pour un
+     * brouillon ou une commande pas encore reçue : la dette fournisseur naît à la réception.
+     */
+    public function purchases(string $by): array
+    {
+        $by = in_array($by, self::PURCHASE_GROUPS, true) ? $by : 'jour';
+        $received = DB::table('shop_purchase_lines as l')->join('shop_purchases as p', 'p.id', '=', 'l.purchase_id')
+            ->whereIn('p.status', [Purchase::PARTIAL, Purchase::RECEIVED])->where('l.received_quantity', '>', 0)
+            ->whereBetween('p.received_at', $this->period->between())
+            ->when($this->location, fn ($q, $id) => $q->where('p.location_id', $id))
+            ->get(['p.id as document', 'p.received_at as at', 'p.supplier_id', 'p.location_id', 'l.product_id', 'l.label',
+                'l.received_quantity as quantity', 'l.factor', 'l.unit_cost', 'l.tax_rate'])
+            ->each(fn ($r) => $r->sign = 1);
+        $returned = DB::table('shop_supplier_return_lines as l')->join('shop_supplier_returns as r', 'r.id', '=', 'l.supplier_return_id')
+            ->whereBetween('r.created_at', $this->period->between())
+            ->when($this->location, fn ($q, $id) => $q->where('r.location_id', $id))
+            ->get(['r.purchase_id as document', 'r.created_at as at', 'r.supplier_id', 'r.location_id', 'l.product_id', 'l.label',
+                'l.quantity', 'l.factor', 'l.unit_cost', 'l.tax_rate'])
+            ->each(fn ($r) => $r->sign = -1);
+        $lines = $received->concat($returned)->map(function ($r) {
+            $ht = round($r->sign * (float) $r->quantity * (float) $r->unit_cost, 2);
+            $r->ht = $ht;
+            $r->tax = round($ht * (float) $r->tax_rate / 100, 2);
+            $r->base = $r->sign * (float) $r->quantity * (float) $r->factor;
+            $r->day = substr((string) $r->at, 0, 10);
+
+            return $r;
+        });
+
+        $categories = $by === 'categorie' ? Product::withTrashed()->whereIn('id', $lines->pluck('product_id')->filter()->unique())->pluck('category_id', 'id') : collect();
+        $key = fn ($r) => match ($by) {
+            'jour' => $r->day,
+            'mois' => substr($r->day, 0, 7),
+            'fournisseur' => $r->supplier_id,
+            'produit' => $r->product_id ?: 'libre:'.$r->label,
+            'categorie' => $categories[$r->product_id] ?? '',
+            'magasin' => $r->location_id,
+        };
+        $groups = $lines->groupBy($key);
+        $names = match ($by) {
+            'fournisseur' => DB::table('shop_suppliers')->whereIn('id', $groups->keys())->pluck('name', 'id'),
+            'produit' => Product::withTrashed()->whereIn('id', $groups->keys()->filter(fn ($k) => is_numeric($k)))->pluck('name', 'id'),
+            'categorie' => Category::query()->with('parent')->whereIn('id', $groups->keys()->filter())->get()->mapWithKeys(fn (Category $c) => [$c->id => $c->path()]),
+            'magasin' => DB::table('shop_locations')->whereIn('id', $groups->keys())->pluck('name', 'id'),
+            default => collect(),
+        };
+        $sum = fn (Collection $items) => [
+            'documents' => $items->where('sign', 1)->pluck('document')->unique()->count(),
+            'quantity' => round($items->sum('base'), 3),
+            'ht' => round($items->sum('ht'), 2), 'tax' => round($items->sum('tax'), 2), 'ttc' => round($items->sum('ht') + $items->sum('tax'), 2),
+            'returned' => round(-$items->where('sign', -1)->sum('ht'), 2),
+        ];
+        $rows = $groups->map(fn (Collection $items, $k) => [
+            'label' => match ($by) {
+                'jour' => date('d/m/Y', strtotime((string) $k)),
+                'mois' => substr((string) $k, 5, 2).'/'.substr((string) $k, 0, 4),
+                'produit' => $names[$k] ?? $items->first()->label,
+                'categorie' => $names[$k] ?? __('Sans catégorie'),
+                default => $names[$k] ?? '—',
+            },
+            'key' => (string) $k,
+        ] + $sum($items));
+        $rows = in_array($by, ['jour', 'mois'], true) ? $rows->sortBy('key') : $rows->sortByDesc('ht');
+
+        $columns = ['label' => [$this->groupsOf('achats')[$by], 'text']];
+        $columns += $by === 'produit' ? ['quantity' => [__('Quantité'), 'quantity']] : ['documents' => [__('Achats'), 'integer']];
+        $columns += ['returned' => [__('Retours'), 'money'], 'ht' => [__('Montant HT'), 'money'], 'tax' => [__('Taxes'), 'money'], 'ttc' => [__('Montant TTC'), 'money']];
+        $totals = $sum($lines);
+        unset($totals['quantity']);
+
+        return ['columns' => $columns, 'rows' => $rows->values()->all(), 'totals' => $totals,
+            'note' => __('Marchandise reçue, datée de la dernière réception de chaque achat, au coût hors taxe de l’achat. Retours au fournisseur déduits à leur date. Un achat commandé mais pas encore reçu n’y figure pas.')];
     }
 
     /** Ventes TTC de chaque jour (ou mois au-delà de 92 jours), jours sans vente compris. */

@@ -3,7 +3,8 @@
 @section('content')
     @php
         $query = array_filter(['magasin' => $location]) + ($snapshot ? [] : $period->query());
-        $options = $report === 'ventes' ? ['par' => $by] : ($report === 'stock' && $low ? ['bas' => 1] : []);
+        $groups = \App\Commerce\Reports::groupsOf($report);
+        $options = $groups ? ['par' => $by] : ($report === 'stock' && $low ? ['bas' => 1] : []);
         $cell = fn ($value, string $type, ?string $currency = null) => $value === null || $value === '' ? '' : match ($type) {
             'money' => \App\Commerce\Money::format($value, $currency),
             'quantity' => \App\Commerce\Money::quantity($value),
@@ -25,9 +26,9 @@
         </div>
     </div>
 
-    @if ($report === 'ventes')
+    @if ($groups)
         <nav class="mt-6 flex flex-wrap gap-2 print:hidden" aria-label="{{ __('Regrouper par') }}">
-            @foreach (\App\Commerce\Reports::groupLabels() as $key => $label)
+            @foreach ($groups as $key => $label)
                 <a href="{{ route('admin.shop.reports.show', ['report' => $report, 'par' => $key] + $query) }}" @if ($by === $key) aria-current="true" @endif @class(['rounded-lg px-3 py-1.5 text-sm font-medium', 'bg-night text-white' => $by === $key, 'bg-white text-slate-600 ring-1 ring-line hover:bg-paper' => $by !== $key])>{{ $label }}</a>
             @endforeach
         </nav>

@@ -45,7 +45,7 @@ Une page ou un article supprimé va dans la **Corbeille** (onglet de la liste de
 
 ## Médiathèque
 
-**Contenu → Médias** et la fenêtre de choix du builder donnent accès à tous les fichiers, page par page, avec une recherche par nom ou texte alternatif. Un fichier utilisé (logo, icône, image d'une page, d'un article ou d'un gabarit) ne peut pas être supprimé : remplacez-le d'abord. Un auteur ne supprime que ses propres fichiers.
+**Contenu → Médias** et la fenêtre de choix du builder donnent accès à tous les fichiers, page par page, avec une recherche par nom ou texte alternatif. Un fichier utilisé (logo, icône, image d'une page, d'un article ou d'un gabarit) ne peut pas être supprimé : remplacez-le d'abord. Un auteur ne supprime que ses propres fichiers. L'icône de copie, sur chaque fichier, copie son adresse ; le logo et l'icône du site se choisissent directement dans la médiathèque (*Choisir dans la médiathèque*), avec envoi possible depuis la fenêtre.
 
 Les photos sont préparées à l'envoi : une photo très grande est ramenée à 2 400 pixels de large, et des versions plus légères sont créées pour les téléphones et les tablettes. Chaque visiteur reçoit la taille utile à son écran.
 

@@ -66,4 +66,4 @@ Every movement is written to a journal that cannot be erased.
 
 ## Finance and reports
 
-Each account (cash, bank, Mobile Money) has its journal. Record your expenses with their attachment and your transfers between accounts. Reports give profit, sales, margin, stock value, receivables, payables, cash flow and taxes, to print or download as CSV. The **Journal** lists sensitive actions (credit notes, cancellations, forced discounts, refunds, closed tills, documents sent), filtered by action, person and period.
+Each account (cash, bank, Mobile Money) has its journal. Record your expenses with their attachment and your transfers between accounts. Reports give profit, sales, margin, purchases (goods received, by supplier, product or category), stock value, receivables, payables, cash flow and taxes, to print or download as CSV. The **Journal** lists sensitive actions (credit notes, cancellations, forced discounts, refunds, closed tills, documents sent, stock corrected by hand, stock counts validated), filtered by action, person and period.

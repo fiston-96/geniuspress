@@ -338,4 +338,14 @@ class CmsSafetyTest extends TestCase
 
         $this->actingAs($this->admin)->put(route('admin.stats.settings'), ['tracking_ga' => 'UA-123'])->assertSessionHasErrors('tracking_ga');
     }
+    public function test_the_logo_is_picked_from_the_media_library(): void
+    {
+        $this->actingAs($this->admin)->get(route('admin.settings.edit'))->assertOk()
+            ->assertSee('Choisir dans la médiathèque')->assertSee('id="gp-media-dialog"', false)->assertSee('data-media-field', false);
+        $this->actingAs($this->admin)->get(route('admin.appearance.edit'))->assertOk()->assertSee('name="favicon_url"', false)->assertSee('data-media-open', false);
+
+        $media = \App\Models\Media::create(['disk' => 'public', 'path' => 'uploads/logo.png', 'original_name' => 'logo.png', 'mime_type' => 'image/png', 'size' => 10, 'user_id' => $this->admin->id]);
+        $this->actingAs($this->admin)->get(route('admin.media.index'))->assertOk()->assertSee('data-copy-url="'.$media->url.'"', false)->assertSee('Copier l’adresse');
+        $this->actingAs($this->admin)->getJson(route('admin.media.index', ['kind' => 'image']))->assertOk()->assertJsonPath('data.0.url', $media->url);
+    }
 }

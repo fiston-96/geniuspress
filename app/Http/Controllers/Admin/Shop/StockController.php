@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Shop;
 use App\Commerce\Commerce;
 use App\Commerce\Models\Location;
 use App\Commerce\Models\Product;
+use App\Commerce\Models\ShopLog;
 use App\Commerce\Models\StockMovement;
 use App\Commerce\Stock;
 use App\Http\Controllers\Controller;
@@ -61,6 +62,15 @@ class StockController extends Controller
             'add' => Stock::move($product, (int) $data['location_id'], $qty, $data['reason'], null, null, $data['note'] ?? null),
             'remove' => Stock::move($product, (int) $data['location_id'], -$qty, $data['reason'], null, null, $data['note'] ?? null),
         };
+
+        if ($movement) {
+            // Correction à la main : au journal de la boutique (qui, quoi, pourquoi), en plus du mouvement de stock.
+            ShopLog::record('stock.adjusted', $product, [
+                'product' => $product->name, 'location' => (string) Location::query()->whereKey($data['location_id'])->value('name'),
+                'reason' => StockMovement::typeLabels()[$data['reason']], 'quantity' => (float) $movement->quantity,
+                'balance' => (float) $movement->balance, 'note' => $data['note'] ?? null,
+            ]);
+        }
 
         return back()->with('status', $movement ? __('Stock mis à jour.') : __('Aucun changement : la quantité est déjà celle-ci.'));
     }

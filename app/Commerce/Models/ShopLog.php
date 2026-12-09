@@ -44,6 +44,7 @@ class ShopLog extends Model
             'order.expired' => __('Commande en ligne impayée annulée'), 'order.extra_payment' => __('Paiement à rembourser reçu'),
             'customer.refund' => __('Avance remboursée au client'), 'sale.credit_applied' => __('Avoir imputé sur d’autres dettes'),
             'sale.sent' => __('Document envoyé par e-mail'), 'purchase.returned' => __('Retour au fournisseur'), 'purchase.closed' => __('Achat clôturé sans le reste'),
+            'stock.adjusted' => __('Stock ajusté à la main'), 'stock.counted' => __('Inventaire validé'),
         ];
     }
 

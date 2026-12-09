@@ -36,7 +36,12 @@
                     @endif
                 </div>
                 <div class="space-y-2 p-3">
-                    <p class="truncate text-xs text-slate-500" title="{{ $m->original_name }}">{{ $m->original_name }}</p>
+                    <div class="flex items-center gap-1">
+                        <p class="min-w-0 flex-1 truncate text-xs text-slate-500" title="{{ $m->original_name }}">{{ $m->original_name }}</p>
+                        <button type="button" data-copy-url="{{ $m->url }}" title="{{ __('Copier l’adresse') }}" aria-label="{{ __('Copier l’adresse') }}" class="shrink-0 rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800">
+                            <x-icon name="copy" class="h-4 w-4" data-icon-copy /><x-icon name="check" class="hidden h-4 w-4 text-emerald-600" data-icon-done />
+                        </button>
+                    </div>
                     <form method="POST" action="{{ route('admin.media.update', $m) }}" class="flex gap-1">
                         @csrf @method('PATCH')
                         <input name="alt" value="{{ $m->alt }}" placeholder="{{ __('Texte alternatif') }}" class="min-w-0 flex-1 rounded border border-slate-300 px-2 py-1 text-xs">
@@ -55,4 +60,18 @@
         @endforelse
     </div>
     <div class="mt-4">{{ $media->links() }}</div>
+    <script>
+        // « Copier l'adresse » d'un fichier (à coller dans un réglage, un e-mail…).
+        document.addEventListener('click', function (e) {
+            var b = e.target.closest('[data-copy-url]');
+            if (!b) return;
+            var done = function () {
+                b.querySelector('[data-icon-copy]').classList.add('hidden'); b.querySelector('[data-icon-done]').classList.remove('hidden');
+                b.title = @js(__('Adresse copiée'));
+                setTimeout(function () { b.querySelector('[data-icon-copy]').classList.remove('hidden'); b.querySelector('[data-icon-done]').classList.add('hidden'); b.title = @js(__('Copier l’adresse')); }, 1800);
+            };
+            if (navigator.clipboard) { navigator.clipboard.writeText(b.dataset.copyUrl).then(done, function () { window.prompt(@js(__('Adresse du fichier')), b.dataset.copyUrl); }); }
+            else { window.prompt(@js(__('Adresse du fichier')), b.dataset.copyUrl); }
+        });
+    </script>
 @endsection

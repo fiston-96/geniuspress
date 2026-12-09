@@ -45,7 +45,7 @@ A deleted page or post goes to the **Trash** (tab of the page list, filter of th
 
 ## Media library
 
-**Content → Media** and the builder's picker give access to every file, page by page, with a search by name or alternative text. A file in use (logo, icon, image of a page, post or template) cannot be deleted: replace it first. An author can only delete their own files.
+**Content → Media** and the builder's picker give access to every file, page by page, with a search by name or alternative text. A file in use (logo, icon, image of a page, post or template) cannot be deleted: replace it first. An author can only delete their own files. The copy icon on each file copies its address; the logo and the site icon are chosen directly from the media library (*Choose from the media library*), with uploading possible from the window.
 
 Photos are prepared on upload: a very large photo is scaled down to 2,400 pixels wide, and lighter versions are created for phones and tablets. Each visitor gets the size their screen needs.
 
