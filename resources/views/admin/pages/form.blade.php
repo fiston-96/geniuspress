@@ -31,6 +31,7 @@
                     <input type="checkbox" name="is_home" value="1" @checked(old('is_home', $page->is_home)) class="rounded border-slate-300"> {{ __('Page d’accueil du site') }}
                 </label>
             </div>
+            @error('is_home')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
 
             <fieldset class="space-y-4 border-t border-slate-100 pt-5">
                 <legend class="text-sm font-semibold text-slate-900">{{ __('Référencement (SEO)') }}</legend>

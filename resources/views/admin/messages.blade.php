@@ -3,6 +3,7 @@
 @section('content')
     <h1 class="text-2xl font-semibold tracking-tight">{{ __('Messages') }}</h1>
     <p class="mt-1 max-w-2xl text-sm text-slate-500">{{ __('Messages envoyés par les formulaires du site (contact et formulaires personnalisés). Ils sont aussi envoyés par e-mail à l’adresse choisie dans les réglages ou dans le formulaire.') }}</p>
+    <x-mail-warning class="mt-4 max-w-2xl" />
 
     @if ($messages->isEmpty())
         <p class="mt-8 rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">{{ __('Aucun message pour l’instant. Ajoutez le widget « Formulaire de contact » à une page pour en recevoir.') }}</p>

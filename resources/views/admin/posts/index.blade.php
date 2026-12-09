@@ -31,6 +31,7 @@
             <option value="published" @selected(request('status') === 'published')>{{ __('Publiés') }}</option>
             <option value="scheduled" @selected(request('status') === 'scheduled')>{{ __('Programmés') }}</option>
             <option value="draft" @selected(request('status') === 'draft')>{{ __('Brouillons') }}</option>
+            <option value="trash" @selected(request('status') === 'trash')>{{ __('Corbeille') }}</option>
         </select>
         @if ($categories->isNotEmpty())
             <select name="category" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" onchange="this.form.submit()">
@@ -52,8 +53,13 @@
                         <div class="flex items-center gap-3">
                             @if ($post->featuredMedia)<img src="{{ $post->featuredMedia->url }}" alt="" class="h-10 w-14 shrink-0 rounded object-cover">@endif
                             <div class="min-w-0">
-                                <a href="{{ route('admin.posts.builder', $post) }}" class="font-medium hover:text-brand-600">{{ $post->title }}</a>
-                                <p class="truncate text-xs text-slate-500">{{ parse_url($post->url(), PHP_URL_PATH) }}</p>
+                                @if ($trash)
+                                    <span class="font-medium">{{ $post->title }}</span>
+                                    <p class="truncate text-xs text-slate-500">{{ __('à la corbeille depuis :date', ['date' => $post->deleted_at?->diffForHumans()]) }}</p>
+                                @else
+                                    <a href="{{ route('admin.posts.builder', $post) }}" class="font-medium hover:text-brand-600">{{ $post->title }}</a>
+                                    <p class="truncate text-xs text-slate-500">{{ parse_url($post->url(), PHP_URL_PATH) }}</p>
+                                @endif
                             </div>
                         </div>
                     </td>
@@ -70,9 +76,13 @@
                     <td class="px-5 py-3 uppercase text-slate-500">{{ $post->locale }}</td>
                     <td class="px-5 py-3 text-slate-500">{{ ($post->published_at ?? $post->updated_at)->translatedFormat('j M Y') }}</td>
                     <td class="whitespace-nowrap px-5 py-3 text-right">
+                        @if ($trash)
+                            @include('admin.partials.trash-actions', ['restore' => route('admin.posts.restore', $post), 'destroy' => route('admin.posts.force-destroy', $post), 'title' => $post->title])
+                        @else
                         <a href="{{ route('admin.posts.builder', $post) }}" class="font-medium text-brand-600 hover:text-brand-500">{{ __('Builder') }}</a>
                         <a href="{{ route('admin.posts.edit', $post) }}" class="ml-3 text-slate-600 hover:text-slate-900">{{ __('Réglages') }}</a>
                         <a href="{{ $post->url() }}" target="_blank" class="ml-3 text-slate-600 hover:text-slate-900">{{ __('Voir') }}</a>
+                        @endif
                     </td>
                 </tr>
             @empty

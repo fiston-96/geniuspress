@@ -23,14 +23,15 @@ class PostController extends Controller
 {
     public function index(Request $request)
     {
-        $posts = Post::query()->withoutContent()
+        $trash = $request->string('status')->toString() === 'trash';
+        $posts = Post::query()->withoutContent()->when($trash, fn ($q) => $q->onlyTrashed())
             // Un auteur ne voit que ses propres articles.
             ->when($request->user()->isAuthor(), fn ($q) => $q->where('author_id', $request->user()->id))
             ->when($request->string('q')->toString(), fn ($q, $term) => $q->where('title', 'like', "%{$term}%"))
-            ->when($request->string('status')->toString(), fn ($q, $s) => match ($s) {
+            ->when(! $trash && $request->string('status')->toString(), fn ($q) => match ($request->string('status')->toString()) {
                 'scheduled' => $q->where('status', Post::STATUS_PUBLISHED)->where('published_at', '>', now()),
                 'published' => $q->published(),
-                default => $q->where('status', $s),
+                default => $q->where('status', $request->string('status')->toString()),
             })
             ->when($request->integer('category'), fn ($q, $id) => $q->whereHas('terms', fn ($t) => $t->whereKey($id)))
             ->with(['author:id,name', 'categories', 'featuredMedia'])
@@ -38,7 +39,7 @@ class PostController extends Controller
             ->paginate(20)->withQueryString();
 
         return view('admin.posts.index', [
-            'posts' => $posts,
+            'posts' => $posts, 'trash' => $trash,
             'categories' => Term::query()->where('taxonomy', Term::CATEGORY)->orderBy('locale')->orderBy('name')->get(),
             'blog' => (array) Setting::read('blog'),
             'locales' => $this->locales(),
@@ -110,9 +111,28 @@ class PostController extends Controller
     public function destroy(Post $post)
     {
         \Illuminate\Support\Facades\Gate::authorize('edit-post', $post);
-        $post->delete();
+        $post->moveToTrash();
 
-        return redirect()->route('admin.posts.index')->with('status', __('Article mis à la corbeille.'));
+        return redirect()->route('admin.posts.index')->with('status', __('Article mis à la corbeille : son adresse est libérée. Vous pouvez le restaurer depuis la corbeille.'));
+    }
+
+    public function restore(Post $post)
+    {
+        \Illuminate\Support\Facades\Gate::authorize('edit-post', $post);
+        abort_unless($post->trashed(), 404);
+        $post->restoreFromTrash();
+
+        return redirect()->route('admin.posts.index', ['status' => 'trash'])->with('status', __('Article « :title » restauré.', ['title' => $post->title]));
+    }
+
+    /** Suppression définitive : seulement depuis la corbeille. */
+    public function forceDestroy(Post $post)
+    {
+        \Illuminate\Support\Facades\Gate::authorize('edit-post', $post);
+        abort_unless($post->trashed(), 404);
+        $post->forceDelete();
+
+        return redirect()->route('admin.posts.index', ['status' => 'trash'])->with('status', __('Article supprimé définitivement.'));
     }
 
     public function builder(Post $post)

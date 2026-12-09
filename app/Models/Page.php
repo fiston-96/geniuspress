@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
 #[Fillable(['title', 'slug', 'locale', 'translation_group', 'status', 'is_home', 'content', 'draft_content', 'meta_title', 'meta_description', 'author_id', 'published_at'])]
 class Page extends Model
 {
-    use SoftDeletes, \App\Models\Concerns\ListsWithoutContent;
+    use SoftDeletes, \App\Models\Concerns\HasTrash, \App\Models\Concerns\ListsWithoutContent;
 
     /** Mot de passe d'accès (haché) : jamais envoyé au navigateur ni exporté. */
     protected $hidden = ['password'];

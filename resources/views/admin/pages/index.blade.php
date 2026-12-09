@@ -17,7 +17,7 @@
     {{-- Onglets de statut, langues, recherche --}}
     <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-b border-line">
         <nav class="-mb-px flex gap-1" aria-label="{{ __('Statut') }}">
-            @foreach (['' => [__('Toutes'), $all], 'published' => [__('Publiées'), $counts['published'] ?? 0], 'draft' => [__('Brouillons'), $counts['draft'] ?? 0]] as $value => [$label, $n])
+            @foreach (['' => [__('Toutes'), $all], 'published' => [__('Publiées'), $counts['published'] ?? 0], 'draft' => [__('Brouillons'), $counts['draft'] ?? 0]] + ($trashed ? ['trash' => [__('Corbeille'), $trashed]] : []) as $value => [$label, $n])
                 <a href="{{ $query(['status' => $value ?: null, 'page' => null]) }}" @if ($tab === $value) aria-current="page" @endif
                     @class(['flex items-center gap-2 border-b-2 px-3 pb-3 pt-1 text-sm font-medium transition', 'border-brand-600 text-brand-700' => $tab === $value, 'border-transparent text-slate-500 hover:text-slate-800' => $tab !== $value])>
                     {{ $label }}<span @class(['rounded-full px-2 py-0.5 text-xs tabular-nums', 'bg-brand-50 text-brand-700' => $tab === $value, 'bg-slate-100 text-slate-500' => $tab !== $value])>{{ $n }}</span>
@@ -52,15 +52,17 @@
                         <div class="flex items-start gap-3">
                             <span @class(['mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-lg', 'bg-brand-50 text-brand-700' => $page->is_home, 'bg-slate-100 text-slate-500' => ! $page->is_home])><x-icon :name="$page->is_home ? 'house' : 'file-text'" class="h-4 w-4" /></span>
                             <div class="min-w-0">
-                                <a href="{{ route('admin.pages.builder', $page) }}" class="font-semibold text-night hover:text-brand-700">{{ $page->title }}</a>
+                                @if ($trash)<span class="font-semibold text-night">{{ $page->title }}</span>@else<a href="{{ route('admin.pages.builder', $page) }}" class="font-semibold text-night hover:text-brand-700">{{ $page->title }}</a>@endif
                                 @if ($page->is_home)<span class="ml-1.5 rounded bg-brand-50 px-1.5 py-0.5 text-xs font-medium text-brand-700">{{ __('Accueil') }}</span>@endif
-                                <p class="text-xs text-slate-500">/{{ $page->is_home ? '' : $page->slug }}</p>
+                                <p class="text-xs text-slate-500">/{{ $page->is_home ? '' : ($trash ? $page->originalSlug() : $page->slug) }}@if ($trash) · {{ __('à la corbeille depuis :date', ['date' => $page->deleted_at?->diffForHumans()]) }}@endif</p>
+                                @unless ($trash)
                                 {{-- Actions au survol, comme WordPress (toujours visibles au clavier et sur mobile). --}}
                                 <p class="mt-1 flex flex-wrap gap-x-3 text-xs font-medium opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
                                     <a href="{{ route('admin.pages.builder', $page) }}" class="text-brand-600 hover:underline">{{ __('Builder') }}</a>
                                     <a href="{{ route('admin.pages.edit', $page) }}" class="text-slate-600 hover:underline">{{ __('Réglages') }}</a>
                                     <a href="{{ $page->url() }}" target="_blank" rel="noopener" class="text-slate-600 hover:underline">{{ __('Voir') }}</a>
                                 </p>
+                                @endunless
                             </div>
                         </div>
                     </td>
@@ -75,11 +77,15 @@
                     <td class="hidden px-5 py-3.5 sm:table-cell"><span class="rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-semibold uppercase text-slate-600">{{ $page->locale }}</span></td>
                     <td class="hidden px-5 py-3.5 text-slate-500 lg:table-cell">{{ $page->updated_at->diffForHumans() }}</td>
                     <td class="px-5 py-3.5">
+                        @if ($trash)
+                            @include('admin.partials.trash-actions', ['restore' => route('admin.pages.restore', $page), 'destroy' => route('admin.pages.force-destroy', $page), 'title' => $page->title])
+                        @else
                         <div class="flex justify-end gap-1">
                             <a href="{{ route('admin.pages.builder', $page) }}" class="grid h-8 w-8 place-items-center rounded-lg text-brand-600 hover:bg-brand-50" title="{{ __('Ouvrir le builder') }}" aria-label="{{ __('Ouvrir le builder') }}"><x-icon name="pencil" class="h-4 w-4" /></a>
                             <a href="{{ route('admin.pages.edit', $page) }}" class="grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" title="{{ __('Réglages') }}" aria-label="{{ __('Réglages') }}"><x-icon name="settings" class="h-4 w-4" /></a>
                             <a href="{{ $page->url() }}" target="_blank" rel="noopener" class="grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" title="{{ __('Voir') }}" aria-label="{{ __('Voir') }}"><x-icon name="eye" class="h-4 w-4" /></a>
                         </div>
+                        @endif
                     </td>
                 </tr>
             @empty

@@ -157,6 +157,8 @@ class AppServiceProvider extends ServiceProvider
         // Fuseau horaire du site (réglage) : heures, journées de vente, programmation.
         if ($this->app->runningUnitTests() || $this->app->make(InstallState::class)->isInstalled()) {
             rescue(fn () => \App\Support\SiteTimezone::apply(), report: false);
+            // Serveur d'envoi réglé dans l'administration (site installé depuis le zip).
+            rescue(fn () => \App\Support\SiteMail::apply(), report: false);
         }
 
         Gate::define('admin', fn (User $user) => $user->isAdmin());

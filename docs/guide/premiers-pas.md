@@ -25,7 +25,8 @@ Vous pouvez aussi commencer d'une page vide, ou demander une première version �
 ## Régler l'identité du site
 
 - **Système → Réglages** : nom, slogan, logo, couleurs, polices, style des titres, des liens et des boutons, langues, **fuseau horaire**, référencement, adresse qui reçoit les messages des formulaires. Une couleur changée ici change partout où elle est utilisée. Le fuseau horaire (proposé d'après votre appareil, ou d'après votre pays sur un site hébergé) règle l'heure des ventes, les journées des rapports et les publications programmées.
-- **Design → Apparence** : menus, icône du site, en-tête et pied de page simples.
+- **Réglages → E-mails** : serveur qui envoie les e-mails du site (messages des formulaires, mot de passe oublié, newsletter, commandes). Sur un site installé vous-même, rien ne part tant qu'il n'est pas réglé : entrez les réglages SMTP de la boîte mail de votre domaine, puis cliquez sur *Tester*. Le mot de passe est chiffré et n'est jamais réaffiché.
+- **Design → Apparence** : menus (l'adresse de chaque lien se choisit parmi les pages du site, ou se saisit pour un lien externe), icône du site, en-tête et pied de page simples.
 - **Design → Thème** : en-tête et pied de page construits dans le builder, présentation des articles, page introuvable, fenêtres surgissantes.
 
 ## Préparer sans être vu
@@ -47,7 +48,7 @@ Un rôle de boutique (gérant, caissier, magasinier, comptable) peut s'y ajouter
 ## Avant d'ouvrir
 
 1. Relisez le site sur un téléphone.
-2. Envoyez-vous un message avec le formulaire de contact : il doit arriver dans **Messages** et dans votre boîte e-mail.
+2. Envoyez-vous un message avec le formulaire de contact : il doit arriver dans **Messages** et dans votre boîte e-mail (sinon, voyez **Réglages → E-mails**).
 3. Remplissez le titre et la description de chaque page (**Réglages SEO** dans le builder).
 4. Faites une première [sauvegarde](sauvegarde.md) et choisissez une sauvegarde automatique.
 5. Retirez le mode maintenance et autorisez l'indexation.

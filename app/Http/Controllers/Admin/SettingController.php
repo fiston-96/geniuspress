@@ -25,6 +25,8 @@ class SettingController extends Controller
             'availableLocales' => self::AVAILABLE_LOCALES,
             'fonts' => self::FONTS,
             'aiConfigured' => app(\App\Ai\LlmGateway::class)->isConfigured(),
+            // Serveur d'envoi des e-mails (jamais le mot de passe) ; la plateforme règle le sien dans la console.
+            'mail' => config('geniuspress.platform.enabled') ? null : \App\Support\SiteMail::form(),
             'maintenancePages' => \App\Models\Page::query()->withoutContent()->published()->whereNull('password')->orderBy('title')->get(['id', 'title', 'locale']),
             // Compte GeniusPress relié (nom, solde) ; jamais sur la plateforme elle-même.
             'platformConnect' => ! config('geniuspress.platform.enabled'),
@@ -100,6 +102,12 @@ class SettingController extends Controller
             $data['gp_account_email'] = null;
             $data['gp_account_name'] = null;
             \Illuminate\Support\Facades\Cache::forget(PlatformConnectController::ACCOUNT_CACHE);
+        }
+
+        // La nouvelle langue par défaut doit avoir sa page d'accueil, sinon l'adresse du site répond « introuvable ».
+        $homes = \App\Models\Page::query()->where('is_home', true)->pluck('locale');
+        if ($homes->isNotEmpty() && ! $homes->contains($data['default_locale'])) {
+            return back()->withInput()->withErrors(['default_locale' => __('Aucune page d’accueil n’existe en :locale : créez-la (ou traduisez l’accueil) avant d’en faire la langue par défaut.', ['locale' => self::AVAILABLE_LOCALES[$data['default_locale']] ?? $data['default_locale']])]);
         }
 
         // La langue par défaut est toujours la première de la liste.

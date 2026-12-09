@@ -51,6 +51,8 @@ class Setting extends Model
     /** Réglages qui ne doivent jamais être envoyés au navigateur. */
     public const PRIVATE_KEYS = [
         'anthropic_api_key', 'anthropic_api_key_hint', 'forms_email', 'site_profile',
+        // Serveur d'envoi des e-mails du site (Réglages → E-mails, App\Support\SiteMail) : mot de passe chiffré.
+        'mail_host', 'mail_port', 'mail_scheme', 'mail_username', 'mail_password', 'mail_password_hint', 'mail_from_address', 'mail_from_name',
         // Clé de licence GeniusPress du site, et réglages de la plateforme commerciale.
         'gp_license_key', 'gp_license_key_hint', 'gp_account_email', 'gp_account_name', 'platform_google_client_id', 'platform_google_client_secret', 'platform_google_client_secret_hint',
         // Serveur d'envoi des e-mails (console → Intégrations) : mot de passe chiffré.

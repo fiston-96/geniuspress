@@ -82,6 +82,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'auth.session'])->gr
         Route::post('/pages/{page}/preview', [PageController::class, 'preview'])->name('pages.preview');
         Route::post('/pages/{page}/revisions/{revision}/restore', [PageController::class, 'restoreRevision'])->name('pages.revisions.restore');
         Route::delete('/pages/{page}', [PageController::class, 'destroy'])->name('pages.destroy');
+        Route::post('/pages/{page}/restore', [PageController::class, 'restore'])->withTrashed()->name('pages.restore');
+        Route::delete('/pages/{page}/force', [PageController::class, 'forceDestroy'])->withTrashed()->name('pages.force-destroy');
 
     });
 
@@ -109,6 +111,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'auth.session'])->gr
     Route::post('/posts/{post}/preview', [PostController::class, 'preview'])->name('posts.preview');
     Route::post('/posts/{post}/revisions/{revision}/restore', [PostController::class, 'restoreRevision'])->name('posts.revisions.restore');
     Route::delete('/posts/{post}', [PostController::class, 'destroy'])->name('posts.destroy');
+    Route::post('/posts/{post}/restore', [PostController::class, 'restore'])->withTrashed()->name('posts.restore');
+    Route::delete('/posts/{post}/force', [PostController::class, 'forceDestroy'])->withTrashed()->name('posts.force-destroy');
     // Boutique et gestion commerciale (routes/shop.php).
     require __DIR__.'/shop.php';
 
@@ -136,6 +140,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'auth.session'])->gr
     Route::middleware('can:admin')->group(function () {
         Route::get('/settings', [SettingController::class, 'edit'])->name('settings.edit');
         Route::put('/settings', [SettingController::class, 'update'])->name('settings.update');
+        Route::put('/settings/emails', [\App\Http\Controllers\Admin\MailSettingController::class, 'update'])->name('settings.mail');
+        Route::post('/settings/emails/test', [\App\Http\Controllers\Admin\MailSettingController::class, 'test'])->middleware('throttle:5,1')->name('settings.mail-test');
 
         // Compte GeniusPress : le site se relie au compte client (crédits IA, modèles achetés).
         Route::post('/geniuspress/connecter', [\App\Http\Controllers\Admin\PlatformConnectController::class, 'connect'])->name('platform.connect');

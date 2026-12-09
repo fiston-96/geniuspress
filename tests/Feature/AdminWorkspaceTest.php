@@ -31,7 +31,7 @@ class AdminWorkspaceTest extends TestCase
 
         $html = $this->actingAs($this->admin)->get(route('admin.dashboard'))->assertOk()->getContent();
         $this->assertStringContainsString('Bien démarrer', $html);
-        $this->assertStringContainsString('1 étapes sur 6', $html, 'Seule la page d’accueil est publiée.');
+        $this->assertStringContainsString('1 étapes sur 7', $html, 'Seule la page d’accueil est publiée (aucun serveur d’envoi des e-mails).');
         $this->assertStringContainsString('Projet en cours', $html);
         foreach (['Contenu', 'Design', 'Marketing', 'Système', 'Solidarité Nord', 'AD'] as $text) {
             $this->assertStringContainsString($text, $html);

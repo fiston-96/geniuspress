@@ -63,6 +63,8 @@ class DashboardController extends Controller
             ['menu', __('Composer le menu'), __('Les liens de l’en-tête, dans chaque langue.'), $menus || Layout::query()->where('type', 'header')->where('status', Layout::STATUS_PUBLISHED)->exists(), route('admin.appearance.edit')],
             ['post', __('Écrire un premier article'), __('Actualités, conseils, événements : le blog fait vivre le site.'), Post::query()->published()->exists(), route('admin.posts.create')],
             ['ai', __('Activer l’assistant IA'), __('Il rédige, traduit et vérifie vos pages.'), app(LlmGateway::class)->isConfigured(), route('admin.settings.edit').'#ia'],
+            // Site installé depuis le zip : sans serveur d'envoi, aucun e-mail ne part (formulaires, mot de passe oublié…).
+            ...(config('geniuspress.platform.enabled') ? [] : [['mail', __('Régler l’envoi des e-mails'), __('Messages des formulaires, mot de passe oublié, newsletter : sans serveur d’envoi, rien ne part.'), \App\Support\SiteMail::canSend(), route('admin.settings.edit').'#emails']]),
         ];
     }
 }

@@ -33,11 +33,21 @@ Choose a device in the top bar: settings that allow it (sizes, margins, alignmen
 
 ## Saving is not publishing
 
-On a live page, *Save* keeps your changes in a **draft**: visitors still see the previous version until you click *Update*. The **History** tab lets you go back to an earlier version.
+On a live page, *Save* keeps your changes in a **draft**: visitors still see the previous version until you click *Update*. The **History** tab lets you go back to an earlier version. *Preview* shows the page with the theme's header and footer, as visitors will see it.
+
+The home page always stays published: to change it, tick *Site home page* in the settings of another page.
+
+## Trash
+
+A deleted page or post goes to the **Trash** (tab of the page list, filter of the post list) and frees its address, which a new page can take. From the trash, *Restore* puts it back (at its address, or a variant if it was taken in the meantime), and *Delete permanently* erases it for good, after confirmation.
+
+## Media library
+
+**Content → Media** and the builder's picker give access to every file, page by page, with a search by name or alternative text. A file in use (logo, icon, image of a page, post or template) cannot be deleted: replace it first. An author can only delete their own files.
 
 ## Several languages
 
-Tick the site's languages under **Settings → Languages**. Each page has one language; its translations are pages linked together, and visitors switch between them.
+Tick the site's languages under **Settings → Languages**. Each page has one language; its translations are pages linked together, and visitors switch between them. The default language must have its home page.
 
 ## Popups and menus
 

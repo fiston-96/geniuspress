@@ -10,6 +10,7 @@
         <div>
             <h1 class="text-2xl font-semibold tracking-tight">{{ __('Newsletter') }}</h1>
             <p class="mt-1 max-w-2xl text-sm text-slate-500">{{ __('Les visiteurs s’inscrivent avec le widget « Newsletter » et confirment leur adresse par e-mail. Chaque envoi contient un lien de désinscription.') }}</p>
+            <x-mail-warning class="mt-3 max-w-2xl" />
         </div>
         <a href="{{ route('admin.newsletter.campaigns.create') }}" class="rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-500">{{ __('+ Nouvelle campagne') }}</a>
     </div>

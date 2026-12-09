@@ -6,14 +6,15 @@
 
     @php
         $input = 'block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm';
-        $linkRows = function (string $name, array $links) use ($input) {
+        $linkRows = function (string $name, array $links, string $code = '') use ($input) {
             $rows = array_pad($links, max(count($links) + 1, 3), ['label' => '', 'url' => '']);
             $html = '';
             foreach ($rows as $i => $link) {
                 $html .= '<div class="grid grid-cols-[1fr_1.4fr_auto] gap-2" data-link-row>'
                     .'<input class="'.$input.'" name="'.$name.'['.$i.'][label]" value="'.e($link['label']).'" placeholder="'.e(__('Libellé')).'" maxlength="60">'
-                    .'<input class="'.$input.'" name="'.$name.'['.$i.'][url]" value="'.e($link['url']).'" placeholder="/a-propos">'
-                    .'<button type="button" class="rounded-lg px-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700" data-remove-row title="'.e(__('Retirer')).'">✕</button>'
+                    // Adresse choisie parmi les pages du site (liste proposée), ou saisie librement (lien externe, #ancre).
+                    .'<input class="'.$input.'" name="'.$name.'['.$i.'][url]" value="'.e($link['url']).'" placeholder="'.e(__('Choisir une page ou saisir une adresse')).'" list="gp-links-'.e($code).'">'
+                    .'<button type="button" class="grid w-9 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700" data-remove-row title="'.e(__('Retirer')).'" aria-label="'.e(__('Retirer')).'"><svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'.\App\View\UiIcons::body('x').'</svg></button>'
                     .'</div>';
             }
 
@@ -50,7 +51,7 @@
 
                 <div>
                     <p class="mb-2 text-sm font-medium text-slate-700">{{ __('Menu principal') }}</p>
-                    <div class="space-y-2" data-link-list="locales[{{ $code }}][menu]">{!! $linkRows("locales[{$code}][menu]", $l['menu'] ?? []) !!}</div>
+                    <div class="space-y-2" data-link-list="locales[{{ $code }}][menu]">{!! $linkRows("locales[{$code}][menu]", $l['menu'] ?? [], $code) !!}</div>
                     <button type="button" class="mt-2 text-sm font-medium text-brand-600" data-add-row>{{ __('+ Ajouter un lien') }}</button>
                 </div>
 
@@ -68,7 +69,7 @@
 
                 <div>
                     <p class="mb-2 text-sm font-medium text-slate-700">{{ __('Liens du pied de page') }}</p>
-                    <div class="space-y-2" data-link-list="locales[{{ $code }}][footer_links]">{!! $linkRows("locales[{$code}][footer_links]", $l['footer_links'] ?? []) !!}</div>
+                    <div class="space-y-2" data-link-list="locales[{{ $code }}][footer_links]">{!! $linkRows("locales[{$code}][footer_links]", $l['footer_links'] ?? [], $code) !!}</div>
                     <button type="button" class="mt-2 text-sm font-medium text-brand-600" data-add-row>{{ __('+ Ajouter un lien') }}</button>
                 </div>
             </section>
@@ -83,6 +84,11 @@
         <button class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-500">{{ __('Enregistrer l’apparence') }}</button>
     </form>
 
+    {{-- Pages du site proposées pour chaque langue (champ « adresse » des liens). --}}
+    @foreach ($linkTargets as $code => $targets)
+        <datalist id="gp-links-{{ $code }}">@foreach ($targets as $url => $label)<option value="{{ $url }}">{{ $label }}</option>@endforeach</datalist>
+    @endforeach
+
     <script>
         // Ajout et retrait de lignes de liens (les lignes vides sont ignorées à l'enregistrement).
         document.addEventListener('click', (e) => {
@@ -92,7 +98,9 @@
                 const rows = list.querySelectorAll('[data-link-row]');
                 if (rows.length >= {{ \App\Site\Navigation::MAX_LINKS }}) return;
                 const row = rows[rows.length - 1].cloneNode(true);
-                const i = rows.length;
+                // Numéro jamais pris : après un retrait, « nombre de lignes » retomberait sur une ligne existante et l'écraserait.
+                const used = [...list.querySelectorAll('input[name]')].map((input) => Number((input.name.match(/\[(\d+)\]\[(?:label|url)\]$/) || [0, -1])[1]));
+                const i = Math.max(-1, ...used) + 1;
                 row.querySelectorAll('input').forEach((input) => {
                     input.value = '';
                     input.name = input.name.replace(/\[\d+\](\[(label|url)\])$/, `[${i}]$1`);

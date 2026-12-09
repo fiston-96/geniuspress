@@ -70,6 +70,8 @@ class SiteExporter
             'meta_title' => $p->meta_title,
             'meta_description' => $p->meta_description,
             'published_at' => $p->published_at?->toIso8601String(),
+            // Page protégée : le mot de passe (même haché) ne sort jamais, seulement le fait qu'elle l'est.
+            'protected' => $p->isProtected(),
         ])->all()));
 
         $zip->addFromString('terms.json', $json(Term::query()->orderBy('id')->get()->map(fn (Term $t) => $t->only([

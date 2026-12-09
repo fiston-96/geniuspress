@@ -33,11 +33,21 @@ Choisissez un appareil dans la barre du haut : les réglages qui le permettent (
 
 ## Enregistrer n'est pas publier
 
-Sur une page en ligne, *Enregistrer* garde vos modifications dans un **brouillon** : les visiteurs voient toujours l'ancienne version, jusqu'à *Mettre à jour*. L'onglet **Historique** permet de revenir à une version précédente.
+Sur une page en ligne, *Enregistrer* garde vos modifications dans un **brouillon** : les visiteurs voient toujours l'ancienne version, jusqu'à *Mettre à jour*. L'onglet **Historique** permet de revenir à une version précédente. L'*Aperçu* montre la page avec l'en-tête et le pied de page du thème, comme les visiteurs la verront.
+
+La page d'accueil reste toujours publiée : pour en changer, cochez *Page d'accueil du site* dans les réglages d'une autre page.
+
+## Corbeille
+
+Une page ou un article supprimé va dans la **Corbeille** (onglet de la liste des pages, filtre de la liste des articles) et libère son adresse, qu'une nouvelle page peut reprendre. Depuis la corbeille, *Restaurer* le remet en place (avec son adresse, ou une variante si elle a été reprise entre-temps), *Supprimer définitivement* l'efface pour de bon, après confirmation.
+
+## Médiathèque
+
+**Contenu → Médias** et la fenêtre de choix du builder donnent accès à tous les fichiers, page par page, avec une recherche par nom ou texte alternatif. Un fichier utilisé (logo, icône, image d'une page, d'un article ou d'un gabarit) ne peut pas être supprimé : remplacez-le d'abord. Un auteur ne supprime que ses propres fichiers.
 
 ## Plusieurs langues
 
-Cochez les langues du site dans **Réglages → Langues**. Chaque page a une langue ; ses traductions sont des pages reliées entre elles, et le visiteur passe de l'une à l'autre.
+Cochez les langues du site dans **Réglages → Langues**. Chaque page a une langue ; ses traductions sont des pages reliées entre elles, et le visiteur passe de l'une à l'autre. La langue par défaut doit avoir sa page d'accueil.
 
 ## Fenêtres surgissantes et menus
 

@@ -25,7 +25,8 @@ You can also start from an empty page, or ask the AI assistant for a first versi
 ## Setting the site's identity
 
 - **System → Settings**: name, tagline, logo, colors, fonts, style of headings, links and buttons, languages, **time zone**, search engines, address that receives form messages. A color changed here changes everywhere it is used. The time zone (suggested from your device, or from your country on a hosted site) sets the time of sales, the days of reports and scheduled publishing.
-- **Design → Appearance**: menus, site icon, simple header and footer.
+- **Settings → E-mails**: server that sends the site's e-mails (form messages, forgotten passwords, newsletter, orders). On a site you installed yourself, nothing goes out until it is set up: enter the SMTP settings of your domain's mailbox, then click *Test*. The password is encrypted and never shown again.
+- **Design → Appearance**: menus (each link's address is chosen from the site's pages, or typed for an external link), site icon, simple header and footer.
 - **Design → Theme**: header and footer built in the builder, post layout, page not found, popups.
 
 ## Preparing out of sight
@@ -47,7 +48,7 @@ A shop role (manager, cashier, stock keeper, accountant) can be added.
 ## Before opening
 
 1. Read the site again on a phone.
-2. Send yourself a message with the contact form: it should arrive in **Messages** and in your mailbox.
+2. Send yourself a message with the contact form: it should arrive in **Messages** and in your mailbox (if not, see **Settings → E-mails**).
 3. Fill in the title and description of each page (**SEO settings** in the builder).
 4. Make a first [backup](backup.md) and choose an automatic backup.
 5. Turn maintenance mode off and allow indexing.

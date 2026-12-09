@@ -381,6 +381,12 @@ class SiteImporter
             $access = $item['access_password'] ?? null;
             if (is_string($access) && mb_strlen($access) >= 4 && mb_strlen($access) <= 100) {
                 $page->password = Hash::make($access);
+            } elseif (! empty($item['protected'])) {
+                // Page protégée dans le site d'origine : jamais publique ici. Mot de passe inconnu de tous
+                // et page en brouillon, jusqu'à ce qu'un nouveau mot de passe soit choisi.
+                $page->password = Hash::make(Str::random(40));
+                $page->status = Page::STATUS_DRAFT;
+                $report['warnings'][] = __('La page « :title » était protégée par un mot de passe : elle est importée en brouillon, choisissez un nouveau mot de passe dans ses réglages avant de la publier.', ['title' => $page->title]);
             }
             $page->save();
             $report['pages']++;

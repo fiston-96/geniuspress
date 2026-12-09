@@ -313,6 +313,46 @@
         <button class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-500">{{ __('Enregistrer les réglages') }}</button>
     </form>
     @if ($platformConnect)
+        @if ($mail)
+        <section id="emails" class="mt-6 max-w-2xl scroll-mt-20 space-y-4 rounded-xl border border-slate-200 bg-white p-6">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="font-semibold">{{ __('E-mails') }}</h2>
+                @if (\App\Support\SiteMail::canSend())
+                    <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">{{ __('Les e-mails partent') }}</span>
+                @else
+                    <span class="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">{{ __('Aucun e-mail ne part') }}</span>
+                @endif
+            </div>
+            <p class="text-sm text-slate-500">{{ __('Serveur qui envoie les e-mails du site : messages des formulaires, mot de passe oublié, newsletter, commandes. Utilisez la boîte mail de votre domaine (les réglages SMTP sont donnés par votre hébergeur).') }}</p>
+            <form method="POST" action="{{ route('admin.settings.mail') }}" class="space-y-4">
+                @csrf @method('PUT')
+                <div class="grid gap-4 sm:grid-cols-3">
+                    <div class="sm:col-span-2"><x-field name="mail_host" :label="__('Serveur SMTP')" :value="$mail['host']" placeholder="mail.mondomaine.org" /></div>
+                    <x-field name="mail_port" type="number" :label="__('Port')" :value="$mail['port']" />
+                </div>
+                <div>
+                    <label for="mail_scheme" class="mb-1.5 block text-sm font-medium text-slate-700">{{ __('Sécurité de la connexion') }}</label>
+                    <select id="mail_scheme" name="mail_scheme" class="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        @foreach (\App\Support\SiteMail::SCHEMES as $value => $label)<option value="{{ $value }}" @selected(old('mail_scheme', $mail['scheme']) === $value)>{{ $label }}</option>@endforeach
+                    </select>
+                </div>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <x-field name="mail_username" :label="__('Identifiant')" :value="$mail['username']" autocomplete="off" />
+                    <x-field name="mail_password" type="password" :label="__('Mot de passe')" value="" autocomplete="new-password" :hint="$mail['password_hint'] ? __('Enregistré (:hint). Laissez vide pour le garder.', ['hint' => $mail['password_hint']]) : null" />
+                </div>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <x-field name="mail_from_address" type="email" :label="__('Adresse d’expédition')" :value="$mail['from_address']" />
+                    <x-field name="mail_from_name" :label="__('Nom d’expédition')" :value="$mail['from_name']" :placeholder="$settings['site_name'] ?? ''" />
+                </div>
+                <div class="flex flex-wrap items-center gap-3">
+                    <button class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500">{{ __('Enregistrer') }}</button>
+                    <button form="gp-mail-test" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" title="{{ __('M’envoyer un e-mail de test') }}"><x-icon name="send" class="h-4 w-4" />{{ __('Tester') }}</button>
+                </div>
+                @error('mail_test')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
+            </form>
+            <form id="gp-mail-test" method="POST" action="{{ route('admin.settings.mail-test') }}" class="hidden">@csrf</form>
+        </section>
+        @endif
         <form id="gp-connect" method="POST" action="{{ route('admin.platform.connect') }}" class="hidden">@csrf</form>
         <form id="gp-disconnect" method="POST" action="{{ route('admin.platform.disconnect') }}" class="hidden">@csrf</form>
     @endif

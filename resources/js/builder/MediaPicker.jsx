@@ -30,12 +30,25 @@ export const fileExtension = (url = '') => (String(url).split('?')[0].match(/\.(
 export default function MediaPicker({ urls, onPick, onClose, kind = 'image' }) {
     const def = KINDS[kind] ?? KINDS.image;
     const [items, setItems] = useState(null);
+    const [next, setNext] = useState(null);
+    const [query, setQuery] = useState('');
     const [uploading, setUploading] = useState(false);
     const input = useRef(null);
 
+    // Toute la médiathèque, page par page (filtrée côté serveur par sorte et par recherche).
+    const load = (page = 1) => {
+        const url = `${urls.media}${urls.media.includes('?') ? '&' : '?'}${new URLSearchParams({ kind, q: query, page })}`;
+        return api(url).then((r) => {
+            const found = r.data.filter(def.match);
+            setItems((prev) => (page === 1 ? found : [...(prev ?? []), ...found]));
+            setNext(r.current_page < r.last_page ? r.current_page + 1 : null);
+        }).catch((e) => toast(e.message, 'error'));
+    };
+
     useEffect(() => {
-        api(urls.media).then((r) => setItems(r.data.filter(def.match))).catch((e) => toast(e.message, 'error'));
-    }, [urls.media, kind]);
+        const timer = setTimeout(() => load(1), query ? 300 : 0);
+        return () => clearTimeout(timer);
+    }, [urls.media, kind, query]);
 
     const upload = async (files) => {
         setUploading(true);
@@ -60,6 +73,8 @@ export default function MediaPicker({ urls, onPick, onClose, kind = 'image' }) {
                 <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
                     <h2 className="font-semibold">{t('Médiathèque')}</h2>
                     <div className="flex items-center gap-2">
+                        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Rechercher un fichier…')} aria-label={t('Rechercher un fichier…')}
+                            className="w-40 rounded-lg border border-slate-300 px-3 py-1.5 text-sm sm:w-56" />
                         <input ref={input} type="file" accept={def.accept} multiple hidden onChange={(e) => upload([...e.target.files])} />
                         <button className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-500 disabled:opacity-50" disabled={uploading} onClick={() => input.current.click()}>
                             {uploading ? t('Envoi…') : def.send()}
@@ -83,6 +98,11 @@ export default function MediaPicker({ urls, onPick, onClose, kind = 'image' }) {
                                     )}
                         </button>
                     ))}
+                    {next && (
+                        <button className="col-span-full rounded-lg border border-slate-200 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50" onClick={() => load(next)}>
+                            {t('Afficher plus de fichiers')}
+                        </button>
+                    )}
                 </div>
             </div>
         </div>

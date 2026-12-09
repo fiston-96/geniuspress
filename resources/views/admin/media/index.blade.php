@@ -11,7 +11,19 @@
     </div>
     @error('file')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
 
-    <div class="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+    {{-- Toute la médiathèque : recherche par nom ou texte alternatif, filtre par sorte de fichier. --}}
+    <form class="mt-6 flex flex-wrap gap-2">
+        <input name="q" value="{{ request('q') }}" placeholder="{{ __('Rechercher un fichier…') }}" class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
+        <select name="kind" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" onchange="this.form.submit()">
+            <option value="">{{ __('Tous les fichiers') }}</option>
+            @foreach (['image' => __('Images'), 'video' => __('Vidéos'), 'audio' => __('Sons'), 'document' => __('Documents'), 'lottie' => __('Animations')] as $value => $label)
+                <option value="{{ $value }}" @selected($kind === $value)>{{ $label }}</option>
+            @endforeach
+        </select>
+        <span class="self-center text-sm text-slate-500">{{ trans_choice(':count fichier|:count fichiers', $media->total(), ['count' => $media->total()]) }}</span>
+    </form>
+
+    <div class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
         @forelse ($media as $m)
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
                 <div class="grid aspect-square place-items-center bg-slate-100">
@@ -20,7 +32,7 @@
                     @elseif (str_starts_with($m->mime_type, 'video/'))
                         <video src="{{ $m->url }}" muted preload="metadata" class="h-full w-full object-cover"></video>
                     @else
-                        <span class="text-sm font-semibold text-slate-500">{{ __('PDF') }}</span>
+                        <span class="text-sm font-semibold text-slate-500">{{ strtoupper(pathinfo($m->path, PATHINFO_EXTENSION)) }}</span>
                     @endif
                 </div>
                 <div class="space-y-2 p-3">
@@ -30,10 +42,12 @@
                         <input name="alt" value="{{ $m->alt }}" placeholder="{{ __('Texte alternatif') }}" class="min-w-0 flex-1 rounded border border-slate-300 px-2 py-1 text-xs">
                         <button class="rounded bg-slate-100 px-2 text-xs font-medium hover:bg-slate-200">{{ __('OK') }}</button>
                     </form>
-                    <form method="POST" action="{{ route('admin.media.destroy', $m) }}" onsubmit="return confirm('Supprimer définitivement ce fichier ?')">
+                    @if (! auth()->user()->isAuthor() || $m->user_id === auth()->id())
+                    <form method="POST" action="{{ route('admin.media.destroy', $m) }}" onsubmit="return confirm(@js(__('Supprimer définitivement ce fichier ?')))">
                         @csrf @method('DELETE')
                         <button class="text-xs text-red-600 hover:text-red-500">{{ __('Supprimer') }}</button>
                     </form>
+                    @endif
                 </div>
             </div>
         @empty

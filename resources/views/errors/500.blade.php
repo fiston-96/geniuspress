@@ -1,0 +1,1 @@
+@include('errors.layout', ['code' => 500, 'title' => __('Une erreur est survenue'), 'message' => __('Le problème a été enregistré. Réessayez dans un instant ; s’il continue, prévenez l’administrateur du site.')])

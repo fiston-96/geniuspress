@@ -22,15 +22,62 @@ class MediaController extends Controller
     /** Vidéos et sons : jusqu'à 30 Mo ; images et documents : 10 Mo. */
     private const LARGE = ['mp4', 'webm', 'mp3', 'm4a', 'ogg', 'wav'];
 
+    /** Sortes de fichiers (filtre de la médiathèque et du sélecteur du builder). */
+    public const KINDS = ['image', 'video', 'audio', 'document', 'lottie'];
+
     public function index(Request $request)
     {
-        $media = Media::query()->latest()->paginate(48);
+        $kind = in_array($request->string('kind')->toString(), self::KINDS, true) ? $request->string('kind')->toString() : null;
+        // Toute la médiathèque, page par page, avec recherche par nom ou texte alternatif.
+        $media = Media::query()
+            ->when($kind, fn ($q) => self::ofKind($q, $kind))
+            ->when(trim($request->string('q')->toString()), fn ($q, $term) => $q->where(fn ($w) => $w->where('original_name', 'like', '%'.addcslashes($term, '%_\\').'%')->orWhere('alt', 'like', '%'.addcslashes($term, '%_\\').'%')))
+            ->latest()->latest('id')->paginate(48)->withQueryString();
 
         if ($request->wantsJson()) {
             return $media;
         }
 
-        return view('admin.media.index', compact('media'));
+        return view('admin.media.index', ['media' => $media, 'kind' => $kind]);
+    }
+
+    private static function ofKind($query, string $kind)
+    {
+        $lottie = fn ($q) => $q->where('mime_type', 'application/json')->orWhere('path', 'like', '%.json');
+
+        return match ($kind) {
+            'image', 'video', 'audio' => $query->where('mime_type', 'like', $kind.'/%'),
+            'lottie' => $query->where($lottie),
+            default => $query->where('mime_type', 'not like', 'image/%')->where('mime_type', 'not like', 'video/%')->where('mime_type', 'not like', 'audio/%')
+                ->whereNot($lottie),
+        };
+    }
+
+    /**
+     * Où le fichier est utilisé : réglages du site (logo, icône, image de partage…), pages, articles,
+     * gabarits. Un fichier utilisé n'est pas supprimé (sinon : image cassée, logo disparu).
+     *
+     * @return list<string>
+     */
+    public static function usages(Media $media): array
+    {
+        // Nom du fichier (unique par son suffixe au hasard) : le contenu JSON peut échapper les « / » du chemin.
+        $needle = basename($media->path);
+        $uses = [];
+        if (str_contains(json_encode(\App\Models\Setting::publicValues(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $needle)) {
+            $uses[] = __('les réglages du site (logo, icône, image de partage…)');
+        }
+        $like = '%'.$needle.'%';
+        foreach ([[\App\Models\Page::class, __('la page « :title »')], [\App\Models\Post::class, __('l’article « :title »')], [\App\Models\Layout::class, __('le gabarit « :title »')]] as [$model, $label]) {
+            $column = $model === \App\Models\Layout::class ? 'name' : 'title';
+            $found = $model::query()->where(fn ($q) => $q->where('content', 'like', $like)->orWhere('draft_content', 'like', $like)
+                ->when($model === \App\Models\Post::class, fn ($w) => $w->orWhere('featured_media_id', $media->id)))->limit(3)->pluck($column);
+            foreach ($found as $title) {
+                $uses[] = str_replace(':title', (string) $title, $label);
+            }
+        }
+
+        return $uses;
     }
 
     public function store(Request $request)
@@ -106,6 +153,14 @@ class MediaController extends Controller
 
     public function destroy(Request $request, Media $media)
     {
+        // Un auteur ne supprime que ses propres fichiers.
+        abort_if($request->user()->isAuthor() && $media->user_id !== $request->user()->id, 403, __('Vous ne pouvez supprimer que les fichiers que vous avez envoyés.'));
+        if ($uses = self::usages($media)) {
+            $message = __('Ce fichier est utilisé dans :places : remplacez-le d’abord, puis supprimez-le.', ['places' => implode(', ', $uses)]);
+            abort_if($request->wantsJson(), 422, $message);
+
+            return back()->withErrors(['file' => $message]);
+        }
         Storage::disk($media->disk)->delete($media->path);
         $media->delete();
 

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Builder\ContentSanitizer;
-use App\Builder\Renderer;
 use App\Http\Controllers\Controller;
 use App\Models\Page;
 use App\Models\PageRevision;
@@ -21,9 +20,10 @@ class PageController extends Controller
     public function index(Request $request)
     {
         $locale = $request->string('locale')->toString();
-        $pages = Page::query()->withoutContent()
+        $trash = $request->string('status')->toString() === 'trash';
+        $pages = Page::query()->withoutContent()->when($trash, fn ($q) => $q->onlyTrashed())
             ->when($request->string('q')->toString(), fn ($q, $term) => $q->where('title', 'like', "%{$term}%"))
-            ->when($request->string('status')->toString(), fn ($q, $s) => $q->where('status', $s))
+            ->when(! $trash && $request->string('status')->toString(), fn ($q) => $q->where('status', $request->string('status')->toString()))
             ->when($locale, fn ($q, $l) => $q->where('locale', $l))
             ->with('author:id,name')
             ->orderByDesc('is_home')->orderByDesc('updated_at')
@@ -32,8 +32,9 @@ class PageController extends Controller
         // Compteurs des onglets de statut (comme WordPress), dans la langue choisie.
         $counts = Page::query()->when($locale, fn ($q, $l) => $q->where('locale', $l))
             ->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
+        $trashed = Page::onlyTrashed()->when($locale, fn ($q, $l) => $q->where('locale', $l))->count();
 
-        return view('admin.pages.index', ['pages' => $pages, 'counts' => $counts, 'locales' => $this->locales()]);
+        return view('admin.pages.index', ['pages' => $pages, 'counts' => $counts, 'trashed' => $trashed, 'trash' => $trash, 'locales' => $this->locales()]);
     }
 
     public function create()
@@ -62,6 +63,10 @@ class PageController extends Controller
     {
         $data = $this->validated($request, $page);
         $status = $request->validate(['status' => ['required', Rule::in([Page::STATUS_DRAFT, Page::STATUS_PUBLISHED])]])['status'];
+        // Une langue garde toujours sa page d'accueil : sinon l'adresse du site répond « introuvable ».
+        if ($page->is_home && (! $request->boolean('is_home') || $data['locale'] !== $page->locale)) {
+            return back()->withInput()->withErrors(['is_home' => __('Cette page est l’accueil du site : choisissez d’abord une autre page d’accueil (case « Page d’accueil » de ses réglages).')]);
+        }
 
         DB::transaction(function () use ($page, $data, $status, $request) {
             if ($request->boolean('is_home')) {
@@ -150,7 +155,7 @@ class PageController extends Controller
     }
 
     /** Rendu HTML exact du contenu en cours d'édition (pour l'aperçu). */
-    public function preview(Request $request, Page $page, Renderer $renderer)
+    public function preview(Request $request, Page $page, \App\Site\SiteResponder $responder)
     {
         // Le formulaire d'aperçu envoie le contenu sous forme de texte JSON.
         $content = $request->input('content');
@@ -160,12 +165,8 @@ class PageController extends Controller
         abort_unless(is_array($content), 422, __('Contenu invalide.'));
         $page->content = $content;
 
-        return view('public.page', [
-            'page' => $page,
-            'rendered' => $renderer->render($page->content, $page->id),
-            'settings' => Setting::publicValues(),
-            'preview' => true,
-        ]);
+        // Même assemblage que le site : en-tête et pied de page du thème autour du contenu en cours.
+        return $responder->respond(\App\Site\SiteContext::forPage($page, true));
     }
 
     public function restoreRevision(Request $request, Page $page, PageRevision $revision, ContentSanitizer $sanitizer)
@@ -179,9 +180,27 @@ class PageController extends Controller
     public function destroy(Page $page)
     {
         abort_if($page->is_home, 422, __('Impossible de supprimer la page d’accueil.'));
-        $page->delete();
+        $page->moveToTrash();
 
-        return redirect()->route('admin.pages.index')->with('status', __('Page mise à la corbeille.'));
+        return redirect()->route('admin.pages.index')->with('status', __('Page mise à la corbeille : son adresse est libérée. Vous pouvez la restaurer depuis la corbeille.'));
+    }
+
+    /** Page sortie de la corbeille, avec son adresse (ou une variante si elle a été reprise). */
+    public function restore(Page $page)
+    {
+        abort_unless($page->trashed(), 404);
+        $page->restoreFromTrash();
+
+        return redirect()->route('admin.pages.index', ['status' => 'trash'])->with('status', __('Page « :title » restaurée à l’adresse /:slug.', ['title' => $page->title, 'slug' => $page->slug]));
+    }
+
+    /** Suppression définitive (versions comprises) : seulement depuis la corbeille. */
+    public function forceDestroy(Page $page)
+    {
+        abort_unless($page->trashed(), 404);
+        $page->forceDelete();
+
+        return redirect()->route('admin.pages.index', ['status' => 'trash'])->with('status', __('Page supprimée définitivement.'));
     }
 
     private function validated(Request $request, ?Page $page = null): array
