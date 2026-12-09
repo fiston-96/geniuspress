@@ -2,8 +2,11 @@
 
 namespace Tests\Feature\Platform;
 
+use App\Notifications\TwoFactorRecoveryLink;
+use App\Notifications\TwoFactorReset;
 use App\Platform\Models\Operator;
 use App\Support\Totp;
+use Illuminate\Support\Facades\Notification;
 
 /** Double authentification obligatoire de la console (audit, lot 2.8). */
 class OperatorTwoFactorTest extends PlatformTestCase
@@ -96,5 +99,43 @@ class OperatorTwoFactorTest extends PlatformTestCase
 
         $this->artisan('geniuspress:operator', ['action' => 'reset-2fa', 'email' => 'ops@test.local'])->assertSuccessful();
         $this->assertFalse($me->fresh()->hasTwoFactor());
+    }
+
+    public function test_a_lost_phone_is_recovered_by_email_after_the_password(): void
+    {
+        Notification::fake();
+        $operator = $this->operator();
+        $operator->enableTwoFactor(Totp::secret(), 1);
+        $other = $this->operator('autre@test.local');
+
+        // Sans le bon mot de passe d'abord, aucun lien.
+        $this->post(route('console.two-factor.lost'))->assertRedirect(route('console.login'));
+        Notification::assertNothingSent();
+
+        $this->post(route('console.login'), ['email' => 'ops@test.local', 'password' => 'secret-password-1']);
+        $this->post(route('console.two-factor.lost'))->assertSessionHas('status');
+        $url = null;
+        Notification::assertSentTo($operator, TwoFactorRecoveryLink::class, function ($notification) use (&$url) {
+            $url = $notification->url;
+
+            return true;
+        });
+
+        // Le lien ouvre une page de confirmation (un aperçu ne change rien) ; modifié, il est refusé.
+        $this->get($url)->assertOk();
+        $this->assertTrue($operator->fresh()->hasTwoFactor());
+        $this->get(str_replace('h=', 'h=0', $url))->assertForbidden();
+        $this->post($url)->assertRedirect(route('console.login'));
+        $this->assertFalse($operator->fresh()->hasTwoFactor());
+        Notification::assertSentTo($other, TwoFactorReset::class);
+
+        // Une seule fois : après une nouvelle configuration, l'ancien lien ne marche plus.
+        $operator->fresh()->enableTwoFactor(Totp::secret(), 2);
+        $this->post($url)->assertStatus(410);
+        $this->assertTrue($operator->fresh()->hasTwoFactor());
+
+        // Après 30 minutes, le lien a expiré.
+        $this->travel(31)->minutes();
+        $this->get($url)->assertForbidden();
     }
 }

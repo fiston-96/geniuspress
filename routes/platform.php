@@ -145,10 +145,17 @@ Route::middleware(EnsurePlatformEnabled::class)->group(function () {
         Route::post('/connexion', [Console\AuthController::class, 'login'])->middleware('throttle:platform-auth');
         Route::get('/connexion/code', [Console\AuthController::class, 'challenge'])->name('two-factor.challenge');
         Route::post('/connexion/code', [Console\AuthController::class, 'verify'])->middleware('throttle:5,1');
+        Route::post('/connexion/code/telephone-perdu', [Console\AuthController::class, 'lostDevice'])->middleware('throttle:3,10')->name('two-factor.lost');
         Route::get('/mot-de-passe-oublie', [PasswordResetController::class, 'request'])->defaults('audience', 'operator')->name('password.request');
         Route::post('/mot-de-passe-oublie', [PasswordResetController::class, 'email'])->defaults('audience', 'operator')->middleware('throttle:6,1')->name('password.email');
         Route::get('/nouveau-mot-de-passe/{token}', [PasswordResetController::class, 'edit'])->defaults('audience', 'operator')->name('password.reset');
         Route::post('/nouveau-mot-de-passe', [PasswordResetController::class, 'update'])->defaults('audience', 'operator')->middleware('throttle:6,1')->name('password.update');
+    });
+
+    // Lien « téléphone perdu » reçu par e-mail (signé, 30 minutes, une fois).
+    $console()->name('console.')->middleware(['signed', 'throttle:10,1'])->group(function () {
+        Route::get('/securite/recuperer/{operator}', [Console\TwoFactorController::class, 'recoverForm'])->name('two-factor.recover');
+        Route::post('/securite/recuperer/{operator}', [Console\TwoFactorController::class, 'recover']);
     });
 
     $console()->name('console.')->middleware(['auth:operator', 'auth.session', \App\Platform\Http\Middleware\EnsureOperatorActive::class, \App\Platform\Http\Middleware\EnsureOperatorTwoFactor::class])->group(function () {

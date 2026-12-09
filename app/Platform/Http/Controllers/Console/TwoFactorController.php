@@ -4,7 +4,9 @@ namespace App\Platform\Http\Controllers\Console;
 
 use App\Commerce\QrCode;
 use App\Http\Controllers\Controller;
+use App\Notifications\TwoFactorReset;
 use App\Platform\Models\Operator;
+use App\Platform\PlatformNotifier;
 use App\Support\Totp;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -13,7 +15,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * Double authentification des exploitants (appli à code, TOTP). Obligatoire : un exploitant qui ne l'a
  * pas encore configurée est mené ici (EnsureOperatorTwoFactor). Téléphone perdu : un autre exploitant la
- * réinitialise, ou `php artisan geniuspress:operator reset-2fa adresse`.
+ * réinitialise, l'exploitant lui-même par un lien reçu par e-mail (après son mot de passe), ou
+ * `php artisan geniuspress:operator reset-2fa adresse`.
  */
 class TwoFactorController extends Controller
 {
@@ -63,6 +66,30 @@ class TwoFactorController extends Controller
 
         return redirect()->route('console.two-factor.show')->with('two_factor_codes', $operator->renewRecoveryCodes())
             ->with('status', __('Nouveaux codes de secours créés : les anciens ne marchent plus.'));
+    }
+
+    /** Lien « téléphone perdu » reçu par e-mail : page de confirmation (un simple aperçu du lien ne change rien). */
+    public function recoverForm(Request $request, Operator $operator)
+    {
+        abort_unless($this->validStamp($request, $operator), 410, __('Ce lien n’est plus valable. Demandez-en un nouveau.'));
+
+        return view('platform.console.two-factor-recover', ['operator' => $operator]);
+    }
+
+    public function recover(Request $request, Operator $operator)
+    {
+        abort_unless($this->validStamp($request, $operator), 410, __('Ce lien n’est plus valable. Demandez-en un nouveau.'));
+        $operator->disableTwoFactor();
+        $operator->forceFill(['remember_token' => Str::random(60)])->save();
+        $request->session()->forget('console_two_factor');
+        PlatformNotifier::admins(new TwoFactorReset($operator->name, $operator->email));
+
+        return redirect()->route('console.login')->with('status', __('Double authentification retirée. Connectez-vous avec votre mot de passe pour la configurer de nouveau.'));
+    }
+
+    private function validStamp(Request $request, Operator $operator): bool
+    {
+        return $operator->isActive() && $operator->hasTwoFactor() && hash_equals($operator->twoFactorStamp(), (string) $request->query('h'));
     }
 
     /** Téléphone perdu : un autre exploitant la réinitialise ; l'intéressé la configure de nouveau à sa prochaine visite. */

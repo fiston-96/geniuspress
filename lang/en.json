@@ -5481,5 +5481,17 @@
     "Double authentification activée": "Two-factor authentication enabled",
     "Double authentification pas encore configurée": "Two-factor authentication not set up yet",
     "Réinitialiser la double authentification (téléphone perdu)": "Reset two-factor authentication (lost phone)",
-    "Réinitialiser la double authentification de cet exploitant ? Il devra la configurer de nouveau.": "Reset this operator's two-factor authentication? They will need to set it up again."
+    "Réinitialiser la double authentification de cet exploitant ? Il devra la configurer de nouveau.": "Reset this operator's two-factor authentication? They will need to set it up again.",
+    "Réinitialiser votre double authentification": "Reset your two-factor authentication",
+    "Vous avez indiqué avoir perdu le téléphone qui donne vos codes de connexion à la console GeniusPress. Ce lien retire la double authentification de votre compte ; vous la configurerez de nouveau juste après, avec votre mot de passe.": "You said you lost the phone that gives your sign-in codes for the GeniusPress console. This link removes two-factor authentication from your account; you will set it up again right after, with your password.",
+    "Réinitialiser la double authentification": "Reset two-factor authentication",
+    "Ce lien est valable 30 minutes et ne sert qu’une fois.": "This link is valid for 30 minutes and works only once.",
+    "Si vous n’avez rien demandé, quelqu’un connaît votre mot de passe : changez-le tout de suite avec « Mot de passe oublié ».": "If you did not ask for this, someone knows your password: change it right away with “Forgot password”.",
+    "L’e-mail n’a pas pu partir. Réessayez dans quelques minutes, ou utilisez un code de secours.": "The email could not be sent. Try again in a few minutes, or use a recovery code.",
+    "Un lien vient d’être envoyé à votre adresse e-mail. Il est valable 30 minutes.": "A link has just been sent to your email address. It is valid for 30 minutes.",
+    "Double authentification retirée. Connectez-vous avec votre mot de passe pour la configurer de nouveau.": "Two-factor authentication removed. Sign in with your password to set it up again.",
+    "Téléphone perdu ? Recevoir un lien par e-mail": "Lost your phone? Get a link by email",
+    "Le compte :email n’aura plus de double authentification. Vous la configurerez de nouveau juste après, avec votre mot de passe et votre nouveau téléphone. Les exploitants en sont prévenus.": "The account :email will no longer have two-factor authentication. You will set it up again right after, with your password and your new phone. Operators are notified.",
+    "Double authentification réinitialisée par e-mail : :name": "Two-factor authentication reset by email: :name",
+    ":email a retiré sa double authentification avec le lien « téléphone perdu ». Si ce n’est pas prévu, désactivez ce compte dans la console.": ":email removed their two-factor authentication with the “lost phone” link. If this was not planned, disable this account in the console."
 }

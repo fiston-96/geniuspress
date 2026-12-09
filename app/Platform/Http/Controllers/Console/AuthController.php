@@ -5,7 +5,9 @@ namespace App\Platform\Http\Controllers\Console;
 use App\Http\Controllers\Controller;
 use App\Platform\Models\Operator;
 use Illuminate\Http\Request;
+use App\Notifications\TwoFactorRecoveryLink;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -61,6 +63,25 @@ class AuthController extends Controller
         $request->session()->forget('console_two_factor');
 
         return $this->enter($request, $operator, $remember);
+    }
+
+    /** Téléphone perdu : après le bon mot de passe, un lien est envoyé à l'adresse de l'exploitant (mot de passe + boîte e-mail). */
+    public function lostDevice(Request $request)
+    {
+        $operator = $this->pending($request);
+        if (! $operator) {
+            return redirect()->route('console.login')->withErrors(['email' => __('Délai dépassé : reconnectez-vous.')]);
+        }
+        $url = URL::temporarySignedRoute('console.two-factor.recover', now()->addMinutes(30), ['operator' => $operator->id, 'h' => $operator->twoFactorStamp()]);
+        try {
+            $operator->notify(new TwoFactorRecoveryLink($url));
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->withErrors(['code' => __('L’e-mail n’a pas pu partir. Réessayez dans quelques minutes, ou utilisez un code de secours.')]);
+        }
+
+        return back()->with('status', __('Un lien vient d’être envoyé à votre adresse e-mail. Il est valable 30 minutes.'));
     }
 
     /** Exploitant qui a donné le bon mot de passe et doit encore donner son code (5 minutes). */

@@ -93,6 +93,12 @@ class Operator extends Authenticatable implements HasLocalePreference
         return false;
     }
 
+    /** Empreinte de la configuration actuelle : un lien de récupération ne sert qu'une fois (elle change à la réinitialisation). */
+    public function twoFactorStamp(): string
+    {
+        return substr(hash_hmac('sha256', $this->id.'|'.$this->getRawOriginal('two_factor_secret').'|'.$this->getRawOriginal('two_factor_confirmed_at'), (string) config('app.key')), 0, 32);
+    }
+
     public function recoveryCodesLeft(): int
     {
         return count((array) $this->two_factor_recovery_codes);
