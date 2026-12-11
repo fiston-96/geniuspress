@@ -114,7 +114,7 @@
                     <input type="checkbox" name="manual" value="1" @checked(old('manual', $config['manual'])) class="mt-0.5">
                     <span>{{ __('Virement ou Mobile Money (vous confirmez la réception)') }}</span>
                 </label>
-                <textarea name="manual_instructions" rows="3" maxlength="1000" placeholder="{{ __('Ex. : M-Pesa +243 000 000 000 (Ma Boutique) · Banque : IBAN…') }}" aria-label="{{ __('Instructions de paiement') }}" class="{{ $input }}">{{ old('manual_instructions', $config['manual_instructions']) }}</textarea>
+                <textarea name="manual_instructions" rows="3" maxlength="1000" placeholder="{{ __('Ex. : Mobile Money +000 000 000 000 (Ma Boutique) · Banque : IBAN…') }}" aria-label="{{ __('Instructions de paiement') }}" class="{{ $input }}">{{ old('manual_instructions', $config['manual_instructions']) }}</textarea>
             </div>
 
             <h3 class="pt-2 text-sm font-semibold text-night">{{ __('Paiement en ligne') }}</h3>

@@ -87,7 +87,7 @@ export const LIBRARY_WIDGETS = {
         label: t('Liste d’icônes'),
         icon: 'M4 6h.01M4 12h.01M4 18h.01M8 6h12M8 12h12M8 18h12',
         defaults: { items: [
-            { icon: 'lucide:phone', text: '+243 000 000 000' },
+            { icon: 'lucide:phone', text: '+000 000 000 000' },
             { icon: 'lucide:mail', text: 'contact@exemple.org' },
             { icon: 'lucide:map-pin', text: t('Avenue, quartier, ville') },
         ] },

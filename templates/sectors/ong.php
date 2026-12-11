@@ -224,7 +224,7 @@ return [
                     'title' => $T('Nos coordonnées', 'Our details'), 'intro' => $T('Écrivez-nous ou passez nous voir du lundi au vendredi.', 'Write to us or visit us Monday to Friday.'),
                     'items' => [
                         ['map-pin', $T('Avenue de la Paix, Goma, RDC', 'Avenue de la Paix, Goma, DRC')],
-                        ['phone', '+243 000 000 000', 'tel:+243000000000'],
+                        ['phone', '+000 000 000 000', 'tel:+000000000000'],
                         ['mail', 'contact@exemple.org', 'mailto:contact@exemple.org'],
                         ['clock', $T('Lundi – vendredi, 8 h – 17 h', 'Monday – Friday, 8 am – 5 pm')],
                     ],

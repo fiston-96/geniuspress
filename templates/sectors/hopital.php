@@ -63,7 +63,7 @@ return [
                     'tone' => 'dark',
                     'title' => $T('Urgences ouvertes 24 h/24, 7 j/7', 'Emergencies open 24/7'),
                     'text' => $T('En cas d’urgence, appelez le '.$emergency.' ou présentez-vous directement au service des urgences. Ne tardez pas.', 'In an emergency, call '.$emergency.' or come straight to the emergency department. Do not wait.'),
-                    'buttons' => [[$T('Appeler les urgences', 'Call emergencies'), 'tel:+243000000000', 'accent'], [$T('Comment venir', 'How to find us'), $contact, 'outline-light']],
+                    'buttons' => [[$T('Appeler les urgences', 'Call emergencies'), 'tel:+000000000000', 'accent'], [$T('Comment venir', 'How to find us'), $contact, 'outline-light']],
                 ]),
                 B::features($theme, ['eyebrow' => $T('Nos services', 'Our departments'), 'title' => $T('Des soins pour toute la famille', 'Care for the whole family'), 'cols' => 3, 'items' => $deptItems]),
                 B::stats($theme, $stats),
@@ -199,7 +199,7 @@ return [
                     'title' => $T('Demande de rendez-vous', 'Appointment request'),
                     'intro' => $T('Indiquez le service souhaité et vos disponibilités. Vos informations restent confidentielles.', 'Tell us the department you need and your availability. Your information stays confidential.'),
                     'items' => [
-                        ['phone', '+243 000 000 000', 'tel:+243000000000'],
+                        ['phone', '+000 000 000 000', 'tel:+000000000000'],
                         ['mail', 'contact@exemple.org', 'mailto:contact@exemple.org'],
                         ['clock', $T('Prise de rendez-vous : lundi – vendredi, [à compléter]', 'Booking desk: Monday – Friday, [to be completed]')],
                     ],
@@ -237,7 +237,7 @@ return [
                     'title' => $T('Nos coordonnées', 'Our details'), 'intro' => $T('Écrivez-nous ou appelez-nous. Les urgences sont ouvertes jour et nuit.', 'Write or call us. Emergencies are open day and night.'),
                     'items' => [
                         ['map-pin', $T('Avenue de la Santé, [Ville], RDC', 'Avenue de la Santé, [City], DRC')],
-                        ['phone', '+243 000 000 000', 'tel:+243000000000'],
+                        ['phone', '+000 000 000 000', 'tel:+000000000000'],
                         ['ambulance', $T('Urgences : '.$emergency.' (24 h/24)', 'Emergencies: '.$emergency.' (24/7)')],
                         ['mail', 'contact@exemple.org', 'mailto:contact@exemple.org'],
                         ['clock', $T('Accueil : lundi – vendredi, 7 h – 17 h', 'Reception: Monday – Friday, 7 am – 5 pm')],

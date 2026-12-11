@@ -229,8 +229,8 @@ return [
                     'title' => $T('Nos coordonnées', 'Our details'), 'intro' => $T('Au magasin, par téléphone ou sur WhatsApp, nous sommes à votre écoute.', 'In store, by phone or on WhatsApp, we are here to help.'),
                     'items' => [
                         ['map-pin', $T('Avenue du Commerce, Lubumbashi, RDC', 'Avenue du Commerce, Lubumbashi, DRC')],
-                        ['phone', '+243 000 000 000', 'tel:+243000000000'],
-                        ['message-circle', 'WhatsApp : +243 000 000 000', 'https://wa.me/243000000000'],
+                        ['phone', '+000 000 000 000', 'tel:+000000000000'],
+                        ['message-circle', 'WhatsApp : +000 000 000 000', 'https://wa.me/000000000000'],
                         ['mail', 'contact@exemple.org', 'mailto:contact@exemple.org'],
                         ['clock', $T('Lundi – samedi, 8 h – 19 h', 'Monday – Saturday, 8 am – 7 pm')],
                     ],

@@ -245,7 +245,7 @@ return [
                     'title' => $T('Nos coordonnées', 'Our details'), 'intro' => $T('Écrivez-nous ou présentez-vous à l’accueil de l’hôtel de ville.', 'Write to us or visit the town hall reception.'),
                     'items' => [
                         ['map-pin', $T('Hôtel de ville, [adresse], [Nom de la commune]', 'Town hall, [address], [Municipality name]')],
-                        ['phone', '+243 000 000 000', 'tel:+243000000000'],
+                        ['phone', '+000 000 000 000', 'tel:+000000000000'],
                         ['mail', 'contact@exemple.org', 'mailto:contact@exemple.org'],
                         ['clock', $T('Lundi – vendredi, 8 h – 15 h 30', 'Monday – Friday, 8 am – 3:30 pm')],
                     ],

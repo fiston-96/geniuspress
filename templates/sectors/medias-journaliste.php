@@ -220,7 +220,7 @@ return [
                     'title' => $T('Coordonnées', 'Contact details'), 'intro' => $T('Basée à Goma, disponible pour des missions dans toute la région.', 'Based in Goma, available for assignments across the region.'),
                     'items' => [
                         ['map-pin', $T('Goma, Nord-Kivu, RDC', 'Goma, North Kivu, DRC')],
-                        ['phone', '+243 000 000 000', 'tel:+243000000000'],
+                        ['phone', '+000 000 000 000', 'tel:+000000000000'],
                         ['mail', 'contact@exemple.org', 'mailto:contact@exemple.org'],
                         ['languages', $T('Français · anglais · swahili', 'French · English · Swahili')],
                     ],

@@ -237,8 +237,8 @@ return [
                     'eyebrow' => $T('Demande de réservation', 'Booking request'), 'title' => $T('Votre demande', 'Your request'),
                     'intro' => $T('Précisez dans le message la date, l’heure et le nombre de personnes.', 'Please state the date, time and number of guests in your message.'),
                     'items' => [
-                        ['phone', '+243 000 000 000', 'tel:+243000000000'],
-                        ['message-circle', $T('WhatsApp : +243 000 000 000', 'WhatsApp: +243 000 000 000'), 'https://wa.me/243000000000'],
+                        ['phone', '+000 000 000 000', 'tel:+000000000000'],
+                        ['message-circle', $T('WhatsApp : +000 000 000 000', 'WhatsApp: +000 000 000 000'), 'https://wa.me/000000000000'],
                         ['mail', 'contact@exemple.org', 'mailto:contact@exemple.org'],
                     ],
                     'subject' => true, 'button' => $T('Envoyer ma demande', 'Send my request'), 'bg' => 'white',
@@ -259,8 +259,8 @@ return [
                     'title' => $T('Nos coordonnées', 'Our details'), 'intro' => $T('Passez nous voir ou contactez-nous : nous répondons chaque jour.', 'Come by or get in touch: we reply every day.'),
                     'items' => [
                         ['map-pin', $T('Boulevard du Lac, Goma, RDC', 'Boulevard du Lac, Goma, DRC')],
-                        ['phone', '+243 000 000 000', 'tel:+243000000000'],
-                        ['message-circle', $T('WhatsApp : +243 000 000 000', 'WhatsApp: +243 000 000 000'), 'https://wa.me/243000000000'],
+                        ['phone', '+000 000 000 000', 'tel:+000000000000'],
+                        ['message-circle', $T('WhatsApp : +000 000 000 000', 'WhatsApp: +000 000 000 000'), 'https://wa.me/000000000000'],
                         ['mail', 'contact@exemple.org', 'mailto:contact@exemple.org'],
                         ['clock', $T('Tous les jours, 7 h – 23 h', 'Every day, 7 am – 11 pm')],
                     ],

@@ -65,7 +65,7 @@ return [
                 ]),
                 M::ticker($theme, ['label' => $T('À l’antenne', 'On air'), 'items' => [
                     [$T('6 h – 9 h : La Matinale, infos et invités', '6–9 am: The Morning Show, news and guests'), $schedule],
-                    [$T('12 h : Le Grand Débat, appelez le +243 000 000 000', '12 pm: The Big Debate, call +243 000 000 000'), $schedule],
+                    [$T('12 h : Le Grand Débat, appelez le +000 000 000 000', '12 pm: The Big Debate, call +000 000 000 000'), $schedule],
                     [$T('Samedi 16 h : le derby commenté en direct', 'Saturday 4 pm: the derby, live commentary'), $post('derby-en-direct', 'derby-live-on-air')],
                     [$T('Concours : gagnez vos places pour le festival', 'Contest: win tickets to the festival'), $post('concours-festival', 'festival-contest')],
                 ]]),
@@ -73,7 +73,7 @@ return [
                     'badge' => $T('En direct', 'Live now'),
                     'title' => $T('La Matinale, avec [Prénom Nom]', 'The Morning Show, with [First Last]'),
                     'text' => $T('Le journal de 7 h, la revue de presse, la météo et l’invité du jour. Réagissez en direct par téléphone ou sur WhatsApp.', 'The 7 am news, the press review, the weather and today’s guest. React live by phone or on WhatsApp.'),
-                    'items' => [['wifi', $T('98.5 FM à Kinshasa · 101.2 FM à Matadi', '98.5 FM in Kinshasa · 101.2 FM in Matadi')], ['smartphone', $T('Sur l’appli et en ligne, partout dans le monde', 'On the app and online, anywhere in the world')], ['phone', $T('Antenne : +243 000 000 000', 'On-air line: +243 000 000 000')]],
+                    'items' => [['wifi', $T('98.5 FM à Kinshasa · 101.2 FM à Matadi', '98.5 FM in Kinshasa · 101.2 FM in Matadi')], ['smartphone', $T('Sur l’appli et en ligne, partout dans le monde', 'On the app and online, anywhere in the world')], ['phone', $T('Antenne : +000 000 000 000', 'On-air line: +000 000 000 000')]],
                     'buttons' => [$listen, [$T('Voir la grille', 'See the schedule'), $schedule]],
                     'photo' => ['medias-radio-studio', 'mic', $T('Studio de radio en direct', 'Radio studio on air')],
                 ]),
@@ -224,7 +224,7 @@ return [
             'sections' => [
                 B::pageHeader($theme, ['eyebrow' => 'Contact', 'title' => $T('Restons en contact', 'Let’s stay in touch'), 'intro' => $T('Une dédicace, une information, un projet publicitaire ? Écrivez-nous.', 'A dedication, a news tip, an advertising project? Write to us.')]),
                 B::features($theme, ['cols' => 3, 'items' => [
-                    ['phone', $T('Ligne de l’antenne', 'On-air line'), $T('Pour intervenir en direct pendant les émissions : +243 000 000 000.', 'To speak live during shows: +243 000 000 000.')],
+                    ['phone', $T('Ligne de l’antenne', 'On-air line'), $T('Pour intervenir en direct pendant les émissions : +000 000 000 000.', 'To speak live during shows: +000 000 000 000.')],
                     ['heart', $T('Dédicaces', 'Dedications'), $T('Envoyez votre message sur WhatsApp avant samedi soir pour le dimanche.', 'Send your message on WhatsApp before Saturday night for Sunday.')],
                     ['megaphone', $T('Publicité', 'Advertising'), $T('Spots, parrainages, opérations spéciales : la régie vous répond.', 'Spots, sponsorships, special operations: our sales team will answer.'), $advertise, $T('Voir les offres', 'See the offers')],
                 ]]),
@@ -232,7 +232,7 @@ return [
                     'title' => $T('La station', 'The station'), 'intro' => $T('Visite des studios sur rendez-vous pour les écoles et les associations.', 'Studio tours by appointment for schools and associations.'),
                     'items' => [
                         ['map-pin', $T('Avenue de la Libération, Kinshasa, RDC', 'Avenue de la Libération, Kinshasa, DRC')],
-                        ['phone', '+243 000 000 000', 'tel:+243000000000'],
+                        ['phone', '+000 000 000 000', 'tel:+000000000000'],
                         ['mail', 'contact@exemple.org', 'mailto:contact@exemple.org'],
                         ['wifi', '98.5 FM · 101.2 FM'],
                     ],

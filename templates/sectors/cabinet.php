@@ -210,7 +210,7 @@ return [
                     'title' => $T('Nos coordonnées', 'Our details'), 'intro' => $T('Écrivez-nous en précisant l’objet de votre demande, ou venez nous rencontrer sur rendez-vous.', 'Write to us stating the subject of your request, or visit us by appointment.'),
                     'items' => [
                         ['map-pin', $T('Boulevard du 30 Juin, Kinshasa, RDC', 'Boulevard du 30 Juin, Kinshasa, DRC')],
-                        ['phone', '+243 000 000 000', 'tel:+243000000000'],
+                        ['phone', '+000 000 000 000', 'tel:+000000000000'],
                         ['mail', 'contact@exemple.org', 'mailto:contact@exemple.org'],
                         ['clock', $T('Lundi – vendredi, 8 h – 17 h, sur rendez-vous', 'Monday – Friday, 8 am – 5 pm, by appointment')],
                     ],

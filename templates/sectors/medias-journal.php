@@ -228,7 +228,7 @@ return [
                     'title' => $T('Nos coordonnées', 'Our details'), 'intro' => $T('La rédaction est joignable 7 jours sur 7.', 'The newsroom can be reached 7 days a week.'),
                     'items' => [
                         ['map-pin', $T('Boulevard du 30 Juin, Kinshasa, RDC', 'Boulevard du 30 Juin, Kinshasa, DRC')],
-                        ['phone', '+243 000 000 000', 'tel:+243000000000'],
+                        ['phone', '+000 000 000 000', 'tel:+000000000000'],
                         ['mail', 'redaction@exemple.org', 'mailto:redaction@exemple.org'],
                         ['clock', $T('Rédaction : 7 j/7, 7 h – 22 h', 'Newsroom: 7 days a week, 7 am – 10 pm')],
                     ],

@@ -137,7 +137,7 @@ export const PRO2_WIDGETS = {
     'floating-button': {
         label: t('Bouton flottant'),
         icon: 'M12 3a9 9 0 00-7.8 13.5L3 21l4.6-1.2A9 9 0 1012 3z',
-        defaults: { kind: 'whatsapp', number: '+243 000 000 000', message: t('Bonjour, je vous contacte depuis votre site.'), position: 'right' },
+        defaults: { kind: 'whatsapp', number: '+000 000 000 000', message: t('Bonjour, je vous contacte depuis votre site.'), position: 'right' },
         controls: [
             { key: 'note', type: 'heading', label: t('Le bouton reste en bas de l’écran sur tout le site si vous le placez dans un gabarit d’en-tête ou de pied de page.'), tab: 'content' },
             { key: 'kind', label: t('Type'), type: 'segmented', options: [{ value: 'whatsapp', label: 'WhatsApp' }, { value: 'phone', label: t('Appel') }, { value: 'link', label: t('Lien') }] },

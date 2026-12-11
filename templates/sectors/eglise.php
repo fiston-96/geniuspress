@@ -230,7 +230,7 @@ return [
                     'title' => $T('Nous trouver', 'Find us'), 'intro' => $T('Le secrétariat est ouvert du mardi au vendredi. Les cultes ont lieu le dimanche.', 'The office is open Tuesday to Friday. Services are held on Sunday.'),
                     'items' => [
                         ['map-pin', $T('Avenue de l’Espoir, Kinshasa, RDC', 'Avenue de l’Espoir, Kinshasa, DRC')],
-                        ['phone', '+243 000 000 000', 'tel:+243000000000'],
+                        ['phone', '+000 000 000 000', 'tel:+000000000000'],
                         ['mail', 'contact@exemple.org', 'mailto:contact@exemple.org'],
                         ['clock', $T('Cultes : dimanche 8 h et 10 h 30', 'Services: Sunday 8 am and 10:30 am')],
                         ['clock', $T('Secrétariat : mardi – vendredi, 9 h – 16 h', 'Office: Tuesday – Friday, 9 am – 4 pm')],

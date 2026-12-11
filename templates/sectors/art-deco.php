@@ -206,7 +206,7 @@ return [
                     'title' => $T('Venez nous rencontrer', 'Come and meet us'), 'intro' => $T('Le showroom est ouvert à tous ; un rendez-vous est conseillé pour parler de votre projet.', 'The showroom is open to everyone; an appointment is recommended to discuss your project.'),
                     'items' => [
                         ['map-pin', $T('Avenue des Artisans, Kinshasa, RDC', 'Avenue des Artisans, Kinshasa, DRC')],
-                        ['phone', '+243 000 000 000', 'tel:+243000000000'],
+                        ['phone', '+000 000 000 000', 'tel:+000000000000'],
                         ['mail', 'contact@exemple.org', 'mailto:contact@exemple.org'],
                         ['clock', $T('Mardi – samedi, 9 h – 18 h', 'Tuesday – Saturday, 9 am – 6 pm')],
                         ['calendar-days', $T('Visites de l’atelier sur rendez-vous', 'Workshop visits by appointment')],

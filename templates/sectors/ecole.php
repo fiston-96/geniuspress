@@ -230,7 +230,7 @@ return [
                     'title' => $T('Nos coordonnées', 'Our details'), 'intro' => $T('Écrivez-nous ou passez nous voir pour visiter l’établissement.', 'Write to us or drop in for a tour of the school.'),
                     'items' => [
                         ['map-pin', $T('Avenue de l’Université, Douala, Cameroun', 'Avenue de l’Université, Douala, Cameroon')],
-                        ['phone', '+243 000 000 000', 'tel:+243000000000'],
+                        ['phone', '+000 000 000 000', 'tel:+000000000000'],
                         ['mail', 'contact@exemple.org', 'mailto:contact@exemple.org'],
                         ['clock', $T('Lundi – vendredi, 7 h 30 – 16 h 30', 'Monday – Friday, 7:30 am – 4:30 pm')],
                     ],

@@ -40,9 +40,9 @@
                         @if ($locations->count() > 1)<td class="px-4 py-3 text-right font-medium tabular-nums">{{ \App\Commerce\Money::quantity($total) }}</td>@endif
                         <td class="px-4 py-3 text-right tabular-nums text-slate-600">{{ \App\Commerce\Money::format($total * (float) $product->cost_price) }}</td>
                         <td class="px-2 py-2">
-                            <details class="relative">
+                            <details class="relative" data-stock-adjust>
                                 <summary class="grid h-9 w-9 cursor-pointer list-none place-items-center rounded-lg text-slate-500 hover:bg-paper hover:text-night" title="{{ __('Ajuster le stock') }}" aria-label="{{ __('Ajuster le stock') }}"><x-icon name="pencil" class="h-4 w-4" /></summary>
-                                <div class="absolute right-0 z-20 mt-1 w-72 rounded-xl border border-line bg-white p-3 shadow-lg">
+                                <div class="absolute right-0 z-20 mt-1 w-72 rounded-xl border border-line bg-white p-3 shadow-lg" data-stock-panel>
                                     <p class="mb-2 text-xs font-semibold text-night">{{ $product->name }} ({{ $product->unit?->symbol }})</p>
                                     @include('admin.shop.stock.partials.adjust', ['product' => $product, 'locations' => $locations])
                                 </div>
@@ -56,4 +56,33 @@
         </table>
     </div>
     <div class="mt-4">{{ $products->links() }}</div>
+    <script>
+    // Le tableau défile horizontalement (petits écrans), ce qui coupe tout ce qui dépasse :
+    // la fenêtre d'ajustement est placée par rapport à l'écran, sous le bouton ou au-dessus.
+    (function () {
+        var place = function (details) {
+            var panel = details.querySelector('[data-stock-panel]'), box = details.querySelector('summary').getBoundingClientRect();
+            panel.style.position = 'fixed';
+            panel.style.right = Math.max(8, window.innerWidth - box.right) + 'px';
+            var below = window.innerHeight - box.bottom, height = panel.offsetHeight;
+            panel.style.top = (below >= height + 12 || box.top < height + 12 ? box.bottom + 4 : box.top - height - 4) + 'px';
+        };
+        var open = function () { return document.querySelectorAll('[data-stock-adjust][open]'); };
+        document.querySelectorAll('[data-stock-adjust]').forEach(function (details) {
+            details.addEventListener('toggle', function () {
+                if (!details.open) return;
+                open().forEach(function (other) { if (other !== details) other.open = false; });
+                place(details);
+                var field = details.querySelector('[name="quantity"]');
+                if (field) field.focus({ preventScroll: true });
+            });
+        });
+        var update = function () { open().forEach(place); };
+        window.addEventListener('scroll', update, { passive: true });
+        window.addEventListener('resize', update);
+        document.addEventListener('click', function (e) {
+            open().forEach(function (details) { if (!details.contains(e.target)) details.open = false; });
+        });
+    })();
+    </script>
 @endsection
